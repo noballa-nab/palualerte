@@ -1,0 +1,10 @@
+{
+  "title": "PaluAlerte : outil ouvert d'alerte précoce et d'analyse du paludisme (district, pays, Afrique)",
+  "description": "Application web ouverte et bilingue (français, anglais) d'analyse du paludisme et du climat en Afrique : situation par pays et par région (OMS, NASA POWER, CHIRPS, The DHS Program), alerte précoce du district avec évaluation rétrospective, analyses de santé publique (cibles OMS, inégalités, analyse multiniveau), confrontation des sources en trois niveaux et analyse d'enquêtes pondérées. Calculs validés contre R (stats, survey, lme4).",
+  "upload_type": "software",
+  "version": "4.3",
+  "license": "MIT",
+  "creators": [{ "name": "Maomou, Moriba", "affiliation": "Université de Labé, Guinée", "orcid": "0009-0009-9438-5127" }],
+  "keywords": ["paludisme", "malaria", "alerte précoce", "épidémiologie", "climat", "Afrique", "Guinée", "DHS"],
+  "language": "fra"
+}
