@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "Si vous utilisez PaluAlerte, merci de le citer comme suit."
+title: "PaluAlerte : outil ouvert d'alerte précoce et d'analyse du paludisme (district, pays, Afrique)"
+version: "4.3"
+date-released: 2026-12-13
+license: MIT
+url: "https://palualerte.mmcompteai2026.workers.dev"
+authors:
+  - family-names: Maomou
+    given-names: Moriba
+    affiliation: "Université de Labé, Guinée"
+    orcid: "https://orcid.org/0009-0009-9438-5127"
+    email: noballa2025@gmail.com
+keywords:
+  - paludisme
+  - malaria
+  - alerte précoce
+  - épidémiologie
+  - santé publique
+  - climat
+  - Afrique
+  - Guinée

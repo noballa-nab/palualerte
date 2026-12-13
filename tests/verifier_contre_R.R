@@ -1,0 +1,32 @@
+# PaluAlerte — comparaison des calculs de l'application avec R (packages stats, survey, lme4)
+# Usage : node run_tests.js ; Rscript verifier_contre_R.R
+suppressMessages({ library(jsonlite); library(survey); library(lme4) })
+if (interactive() && requireNamespace("rstudioapi", quietly = TRUE)) try(setwd(dirname(rstudioapi::getSourceEditorContext()$path)), silent = TRUE)
+J <- fromJSON("resultats_js.json"); ok <- 0; ko <- 0
+test <- function(nom, r, js, tol = 1e-6) { d <- max(abs(as.numeric(r) - as.numeric(js))); res <- if (is.finite(d) && d < tol) "RÉUSSI" else "ÉCHEC"
+  if (res == "RÉUSSI") ok <<- ok + 1 else ko <<- ko + 1; cat(sprintf("%-8s %-45s écart max = %.2e (tolérance %.0e)\n", res, nom, d, tol)) }
+gr <- read.csv("donnees_groupes.csv"); a <- gr$v[gr$g == 0]; b <- gr$v[gr$g == 1]
+test("Khi-deux (tableau 2 x 3)", chisq.test(matrix(c(20, 35, 30, 15, 25, 40), 2), correct = FALSE)$p.value, J$chi2)
+test("Fisher exact 2 x 2", fisher.test(matrix(c(23, 12, 41, 55), 2))$p.value, J$fisher)
+test("t de Welch", t.test(a, b)$p.value, J$welch)
+test("ANOVA à un facteur", anova(lm(v ~ factor(g), gr))[1, 5], J$anova)
+test("Kruskal-Wallis", kruskal.test(v ~ g, gr)$p.value, J$kw)
+d <- read.csv("donnees_enquete.csv"); d$g <- factor(d$g)
+ds <- svydesign(ids = ~cl, strata = ~st, weights = ~w, data = d, nest = TRUE); m <- svyglm(y ~ x + g, ds, family = quasibinomial())
+test("svyglm : coefficients", coef(m), J$svy$beta); test("svyglm : erreurs types", SE(m), J$svy$se); test("svyglm : valeurs p", summary(m)$coef[, 4], J$svy$p)
+test("svyglm : degrés de liberté", m$df.residual, J$svy$df, 0.5); test("regTermTest (Wald)", regTermTest(m, ~g)$p, J$svy$wald)
+test("svymean : proportion et erreur type", c(coef(svymean(~y, ds)), SE(svymean(~y, ds))), c(J$svy$prop$p, J$svy$prop$se))
+test("svyciprop (logit) : IC 95 %", attr(svyciprop(~y, ds, method = "logit"), "ci"), c(J$svy$prop$lo, J$svy$prop$hi))
+bb <- svyby(~y, ~g, ds, svymean); test("svyby : proportions par domaine", bb$y, J$svy$dom$p); test("svyby : erreurs types par domaine", SE(bb), J$svy$dom$se)
+mx <- read.csv("donnees_mixtes.csv"); l <- lmer(ylin ~ a + b + (1 | g), mx, REML = TRUE)
+test("lmer (REML) : coefficients", fixef(l), J$lmm$beta); test("lmer : erreurs types", sqrt(diag(vcov(l))), J$lmm$se, 1e-5)
+test("lmer : variances", c(as.data.frame(VarCorr(l))$vcov), c(J$lmm$tau2, J$lmm$s2), 1e-5)
+gm <- glmer(cbind(y, n - y) ~ a + b + (1 | g), mx, family = binomial)
+test("glmer (Laplace) : coefficients", fixef(gm), J$glmm$beta, 1e-3); test("glmer : erreurs types", sqrt(diag(vcov(gm))), J$glmm$se, 1e-3)
+test("glmer : écart-type de l'effet aléatoire", attr(VarCorr(gm)$g, "stddev"), J$glmm$sigma, 1e-3); test("glmer : déviance", -2 * logLik(gm), J$glmm$dev, 1e-3)
+yr <- 2015:2024; v <- c(120, 115, 118, 104, 101, 99, 95, 93, 88, 86); p <- exp(predict(lm(log(v) ~ yr), data.frame(yr = 2030), interval = "prediction"))
+test("Projection log-linéaire et intervalle de prédiction", p, c(J$pi$fit, J$pi$lo, J$pi$hi))
+x <- c(3, 1, 4, 1, 5, 9, 2, 6, 5, 3); y <- c(2, 7, 1, 8, 2, 8, 1, 8, 2, 8); r <- cor(rank(x), rank(y)); test("Spearman : rho et p", c(r, 2 * pt(-abs(r * sqrt(8 / (1 - r^2))), 8)), c(J$spearman$r, J$spearman$p))
+w <- 500 + 50 * (0:4); vv <- c(40, 33, 27, 20, 12); rid <- (cumsum(w) - w / 2) / sum(w); cf <- coef(lm(vv ~ rid, weights = w))
+test("Inégalités : SII et RII", c(cf[2], (cf[1] + cf[2]) / cf[1]), c(J$sii, J$rii))
+cat(sprintf("\nBilan : %d test(s) réussi(s), %d échec(s).\n", ok, ko))

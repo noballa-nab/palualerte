@@ -1,0 +1,30 @@
+# Protocole de validation de PaluAlerte
+
+La validation porte sur trois dimensions : l'exactitude des calculs, la validité des résultats sur des données réelles et l'utilisabilité.
+
+## 1. Exactitude des calculs (fait)
+Chaque calcul statistique est comparé à sa référence dans R (`tests/`). Critère : écart inférieur à 10⁻⁶ (10⁻³ pour les modèles mixtes logistiques, limité par l'optimiseur de `glmer`). Résultat de la version 4.3 : 24 tests sur 24 réussis.
+
+## 2. Validité sur données réelles (à faire)
+| Étape | Données | Critère de réussite |
+|---|---|---|
+| 2.1 Prévalence EDS recalculée | Fichier individuel de l'EDS 2024 ou de l'enquête paludisme 2021 de Guinée | La valeur publiée par The DHS Program est dans l'IC 95 % recalculé, au niveau national et pour au moins 7 régions sur 8 |
+| 2.2 Alerte du district | Au moins 5 ans de cas mensuels DHIS2 de Labé (avec autorisation du PNLP) | Sensibilité de la vigilance à 1 mois ≥ 80 % ; score de Brier meilleur que la fréquence observée (BSS > 0) ; MASE < 1 |
+| 2.3 Climat | Série CHIRPS 1991–2025 des 34 préfectures | Corrélation mensuelle NASA POWER / CHIRPS ≥ 0,8 ; écart moyen rapporté dans le mémoire |
+| 2.4 Confrontation | Cas annuels de l'annuaire statistique 2016–2024 | Rapport cas notifiés / cas estimés calculé et discuté pour chaque année |
+Chaque étape produit un rapport Word avec sa section « Traçabilité », à joindre en annexe du mémoire.
+
+## 3. Validité de contenu par des experts (à faire)
+- **Experts** : au moins 5 (statisticien, épidémiologiste, responsable du PNLP ou de la direction préfectorale de la santé, climatologue, enseignant-chercheur en santé publique).
+- **Outil** : onglet « À propos », profil « Expert » ; 6 items notés de 1 à 5.
+- **Indicateurs** (Polit et Beck, 2006) : I-CVI ≥ 0,78 pour chaque item ; S-CVI/Ave ≥ 0,90.
+- Les items sous le seuil sont corrigés, puis soumis à un second tour.
+
+## 4. Utilisabilité (à faire)
+- **Participants** : au moins 10 utilisateurs (agents de santé, étudiants, chercheurs), après une tâche guidée de 20 minutes (par exemple : choisir la Guinée, ouvrir Labé, exporter le rapport ; charger un fichier DHIS2 et lire l'alerte).
+- **Outil** : questionnaire SUS intégré (onglet « À propos »).
+- **Critère** : score SUS moyen ≥ 68 (moyenne de référence), objectif ≥ 80 (« excellent », Bangor et al., 2009) ; IC 95 % rapporté.
+- Les commentaires sont classés par thème et donnent lieu à des corrections.
+
+## 5. Présentation dans le mémoire
+Rapporter, dans une section « Validation de l'outil » : les 24 tests contre R, les résultats des étapes 2 à 4 avec leurs critères, et les corrections apportées.

@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PaluAlerte | Alerte précoce du paludisme</title>
+<meta name="description" content="PaluAlerte : outil ouvert d'alerte précoce du paludisme à trois niveaux (district, pays, Afrique). Conception : Moriba Maomou, Université de Labé.">
+<meta name="author" content="Moriba Maomou">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{
+  --bg:#f5f6f4; --panel:#ffffff; --fg:#1d2a2e; --muted:#5b6a6e; --line:#d9dfdd;
+  --accent:#0b4f6c; --accent2:#c8631a; --soft:#e6f0f3; --deep:#083a50;
+  --ok:#2e6b3f; --warn:#9a6a00; --bad:#a32b2b; --epi:#5b1414;
+  --ok-bg:#e3efe5; --warn-bg:#f6ecd2; --bad-bg:#f6dddd; --epi-bg:#ead0d0;
+  --font:Georgia,'Times New Roman',serif; --sans:'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif; --mono:Consolas,'Courier New',monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:15px;line-height:1.55}
+a{color:var(--accent)}
+header.top{background:#fff;color:var(--fg);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
+.topband{background:var(--deep);color:#d7e6ec;font-size:.78rem}.topband .in{max-width:1180px;margin:0 auto;padding:5px 20px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.top-inner{max-width:1180px;margin:0 auto;padding:10px 20px 0}
+.brand{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px}
+.logo{display:flex;align-items:center;gap:12px;text-decoration:none;color:inherit}.logo svg{flex:0 0 auto}
+.brand h1{font-family:var(--font);font-weight:normal;font-size:1.75rem;margin:0;letter-spacing:.01em;color:var(--deep)}.brand h1 b{color:var(--accent2);font-weight:normal}
+.brand .sub{font-size:.86rem;color:var(--muted);margin-top:0}
+.brand .who{font-size:.78rem;color:var(--muted);text-align:right}
+.tools{display:flex;gap:6px;align-items:center;justify-content:flex-end}
+.tools button{background:#fff;color:var(--accent);border:1px solid var(--line);border-radius:3px;padding:3px 9px;font-size:.78rem;cursor:pointer}
+.tools button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.ctrySel{font-size:.86rem;max-width:210px}
+nav.tabs{display:flex;flex-wrap:wrap;gap:0;margin-top:8px}
+nav.tabs button{background:transparent;color:var(--fg);border:0;border-bottom:3px solid transparent;padding:10px 13px;font-size:.88rem;cursor:pointer;font-weight:500}
+nav.tabs button:hover{color:var(--accent);border-bottom-color:var(--soft)}
+nav.tabs button.on{color:var(--accent);border-bottom-color:var(--accent2);font-weight:600}
+.hero{background:linear-gradient(120deg,var(--deep) 0%,var(--accent) 62%,#1a7a8c 100%);color:#fff;border-radius:6px;padding:26px 26px 22px;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(260px,1fr);gap:22px}
+.hero h2{color:#fff;font-size:1.7rem;margin:4px 0 8px}.hero .lead{color:#d9eaf0}.hero .level-tag{color:#ffc58f}
+.hero .pick{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.25);border-radius:6px;padding:14px 16px}
+.hero .pick label{font-size:.8rem;color:#d9eaf0;display:block;margin-bottom:4px}.hero .pick select{width:100%;font-size:1rem;padding:8px}
+.hero #srcStatus{color:#e6f1f4}.hero .b{background:transparent;color:#fff;border-color:rgba(255,255,255,.5)}.hero .exportbar{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.2)}.hero .exportbar .b{color:#fff}
+.hero pre.diag{color:var(--fg)}.hero .dot.ok{background:#7fe0a0}.hero .dot.old{background:#ffb347}.hero .dot.ko{background:#ff8a80}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.tile{background:#fff;border:1px solid var(--line);border-top:4px solid var(--accent);border-radius:5px;padding:14px 16px;cursor:pointer;text-align:left;font:inherit;color:inherit}
+.tile:hover{border-top-color:var(--accent2);box-shadow:0 2px 8px rgba(0,0,0,.06)}.tile b{display:block;color:var(--accent);font-size:.98rem;margin-bottom:3px}.tile span{font-size:.82rem;color:var(--muted)}
+@media(max-width:760px){.hero{grid-template-columns:1fr;padding:18px}.hero h2{font-size:1.3rem}}
+main{max-width:1180px;margin:0 auto;padding:22px 16px 60px}
+.view{display:none;flex-direction:column;gap:18px}
+.view.on{display:flex}
+section{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:18px 20px;min-width:0}
+h2{font-family:var(--font);font-weight:normal;font-size:1.35rem;margin:0 0 6px;color:var(--accent)}
+h3{font-size:1rem;margin:14px 0 6px}
+p{margin:6px 0}
+.lead{color:var(--muted);max-width:80ch}
+.level-tag{font-size:.75rem;text-transform:uppercase;letter-spacing:.08em;color:var(--accent2);font-weight:600}
+.banner{background:var(--warn-bg);border:1px solid #d9bf78;border-radius:4px;padding:9px 12px;font-size:.88rem}
+.banner[hidden]{display:none}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+button.b,label.filebtn{font:inherit;font-size:.88rem;padding:7px 13px;border-radius:4px;border:1px solid var(--line);background:#fff;color:var(--fg);cursor:pointer}
+button.b.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.b:hover,label.filebtn:hover{border-color:var(--accent)}
+label.filebtn{position:relative;display:inline-block}
+label.filebtn input{position:absolute;opacity:0;width:1px;height:1px}
+textarea{width:100%;min-height:130px;font-family:var(--mono);font-size:.8rem;border:1px solid var(--line);border-radius:4px;padding:8px;background:#fbfbfa}
+.status{font-size:.86rem;color:var(--muted)}
+.status.err{color:var(--bad);font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+label.f{display:flex;flex-direction:column;gap:3px;font-size:.82rem;color:var(--muted)}
+input,select{font:inherit;font-size:.9rem;border:1px solid var(--line);border-radius:4px;padding:6px 8px;background:#fff;color:var(--fg)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.card{border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:4px;padding:12px 14px;background:#fff}
+.card .k{font-size:.78rem;color:var(--muted)}
+.card .v{font-family:var(--font);font-size:1.6rem;line-height:1.2}
+.card .s{font-size:.8rem;color:var(--muted)}
+.lvl{display:inline-block;font-weight:700;font-size:.78rem;padding:2px 10px;border-radius:3px}
+.lvl.Normal{background:var(--ok-bg);color:var(--ok)} .lvl.Vigilance{background:var(--warn-bg);color:var(--warn)}
+.lvl.Alerte{background:var(--bad-bg);color:var(--bad)} .lvl.Epidemie{background:var(--epi-bg);color:var(--epi)}
+.chart{position:relative;height:320px}
+.chart.sm{height:260px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:16px}
+@media(max-width:520px){.two{grid-template-columns:1fr}}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:4px}
+table{border-collapse:collapse;width:100%;font-size:.84rem}
+th,td{padding:6px 9px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{background:#f0f2f1;font-weight:600;color:var(--muted);font-size:.76rem}
+td{font-variant-numeric:tabular-nums}
+.cap{font-size:.8rem;color:var(--muted);margin-top:6px}
+.note{font-size:.84rem;border-left:3px solid var(--accent2);padding:6px 10px;background:#faf6f1}
+.mapwrap{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:14px;align-items:start}
+@media(max-width:760px){.mapwrap{grid-template-columns:1fr}}
+svg.map{width:100%;height:auto;background:#fbfcfd;border:1px solid var(--line);border-radius:4px}
+svg.map path{stroke:#fff;stroke-width:.6}
+svg.map path:hover{stroke:#000;stroke-width:1.2}
+.legend div{display:flex;align-items:center;gap:8px;font-size:.8rem;margin:3px 0}
+.legend i{display:inline-block;width:22px;height:13px;border:1px solid #ccc}
+.method p,.method li{max-width:85ch}
+.formula{font-family:var(--font);font-style:italic;background:#f6f7f5;border:1px solid var(--line);border-radius:4px;padding:8px 12px;margin:8px 0;overflow-x:auto}
+footer{border-top:1px solid var(--line);background:#fff;padding:16px 20px;font-size:.8rem;color:var(--muted)}
+footer .in{max-width:1120px;margin:0 auto;display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px}
+details summary{cursor:pointer;font-weight:600}
+.kv{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;font-size:.9rem}
+.kv b{color:var(--muted);font-weight:600}
+@media print{header.top,nav,footer,.noprint{display:none!important}}
+.dot.old{background:#d08a00}
+pre.diag{white-space:pre-wrap;font-family:var(--mono);font-size:.78rem;background:#f6f7f8;border:1px solid var(--line);border-radius:4px;padding:10px;max-height:320px;overflow:auto}
+.card.lvcard.Normal{border-left:5px solid var(--ok)}.card.lvcard.Vigilance{border-left:5px solid #d6a400}.card.lvcard.Alerte{border-left:5px solid #d26a00}.card.lvcard.Epidemie{border-left:5px solid var(--bad)}
+#hCards .cards{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}#hCards .card .v{font-size:1.45rem}
+@media(max-width:700px){.topband span:first-child{display:none}.hero .dot.ok{background:#7fe0a0}header.top{position:static}.brand .who{display:none}nav#tabs,nav.tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}nav.tabs button{flex:0 0 auto;padding:8px 10px}.chart{height:250px}.chart.sm{height:220px}.chart.tall{height:420px}section{padding:14px 12px}.two{grid-template-columns:1fr!important}h2{font-size:1.15rem}.brand h1{font-size:1.4rem}.cards{grid-template-columns:1fr 1fr!important}.card .v{font-size:1.15rem!important}table{font-size:.78rem}}
+
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#bbb;margin-right:7px}.dot.ok{background:var(--ok)}.dot.ko{background:var(--bad)}
+#srcStatus{font-size:.84rem;display:flex;flex-direction:column;gap:3px;margin-top:8px}
+.checks{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:.88rem}.checks label{display:flex;gap:5px;align-items:center}
+.report h1.rt{font-family:var(--font);font-weight:normal;font-size:1.6rem;color:var(--accent);margin:8px 0 2px}
+.report h2{margin-top:22px;border-bottom:1px solid var(--line);padding-bottom:4px}
+.report p,.report li{max-width:95ch}.report .tcap,.report .fcap{font-size:.85rem;margin:12px 0 6px}.report .fcap{margin-top:4px}
+.report td{white-space:normal}.exportbar{background:#f3f6f9;border:1px solid var(--line);border-radius:4px;padding:8px 10px;margin-bottom:8px}
+.chart.tall{height:520px}svg.map{max-height:620px}
+ol.refs{font-size:.86rem;padding-left:20px} ol.refs li{margin-bottom:4px}
+code{font-family:var(--mono);font-size:.88em;background:var(--soft);padding:1px 4px;border-radius:3px}
+@media print{body.print-report main>.view{display:none!important}body.print-report .print-target{display:block!important}body.print-report .view:has(.print-target){display:block!important}
+ body.print-report .view:has(.print-target)>*:not(:has(.print-target)):not(.print-target){display:none!important}body.print-report .print-target section,body.print-report section{border:0;padding:0}
+ .chart{break-inside:avoid}.report h2{break-after:avoid}}
+
+</style>
+</head>
+<body>
+<header class="top">
+ <div class="topband"><div class="in"><span data-i18n="bandL"></span><span id="whoTop"></span></div></div>
+ <div class="top-inner">
+  <div class="brand">
+   <a class="logo" href="#" id="logoHome"><svg width="46" height="46" viewBox="0 0 46 46" aria-hidden="true"><circle cx="23" cy="23" r="22" fill="#0b4f6c"/><path d="M8 27c4-6 8-6 12 0s8 6 12 0 5-5 7-3" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><path d="M23 7c-5 7-8 11-8 15a8 8 0 0 0 16 0c0-4-3-8-8-15z" fill="#c8631a" opacity=".95"/><circle cx="23" cy="22" r="2.6" fill="#fff"/></svg>
+    <div><h1>Palu<b>Alerte</b></h1><div class="sub" data-i18n="subtitle"></div></div></a>
+   <div>
+    <div class="tools"><select class="ctrySel" id="ctryTop" aria-label="Pays"></select><button id="lgfr" class="on">FR</button><button id="lgen">EN</button></div>
+   </div>
+  </div>
+  <nav class="tabs" id="tabs">
+   <button data-v="vAccueil" class="on" data-i18n="tabAccueil"></button>
+   <button data-v="vDistrict" data-i18n="tabDistrict"></button>
+   <button data-v="vPays" data-i18n="tabPays"></button>
+   <button data-v="vAfrique" data-i18n="tabAfrique"></button>
+   <button data-v="vSante" data-i18n="tabSante"></button>
+   <button data-v="vConfront" data-i18n="tabConfront"></button>
+   <button data-v="vAnalyse" data-i18n="tabAnalyse"></button>
+   <button data-v="vDonnees" data-i18n="tabDonnees"></button>
+   <button data-v="vAide" data-i18n="tabAide"></button>
+   <button data-v="vMethodes" data-i18n="tabMethodes"></button>
+   <button data-v="vApropos" data-i18n="tabApropos"></button>
+  </nav>
+ </div>
+</header>
+<main>
+<!-- ============ NIVEAU 1 : DISTRICT ============ -->
+<div class="banner" id="schemaBanner" hidden style="margin-bottom:12px"></div>
+<div class="view on" id="vAccueil">
+ <div class="hero">
+  <div>
+   <div class="level-tag" data-i18n="hTag"></div>
+   <h2 data-i18n="hTitle"></h2>
+   <p class="lead" data-i18n="hLead"></p>
+   <div id="hExport" style="margin-top:10px"></div>
+  </div>
+  <div class="pick">
+   <label for="ctryHero" data-i18n="pickCtry"></label><select class="ctrySel" id="ctryHero"></select>
+   <p style="margin:12px 0 2px;font-size:.82rem;font-weight:600" data-i18n="srcUpd"></p>
+   <div id="srcStatus"></div>
+   <div class="row noprint" style="margin-top:8px"><button class="b" id="diagBtn" data-i18n="diagBtn"></button><button class="b" id="diagCopy" data-i18n="diagCopy" hidden></button></div>
+   <pre id="diagOut" class="diag" hidden></pre>
+  </div>
+ </div>
+ <section class="noprint" id="guide"></section>
+ <div class="tiles noprint" id="tiles"></div>
+ <div id="homeOut" style="display:flex;flex-direction:column;gap:18px"></div>
+</div>
+
+<div class="view" id="vDistrict">
+ <section>
+  <div class="level-tag" data-i18n="lvl1"></div>
+  <h2 data-i18n="dTitle"></h2>
+  <p class="lead" data-i18n="dLead"></p>
+  <div class="banner" id="dBanner" hidden data-i18n="demoBanner"></div>
+ </section>
+ <section>
+  <h2 data-i18n="dataTitle"></h2>
+  <p class="cap" data-i18n="dFormat"></p>
+  <textarea id="dCsv" spellcheck="false"></textarea>
+  <div class="row" style="margin-top:8px">
+   <label class="filebtn"><span data-i18n="openFile"></span><input type="file" id="dFile" accept=".csv,.txt"></label>
+   <button class="b" id="dDemo" data-i18n="loadDemo"></button>
+   <button class="b" id="dTpl" data-i18n="template"></button>
+   <button class="b primary" id="dRun" data-i18n="run"></button>
+  </div>
+  <p class="status" id="dStatus"></p>
+  <div class="grid" style="margin-top:8px">
+   <label class="f"><span data-i18n="distName"></span><input id="dName" value="Labé"></label>
+   <label class="f"><span data-i18n="cutV"></span><input id="cutV" type="number" step="0.01" min="0.01" max="0.99" value="0.06"></label>
+   <label class="f"><span data-i18n="cutA"></span><input id="cutA" type="number" step="0.01" min="0.01" max="0.99" value="0.17"></label>
+   <label class="f"><span data-i18n="autoCut"></span><select id="autoCut"><option value="1" data-i18n="yes"></option><option value="0" data-i18n="no"></option></select></label>
+  </div>
+ </section>
+ <div id="dOut" style="display:flex;flex-direction:column;gap:18px"></div>
+</div>
+
+<!-- ============ NIVEAU 2 : PAYS ============ -->
+<div class="view" id="vPays">
+ <section>
+  <div class="level-tag" data-i18n="lvl2"></div>
+  <h2 data-i18n="pTitle"></h2>
+  <p class="lead" data-i18n="pLead"></p>
+  <div class="banner" id="pBanner" hidden data-i18n="demoBanner"></div>
+ </section>
+ <section>
+  <h2 data-i18n="dataTitle"></h2>
+  <p class="cap" data-i18n="pFormat"></p>
+  <textarea id="pCsv" spellcheck="false"></textarea>
+  <div class="row" style="margin-top:8px">
+   <label class="filebtn"><span data-i18n="openFile"></span><input type="file" id="pFile" accept=".csv,.txt"></label>
+   <button class="b" id="pDemo" data-i18n="loadDemo"></button>
+   <button class="b" id="pTpl" data-i18n="template"></button>
+   <button class="b primary" id="pRun" data-i18n="run"></button>
+  </div>
+  <p class="status" id="pStatus"></p>
+ </section>
+ <div id="pOut" style="display:flex;flex-direction:column;gap:18px"></div>
+ <section>
+  <h2 data-i18n="pClimTitle"></h2>
+  <p class="cap" data-i18n="pClimLead"></p>
+  <div class="row noprint"><button class="b primary" id="pClimBtn" data-i18n="pClimBtn"></button><span class="status" id="pClimSt"></span></div>
+  <div id="pClimOut"></div>
+ </section>
+</div>
+
+<!-- ============ NIVEAU 3 : AFRIQUE ============ -->
+<div class="view" id="vAfrique">
+ <section>
+  <div class="level-tag" data-i18n="lvl3"></div>
+  <h2 data-i18n="aTitle"></h2>
+  <p class="lead" data-i18n="aLead"></p>
+  <div class="banner" id="aBanner" hidden data-i18n="demoBannerA"></div>
+ </section>
+ <section>
+  <h2 data-i18n="dataTitle"></h2>
+  <p class="cap" data-i18n="aFormat"></p>
+  <textarea id="aCsv" spellcheck="false"></textarea>
+  <div class="row" style="margin-top:8px">
+   <label class="filebtn"><span data-i18n="openFile"></span><input type="file" id="aFile" accept=".csv,.txt"></label>
+   <button class="b primary" id="aReal" data-i18n="aRealBtn"></button>
+   <button class="b" id="aDemo" data-i18n="loadDemo"></button>
+   <button class="b" id="aTpl" data-i18n="template"></button>
+   <button class="b" id="aRun" data-i18n="run"></button>
+  </div>
+  <p class="status" id="aStatus"></p>
+ </section>
+ <div id="aOut" style="display:flex;flex-direction:column;gap:18px"></div>
+</div>
+
+<!-- ============ ANALYSE ET RAPPORT ============ -->
+<div class="view" id="vAnalyse">
+ <section>
+  <div class="level-tag" data-i18n="xTag"></div>
+  <h2 data-i18n="xTitle"></h2>
+  <p class="lead" data-i18n="xLead"></p>
+  <div class="row" style="margin-top:8px">
+   <label class="filebtn"><span data-i18n="xOpen"></span><input type="file" id="xFile" accept=".csv,.txt,.xlsx,.xls,.ods"></label>
+   <button class="b" id="xPasteBtn" data-i18n="xPaste"></button>
+  </div>
+  <textarea id="xCsv" spellcheck="false" hidden></textarea>
+  <div class="row" style="margin-top:8px" id="xPasteRow" hidden><button class="b primary" id="xPasteGo" data-i18n="xPasteGo"></button></div>
+  <p class="cap" style="margin-top:10px" data-i18n="xExamples"></p>
+  <div class="row"><button class="b" data-ex="clim" data-i18n="xExClim"></button><button class="b" data-ex="gin" data-i18n="xExGin"></button><button class="b" data-ex="afr" data-i18n="xExAfr"></button><button class="b" data-ex="svy" data-i18n="xExSvy"></button></div>
+  <p class="status" id="xStatus"></p>
+ </section>
+ <div id="xVars" style="display:flex;flex-direction:column;gap:18px"></div>
+ <div id="xOut" style="display:flex;flex-direction:column;gap:18px"></div>
+ <section>
+  <details><summary data-i18n="rTitle"></summary>
+  <p class="lead" data-i18n="rLead"></p>
+  <div class="row"><label class="filebtn"><span data-i18n="openFiles"></span><input type="file" id="rFile" accept=".csv,.txt" multiple></label></div>
+  <p class="status" id="rStatus"></p>
+  <div id="rOut" style="display:flex;flex-direction:column;gap:18px"></div></details>
+ </section>
+</div>
+
+<!-- ============ SANTÉ PUBLIQUE ============ -->
+<div class="view" id="vSante">
+ <section>
+  <div class="level-tag" data-i18n="spTag"></div>
+  <h2 id="spTitle"></h2>
+  <p class="lead" data-i18n="spLead"></p>
+  <div class="row noprint"><label><span data-i18n="pickCtry"></span> <select class="ctrySel" id="ctrySp"></select></label><button class="b primary" id="spRun" data-i18n="spRun"></button><span class="status" id="spSt"></span></div>
+ </section>
+ <div id="spOut" style="display:flex;flex-direction:column;gap:18px"></div>
+</div>
+
+<!-- ============ CONFRONTATION DES SOURCES ============ -->
+<div class="view" id="vConfront">
+ <section>
+  <div class="level-tag" data-i18n="trTag"></div>
+  <h2 data-i18n="trTitle"></h2>
+  <p class="lead" data-i18n="trLead"></p>
+  <div id="triLv" style="margin-top:10px"></div>
+ </section>
+ <section class="noprint">
+  <h2 data-i18n="tbTitle"></h2>
+  <p class="cap" data-i18n="tbLead"></p>
+  <div class="row"><label class="filebtn"><span data-i18n="openFile"></span><input type="file" id="tbFile" accept=".csv,.txt,.xlsx,.xls"></label><button class="b" id="tbTpl" data-i18n="template"></button><select id="tbPub" hidden></select></div>
+  <p class="status" id="tbSt"></p>
+ </section>
+ <section class="noprint">
+  <h2 data-i18n="tcTitle"></h2>
+  <p class="cap" data-i18n="tcLead"></p>
+  <div class="grid" style="margin-top:6px">
+   <label class="f"><span data-i18n="tcInd"></span><input type="file" id="tcFile" accept=".csv,.txt,.xlsx,.xls"></label>
+   <label class="f"><span data-i18n="tcGpsL"></span><input type="file" id="tcGps" accept=".csv,.txt,.dbf,.xlsx"></label>
+   <label class="f" style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="tcClim" checked><span data-i18n="tcClimL"></span></label>
+  </div>
+  <div class="row" style="margin-top:8px"><button class="b primary" id="tcRun" data-i18n="tcRunL"></button></div>
+  <p class="status" id="tcSt"></p>
+ </section>
+ <section class="noprint">
+  <div class="row"><button class="b primary" id="triRun" data-i18n="triRunL"></button><span class="status" id="triSt"></span></div>
+ </section>
+ <div id="triOut" style="display:flex;flex-direction:column;gap:18px"></div>
+</div>
+
+<!-- ============ DONNÉES DE L'AUTEUR ============ -->
+<div class="view" id="vDonnees">
+ <section>
+  <div class="level-tag" data-i18n="dsTag"></div>
+  <h2 data-i18n="dsTitle"></h2>
+  <p class="lead" data-i18n="dsLead"></p>
+  <p class="status" id="dsSt"></p>
+  <div id="dsList"></div>
+ </section>
+ <section class="noprint">
+  <details id="dsAdmin"><summary data-i18n="dsAdmin"></summary>
+   <p class="note" data-i18n="dsWarn"></p>
+   <div class="grid" style="margin-top:8px">
+    <label class="f"><span data-i18n="dsKey"></span><input id="dsKey" type="password" autocomplete="off"></label>
+    <label class="f"><span data-i18n="dsName"></span><input id="dsName" placeholder="labe_dhis2_2025"></label>
+    <label class="f"><span data-i18n="dsTitleF"></span><input id="dsTitleIn"></label>
+    <label class="f"><span data-i18n="dsType"></span><select id="dsType"><option value="district">DHIS2 – district</option><option value="zones">Zones / préfectures</option><option value="chirps">CHIRPS – pluie mensuelle</option><option value="annuel">Surveillance annuelle</option><option value="enquete">Enquête agrégée</option><option value="autre">Autre</option></select></label>
+    <label class="f"><span data-i18n="dsSrc"></span><input id="dsSrc" placeholder="DHIS2 / PNLP Guinée"></label>
+   </div>
+   <label class="f" style="margin-top:8px"><span data-i18n="dsDesc"></span><input id="dsDesc"></label>
+   <div class="row" style="margin-top:8px"><label class="filebtn"><span data-i18n="openFile"></span><input type="file" id="dsFile" accept=".csv,.txt,.xlsx,.xls"></label><span class="status" id="dsFileSt"></span><button class="b primary" id="dsPut" data-i18n="dsPut"></button></div>
+   <p class="status" id="dsAdmSt"></p>
+   <h3 style="margin-top:16px" data-i18n="evResT"></h3>
+   <div class="row"><button class="b" id="evResBtn" data-i18n="evResB"></button><span class="status" id="evResSt"></span></div>
+   <div id="evResOut"></div>
+  </details>
+ </section>
+</div>
+
+<!-- ============ AIDE ============ -->
+<div class="view" id="vAide"><section id="helpBox"></section></div>
+
+<!-- ============ MÉTHODES ============ -->
+<div class="view" id="vMethodes"><section class="method" id="methodBox"></section></div>
+
+<!-- ============ À PROPOS ============ -->
+<div class="view" id="vApropos"><section id="aboutBox"></section><section id="evalBox" class="noprint"></section></div>
+</main>
+<footer><div class="in"><span id="footL"></span><span id="footR"></span></div></footer>

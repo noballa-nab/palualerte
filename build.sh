@@ -1,0 +1,17 @@
+#!/bin/sh
+# PaluAlerte — assemblage de l'application à partir des sources
+# Produit dist/index.html (application seule) et dist/worker.js (application + relais Cloudflare).
+# Usage : sh build.sh   (nécessite Node.js)
+set -e
+cd "$(dirname "$0")/src"
+mkdir -p ../dist
+{ cat p1_head.html
+  echo '<script>'
+  cat geo_gin.js; echo; cat geo_afr.js; echo; cat grid_gin.js; echo; cat ctry_cells.js; echo
+  cat p2_i18n.js p3_stats.js p3b_stats2.js p4_district.js p5_pays.js p6_afrique.js p8_fig.js p9_live.js p9b_clim.js p10_analyse.js p11_extra.js p12_v32.js p13_country.js p14_v4.js p15_v41.js p16_v42.js p17_v43.js p7_pages.js
+  echo '</script>'
+  echo '</body>'
+  echo '</html>'
+} > ../dist/index.html
+node -e "const fs=require('fs');const h=fs.readFileSync('../dist/index.html','utf8');const w=fs.readFileSync('worker_src.js','utf8').replace('__HTML__',()=>JSON.stringify(h));fs.writeFileSync('../dist/worker.js',w);"
+echo "Construit : dist/index.html et dist/worker.js"
