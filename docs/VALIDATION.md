@@ -10,8 +10,11 @@ Chaque calcul statistique est comparé à sa référence dans R (`tests/`). Crit
 |---|---|---|
 | 2.1 Prévalence EDS recalculée | Fichier individuel de l'EDS 2024 ou de l'enquête paludisme 2021 de Guinée | La valeur publiée par The DHS Program est dans l'IC 95 % recalculé, au niveau national et pour au moins 7 régions sur 8 |
 | 2.2 Alerte du district | Au moins 5 ans de cas mensuels DHIS2 de Labé (avec autorisation du PNLP) | Sensibilité de la vigilance à 1 mois ≥ 80 % ; score de Brier meilleur que la fréquence observée (BSS > 0) ; MASE < 1 |
-| 2.3 Climat | Série CHIRPS 1991–2025 des 34 préfectures | Corrélation mensuelle NASA POWER / CHIRPS ≥ 0,8 ; écart moyen rapporté dans le mémoire |
+| 2.3 Climat ✅ | Série CHIRPS 1991–2025 des 34 préfectures | Corrélation mensuelle NASA POWER / CHIRPS ≥ 0,8 ; écart moyen rapporté dans le mémoire |
 | 2.4 Confrontation | Cas annuels de l'annuaire statistique 2016–2024 | Rapport cas notifiés / cas estimés calculé et discuté pour chaque année |
+
+**Résultat 2.3 (14 décembre 2026, Labé) : critère atteint.** Corrélation mensuelle NASA POWER / CHIRPS v2.0 = 0,85 sur 420 mois (1991–2025) ; NASA POWER surestime la pluie de 14 % (erreur quadratique moyenne 118 mm). Pluie annuelle CHIRPS moyenne 1991–2020 : 1 643 mm. Les données quasi temps réel de NASA POWER donnaient −31 % pour janvier–octobre 2026, contre −11 % pour CHIRPS : elles sont donc exclues du SPI.
+
 Chaque étape produit un rapport Word avec sa section « Traçabilité », à joindre en annexe du mémoire.
 
 ## 3. Validité de contenu par des experts (à faire)

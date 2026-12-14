@@ -6,7 +6,7 @@
    Pour adapter l'outil, modifier uniquement l'objet CONFIG ci-dessous.
    ===================================================================== */
 const CONFIG = {
-  version: "4.3",
+  version: "4.3.4",
   date: "2026-12",
   auteur: "Moriba Maomou",
   statut: { fr: "Enseignant associé", en: "Associate lecturer" },
@@ -14,7 +14,8 @@ const CONFIG = {
   email: "noballa2025@gmail.com",
   orcid: "0009-0009-9438-5127",
   encadrement: "",    // à compléter si souhaité
-  depot: "",          // adresse du dépôt du code (GitHub, Zenodo) quand il existe
+  depot: "https://github.com/noballa-nab/palualerte",
+  doi: "10.5281/zenodo.25162850",   // DOI « toutes versions » (Zenodo)
   url: "https://palualerte.mmcompteai2026.workers.dev"
 };
 

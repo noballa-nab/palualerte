@@ -1,10 +1,12 @@
 cff-version: 1.2.0
 message: "Si vous utilisez PaluAlerte, merci de le citer comme suit."
 title: "PaluAlerte : outil ouvert d'alerte précoce et d'analyse du paludisme (district, pays, Afrique)"
-version: "4.3"
-date-released: 2026-12-13
+version: "4.3.4"
+date-released: 2026-12-14
+doi: "10.5281/zenodo.25162850"
 license: MIT
 url: "https://palualerte.mmcompteai2026.workers.dev"
+repository-code: "https://github.com/noballa-nab/palualerte"
 authors:
   - family-names: Maomou
     given-names: Moriba

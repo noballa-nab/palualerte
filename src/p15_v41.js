@@ -98,9 +98,17 @@ async function loadChirps() { if (CHIRPS) return CHIRPS; CHIRPS = {}; if (API ==
   return CHIRPS; }
 function matchPref(z) { const k = norm(z); return Object.keys(GRID_GIN).find(p => norm(p) === k || norm(PNAME(p)) === k) || z; }
 function applyChirps(key, M) { const C = CHIRPS && CHIRPS[key]; if (!C) return null; const pairs = [];
-  M.forEach(r => { const c = C[r.mois]; if (Number.isFinite(c)) { pairs.push([r.pluie, c]); r.pluie_power = r.pluie; r.pluie = c; r.src = 'chirps'; } });
+  // Un mois quasi temps réel de NASA POWER couvert par CHIRPS devient homogène pour la pluie ; il n'entre pas
+  // dans la comparaison des deux sources ni dans les rapports de correction, car sa valeur NASA POWER n'est pas comparable.
+  M.forEach(r => { const c = C[r.mois]; if (Number.isFinite(c)) { if (!r.nrt && Number.isFinite(r.pluie)) pairs.push([r.pluie, c]); r.nrtP = !!r.nrt; r.nrt = false; r.pluie_power = r.pluie; r.pluie = c; r.src = 'chirps'; } });
   if (pairs.length < 24) return null; const a = pairs.map(p => p[0]), b = pairs.map(p => p[1]), r = corr(a, b), bias = 100 * (mean(a) - mean(b)) / mean(b), rmse = Math.sqrt(mean(pairs.map(([x, y]) => (x - y) ** 2)));
-  return { n: pairs.length, r, bias, rmse }; }
+  // Mois sans CHIRPS (avant ou après la série déposée) : NASA POWER corrigé par mise à l'échelle linéaire mensuelle
+  // (rapport CHIRPS / POWER de chaque mois calendaire sur la période commune), pour que normales, anomalies et SPI
+  // comparent des valeurs homogènes (Teutschbein et Seibert, 2012)
+  const k = Array.from({ length: 12 }, (_, m) => { const P = M.filter(x => x.src === 'chirps' && !x.nrtP && +x.mois.slice(5, 7) === m + 1 && Number.isFinite(x.pluie_power)); const sp = P.reduce((t, x) => t + x.pluie_power, 0), sc = P.reduce((t, x) => t + x.pluie, 0); return P.length >= 10 && sp > 1 ? sc / sp : 1; });
+  const cm = M.filter(x => x.src === 'chirps').map(x => x.mois), cmin = cm[0], cmax = cm[cm.length - 1];
+  let nCorr = 0, first = null, last = null; M.forEach(x => { if (x.src !== 'chirps' && Number.isFinite(x.pluie)) { x.pluie_power = x.pluie; x.pluie = x.pluie * k[+x.mois.slice(5, 7) - 1]; x.src = 'power_corr'; nCorr++; first = first || x.mois; last = x.mois; } });
+  return { n: pairs.length, nCh: cm.length, r, bias, rmse, k, nCorr, first, last, cmin, cmax }; }
 
 /* ---------- 6. Tableau du contrôle qualité de la température ---------- */
 function qcTable(M) { const fr = LANG === 'fr', ys = [...new Set(M.map(r => r.y))].sort(), rows = [];
