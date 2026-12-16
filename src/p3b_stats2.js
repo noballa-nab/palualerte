@@ -26,9 +26,9 @@ const fSf = (f, d1, d2) => f <= 0 ? 1 : ibeta(d2 / (d2 + d1 * f), d2 / 2, d1 / 2
 // Quantile de la loi F (comme qf dans R), par dichotomie sur la fonction de survie
 function fQuant(p, d1, d2) { if (!(p > 0 && p < 1)) return NaN; let lo = 0, hi = 1; while (1 - fSf(hi, d1, d2) < p && hi < 1e8) { lo = hi; hi *= 2; }
   for (let i = 0; i < 200; i++) { const m = (lo + hi) / 2; if (1 - fSf(m, d1, d2) < p) lo = m; else hi = m; if (hi - lo < 1e-13 * Math.max(1, hi)) break; } return (lo + hi) / 2; }
-// IC 95 % de l'alpha de Cronbach (Feldt, Woodruff et Salih, 1987) : (1 − α) / (1 − a) suit une loi F(n − 1, (n − 1)(k − 1))
 // Montants (valeurs entières, au moins 1 000 en valeur absolue : francs, grammes…) : sans décimales dans les tableaux ; sinon d décimales
 function amtDec(x, d) { const v = (x || []).filter(Number.isFinite); if (!v.length || !v.every(Number.isInteger)) return d; let m = 0; for (const a of v) m = Math.max(m, Math.abs(a)); return m >= 1000 ? 0 : d; }
+// IC 95 % de l'alpha de Cronbach (Feldt, Woodruff et Salih, 1987) : (1 − α) / (1 − a) suit une loi F(n − 1, (n − 1)(k − 1))
 function alphaFeldt(a, n, k, conf = 0.95) { const d1 = n - 1, d2 = (n - 1) * (k - 1), q = (1 - conf) / 2; if (!(d1 > 0 && d2 > 0) || !Number.isFinite(a)) return [NaN, NaN];
   return [1 - (1 - a) * fQuant(1 - q, d1, d2), 1 - (1 - a) * fQuant(q, d1, d2)]; }
 function tInv975(df) { let lo = 0, hi = 50; for (let i = 0; i < 100; i++) { const m = (lo + hi) / 2; if (tSf2(m, df) > 0.05) lo = m; else hi = m; } return (lo + hi) / 2; }
@@ -82,6 +82,82 @@ function mannWhitney(x, y) { const n1 = x.length, n2 = y.length, { r, ties } = r
   const mu = n1 * n2 / 2, s2 = n1 * n2 / 12 * ((N + 1) - ties / (N * (N - 1))), z = (U - mu - 0.5 * Math.sign(U - mu)) / Math.sqrt(s2); return { stat: U, z, p: 2 * (1 - normCdf(Math.abs(z))) }; }
 function kruskal(groups) { const all = groups.flat(), N = all.length, { r, ties } = ranks(all); let k = 0, H = 0; groups.forEach(g => { const rs = r.slice(k, k + g.length).reduce((s, v) => s + v, 0); H += rs * rs / g.length; k += g.length; });
   H = 12 / (N * (N + 1)) * H - 3 * (N + 1); H /= 1 - ties / (N ** 3 - N); return { stat: H, df: groups.length - 1, p: chi2Sf(H, groups.length - 1) }; }
+
+/* ===== Étape B1 : tests bivariés et tailles d'effet du rapport académique (vérifiés contre R : tests/verifier_contre_R.R) ===== */
+// Loi du khi-deux non centrale : P(X ≤ x), somme de lois du khi-deux centrales pondérées par une loi de Poisson (comme pchisq(x, df, ncp))
+function pchisqNC(x, df, ncp) { if (x <= 0) return 0; if (!(ncp > 0)) return 1 - chi2Sf(x, df); const l = ncp / 2, j0 = Math.floor(l); let s = 0;
+  const term = j => Math.exp(-l + j * Math.log(l) - lgamma(j + 1)) * (1 - chi2Sf(x, df + 2 * j));
+  for (let j = j0; j < j0 + 2000; j++) { const t = term(j); s += t; if (t < 1e-16 && j > j0 + 5) break; }
+  for (let j = j0 - 1; j >= 0; j--) { const t = term(j); s += t; if (t < 1e-16) break; } return Math.min(1, s); }
+// V de Cramér et IC 95 % par la loi du khi-deux non centrale (Smithson, 2003) : V = √((λ + df) / (N (k − 1))), k = plus petite dimension
+function cramerV(tab, conf = 0.95) { const ct = chi2Test(tab), N = tab.flat().reduce((s, v) => s + v, 0), k = Math.min(tab.length, tab[0].length), df = ct.df, q = (1 - conf) / 2, den = N * (k - 1);
+  const V = Math.sqrt(ct.stat / den), root = target => { if (pchisqNC(ct.stat, df, 0) < target) return 0; let lo = 0, hi = Math.max(10, ct.stat * 2); while (pchisqNC(ct.stat, df, hi) > target && hi < 1e7) hi *= 2;
+    for (let i = 0; i < 200; i++) { const m = (lo + hi) / 2; if (pchisqNC(ct.stat, df, m) > target) lo = m; else hi = m; if (hi - lo < 1e-10 * Math.max(1, hi)) break; } return (lo + hi) / 2; };
+  const lL = root(1 - q), lU = root(q);
+  return { V, lo: lL > 0 ? Math.min(1, Math.sqrt((lL + df) / den)) : 0, hi: Math.min(1, Math.sqrt((lU + df) / den)), lamLo: lL, lamHi: lU, chi2: ct.stat, df, p: ct.p, minE: ct.minE, N }; }
+// Générateur pseudo-aléatoire à graine fixe (mulberry32) : les simulations donnent toujours le même résultat
+function rngSeed(seed) { let s = seed >>> 0; return () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+// Test exact de Fisher-Freeman-Halton (tableau r × c) estimé par simulation à marges fixes (Freeman et Halton, 1951),
+// comme fisher.test(simulate.p.value = TRUE) : p = (1 + nombre de tableaux au moins aussi improbables) / (B + 1)
+function fisherMC(tab, B = 20000, seed = 2026) { const R = tab.length, C = tab[0].length, rows = [], cols = [];
+  tab.forEach((r, i) => r.forEach((v, j) => { for (let k = 0; k < v; k++) { rows.push(i); cols.push(j); } }));
+  const N = rows.length, lf = new Float64Array(N + 1); for (let i = 1; i <= N; i++) lf[i] = lf[i - 1] + Math.log(i);
+  const stat = t => { let s = 0; for (const v of t) s -= lf[v]; return s; }, obs = stat(tab.flat()), rnd = rngSeed(seed), c2 = cols.slice(), cnt = new Int32Array(R * C); let ge = 0;
+  for (let b = 0; b < B; b++) { for (let i = N - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)), t = c2[i]; c2[i] = c2[j]; c2[j] = t; }
+    cnt.fill(0); for (let i = 0; i < N; i++) cnt[rows[i] * C + c2[i]]++; if (stat(cnt) <= obs * (1 - 1e-7) + 1e-7 * Math.sign(obs) + 1e-9) ge++; }
+  return { p: (1 + ge) / (B + 1), B }; }
+// d de Cohen (écart-type commun) et IC 95 % approché par la loi normale : ET(d) = √((n1 + n2)/(n1 n2) + d² / (2 (n1 + n2)))
+function cohenD(x, y) { const a = describe(x), b = describe(y), sp = Math.sqrt(((a.n - 1) * a.sd ** 2 + (b.n - 1) * b.sd ** 2) / (a.n + b.n - 2)), d = (a.mean - b.mean) / sp,
+    se = Math.sqrt((a.n + b.n) / (a.n * b.n) + d * d / (2 * (a.n + b.n))), z = 1.959963984540054; return { d, lo: d - z * se, hi: d + z * se, se }; }
+// r du test de Mann-Whitney : r = |Z| / √N (Tomczak et Tomczak, 2014), Z avec correction de continuité comme wilcox.test
+function mwR(x, y) { const m = mannWhitney(x, y); return Object.assign(m, { r: Math.abs(m.z) / Math.sqrt(x.length + y.length) }); }
+// η² (ANOVA) = SCE inter / SCE totale ; ε² (Kruskal-Wallis) = H / (N − 1) (Tomczak et Tomczak, 2014)
+function eta2(groups) { const all = groups.flat(), gm = mean(all); const sst = all.reduce((s, v) => s + (v - gm) ** 2, 0), ssb = groups.reduce((s, g) => s + g.length * (mean(g) - gm) ** 2, 0); return ssb / sst; }
+function eps2KW(groups) { const N = groups.flat().length; return kruskal(groups).stat / (N - 1); }
+// ANOVA de Welch pour variances inégales (Welch, 1951), comme oneway.test(var.equal = FALSE)
+function welchAnova(groups) { const k = groups.length, d = groups.map(describe), w = d.map(g => g.n / g.sd ** 2), sw = w.reduce((s, v) => s + v, 0), mw = d.reduce((s, g, i) => s + w[i] * g.mean, 0) / sw;
+  const A = d.reduce((s, g, i) => s + w[i] * (g.mean - mw) ** 2, 0) / (k - 1), tmp = d.reduce((s, g, i) => s + (1 - w[i] / sw) ** 2 / (g.n - 1), 0) / (k * k - 1);
+  const F = A / (1 + 2 * (k - 2) * tmp), df2 = 1 / (3 * tmp); return { stat: F, df1: k - 1, df2, p: fSf(F, k - 1, df2) }; }
+// Loi de l'étendue studentisée P(Q ≤ q) : traduction de ptukey de R (Copenhaver et Holland, 1988)
+function ptukey(q, nm, df) { if (!(q > 0)) return 0;
+  const wprob = (w, rr, cc) => { const xl = [0.981560634246719250690549090149, 0.904117256370474856678465866119, 0.769902674194304687036893833213, 0.587317954286617447296702418941, 0.367831498998180193752691536644, 0.125233408511468915472441369464],
+      al = [0.047175336386511827194615961485, 0.106939325995318430960254718194, 0.160078328543346226334652529543, 0.203167426723065921749064455810, 0.233492536538354808760849898925, 0.249147045813402785000562436043];
+    const qsqz = w * 0.5; if (qsqz >= 8) return 1; let pr = 2 * normCdf(qsqz) - 1; pr = pr >= Math.exp(-50 / cc) ? Math.pow(pr, cc) : 0;
+    const wincr = w > 3 ? 2 : 3; let blb = qsqz; const binc = (8 - qsqz) / wincr; let bub = blb + binc, einsum = 0; const cc1 = cc - 1;
+    for (let wi = 1; wi <= wincr; wi++) { let elsum = 0; const a = 0.5 * (bub + blb), b = 0.5 * (bub - blb);
+      for (let jj = 1; jj <= 12; jj++) { let j, xx; if (6 < jj) { j = 12 - jj + 1; xx = xl[j - 1]; } else { j = jj; xx = -xl[j - 1]; }
+        const ac = a + b * xx, qexpo = ac * ac; if (qexpo > 60) break; const pplus = 2 * normCdf(ac), pminus = 2 * normCdf(ac - w); let rinsum = pplus * 0.5 - pminus * 0.5;
+        if (rinsum >= Math.exp(-30 / cc1)) { rinsum = al[j - 1] * Math.exp(-(0.5 * qexpo)) * Math.pow(rinsum, cc1); elsum += rinsum; } }
+      elsum *= 2 * b * cc / Math.sqrt(2 * Math.PI); einsum += elsum; blb = bub; bub += binc; }
+    pr += einsum; if (pr <= Math.exp(-30 / rr)) return 0; pr = Math.pow(pr, rr); return pr >= 1 ? 1 : pr; };
+  if (df > 25000) return wprob(q, 1, nm);
+  const xq = [0.989400934991649932596154173450, 0.944575023073232576077988415535, 0.865631202387831743880467897712, 0.755404408355003033895101194847, 0.617876244402643748446671764049, 0.458016777657227386342419442984, 0.281603550779258913230460501460, 0.950125098376374401853193354250e-1],
+    aq = [0.271524594117540948517805724560e-1, 0.622535239386478928628438369944e-1, 0.951585116824927848099251076022e-1, 0.124628971255533872052476282192, 0.149595988816576732081501730547, 0.169156519395002538189312079030, 0.182603415044923588866763667969, 0.189450610455068496285396723208];
+  const f2 = df * 0.5; let f2lf = f2 * Math.log(df) - df * Math.LN2 - lgamma(f2); const f21 = f2 - 1, ff4 = df * 0.25, ulen = df <= 100 ? 1 : df <= 800 ? 0.5 : df <= 5000 ? 0.25 : 0.125; f2lf += Math.log(ulen);
+  let ans = 0, otsum = 0;
+  for (let i = 1; i <= 50; i++) { otsum = 0; const twa1 = (2 * i - 1) * ulen;
+    for (let jj = 1; jj <= 16; jj++) { let j, t1; if (8 < jj) { j = jj - 8 - 1; t1 = f2lf + f21 * Math.log(twa1 + xq[j] * ulen) - (xq[j] * ulen + twa1) * ff4; } else { j = jj - 1; t1 = f2lf + f21 * Math.log(twa1 - xq[j] * ulen) + (xq[j] * ulen - twa1) * ff4; }
+      if (t1 >= -30) { const qs = 8 < jj ? q * Math.sqrt((xq[j] * ulen + twa1) * 0.5) : q * Math.sqrt((-(xq[j] * ulen) + twa1) * 0.5); otsum += wprob(qs, 1, nm) * aq[j] * Math.exp(t1); } }
+    if (i * ulen >= 1 && otsum <= 1e-14) break; ans += otsum; }
+  return Math.min(1, ans); }
+// Comparaisons deux à deux de Games et Howell (1976) après une ANOVA (variances et effectifs inégaux)
+function gamesHowell(groups, labels) { const k = groups.length, d = groups.map(describe), out = [];
+  for (let i = 0; i < k; i++) for (let j = i + 1; j < k; j++) { const vi = d[i].sd ** 2 / d[i].n, vj = d[j].sd ** 2 / d[j].n, se = Math.sqrt((vi + vj) / 2), diff = d[i].mean - d[j].mean, df = (vi + vj) ** 2 / (vi * vi / (d[i].n - 1) + vj * vj / (d[j].n - 1));
+    out.push({ a: labels ? labels[i] : i, b: labels ? labels[j] : j, diff, q: Math.abs(diff) / se, df, p: Math.max(0, 1 - ptukey(Math.abs(diff) / se, k, df)) }); } return out; }
+// Correction de Holm (1979), comme p.adjust(method = "holm")
+function holmAdjust(p) { const o = p.map((v, i) => i).sort((a, b) => p[a] - p[b]), m = p.length, r = new Array(m); let mx = 0;
+  o.forEach((i, k) => { mx = Math.max(mx, Math.min(1, (m - k) * p[i])); r[i] = mx; }); return r; }
+// Comparaisons deux à deux de Dunn (1964) après un test de Kruskal-Wallis, rangs moyens avec correction des ex aequo, p ajustées par Holm
+function dunnHolm(groups, labels) { const all = groups.flat(), N = all.length, { r, ties } = ranks(all), mr = []; let k0 = 0;
+  groups.forEach(g => { mr.push(r.slice(k0, k0 + g.length).reduce((s, v) => s + v, 0) / g.length); k0 += g.length; });
+  const s2 = N * (N + 1) / 12 - ties / (12 * (N - 1)), out = [];
+  for (let i = 0; i < groups.length; i++) for (let j = i + 1; j < groups.length; j++) { const z = (mr[i] - mr[j]) / Math.sqrt(s2 * (1 / groups[i].length + 1 / groups[j].length)); out.push({ a: labels ? labels[i] : i, b: labels ? labels[j] : j, z, p: 2 * (1 - normCdf(Math.abs(z))) }); }
+  const adj = holmAdjust(out.map(o => o.p)); out.forEach((o, i) => { o.pAdj = adj[i]; }); return out; }
+// Corrélation de Pearson, IC 95 % par la transformation z de Fisher, test t à n − 2 ddl (comme cor.test)
+function pearsonCI(x, y) { const n = x.length, r = corr(x, y), t = r * Math.sqrt((n - 2) / (1 - r * r)), z = Math.atanh(r), se = 1 / Math.sqrt(n - 3), q = 1.959963984540054;
+  return { r, lo: Math.tanh(z - q * se), hi: Math.tanh(z + q * se), t, df: n - 2, p: tSf2(t, n - 2), n }; }
+// Corrélation de Spearman : Pearson sur les rangs ; p par l'approximation t (comme cor.test(method = "spearman", exact = FALSE))
+function spearmanRho(x, y) { const rx = ranks(x).r, ry = ranks(y).r, n = x.length, rho = corr(rx, ry), t = rho * Math.sqrt((n - 2) / (1 - rho * rho)); return { rho, p: tSf2(t, n - 2), n }; }
 
 // Modèles linéaires généralisés (IRLS) : binomial (logit), Poisson (log), gaussien (identité)
 function glm(X, y, family = 'binomial', off = null, pw = null, cl = null, st = null) {

@@ -67,5 +67,17 @@ const I = A.ineq([40, 33, 27, 20, 12].map((v, k) => ({ Value: v, CharacteristicO
   R.acad = { names: Object.keys(sets), sw: Object.values(sets).map(v => { const s = ctx.shapiroWilk(v); return s ? [s.W, s.p] : [NaN, NaN]; }), fd: Object.values(sets).map(v => ctx.nclassFD(v)), skew: Object.values(sets).map(v => ctx.describe(v).skew),
     wilson: iag.map(x => A.wilson(x, nI)), wilsonRound: iag.flatMap(x => A.wilson(x, nI).map(v => +(100 * v).toFixed(1))) };
   // Étape A2 : quantiles de la loi F (IC de Feldt de l'alpha de Cronbach)
-  R.acad.fq = [[0.975, 4, 20], [0.025, 4, 20], [0.95, 1, 10], [0.5, 3, 7], [0.99, 10, 1000], [0.025, 483, 2415], [0.975, 149, 1043]].map(([p, a, b]) => ctx.fQuant(p, a, b)); }
+  R.acad.fq = [[0.975, 4, 20], [0.025, 4, 20], [0.95, 1, 10], [0.5, 3, 7], [0.99, 10, 1000], [0.025, 483, 2415], [0.975, 149, 1043]].map(([p, a, b]) => ctx.fQuant(p, a, b));
+  // Étape B1 : tests bivariés et tailles d'effet (données césarienne fictives)
+  const raw = k => ces.slice(1).map(r => r[hd.indexOf(k)]), num = v => v === '' || v === undefined ? NaN : +v, LV = ['Aucun', 'Primaire', 'Secondaire', 'Supérieur'];
+  const xtab = (a, b, la, lb) => la.map(x => lb.map(y => a.filter((v, i) => v === x && b[i] === y).length)), ind = raw('indication_documentee'), niv = raw('niveau_instruction');
+  const grp = (v, g, lv) => lv.map(l => v.filter((x, i) => g[i] === l && Number.isFinite(x))), age = raw('age').map(num), cout = raw('cout_gnf').map(num), poids = raw('poids_naissance_g').map(num);
+  const pair = (a, b) => a.map((v, i) => [v, b[i]]).filter(([x, y]) => Number.isFinite(x) && Number.isFinite(y));
+  const SAT = ['Pas du tout satisfaite', 'Peu satisfaite', 'Moyennement satisfaite', 'Satisfaite', 'Très satisfaite'], mot = raw('motif_declare').slice(0, 60), ind60 = ind.slice(0, 60), MOT = [...new Set(mot)].sort();
+  const cv = t => { const c = ctx.cramerV(t); return [c.chi2, c.V, c.lo, c.hi]; }, pa = pair(age, poids), ps = pair(age, cout), pc = ctx.pearsonCI(pa.map(q => q[0]), pa.map(q => q[1])), sr = ctx.spearmanRho(ps.map(q => q[0]), ps.map(q => q[1]));
+  const gA = grp(age, niv, LV), gC = grp(cout, niv, LV), wa = ctx.welchAnova(gA), dA = grp(age, ind, ['Non', 'Oui']), dC = grp(cout, ind, ['Non', 'Oui']), cd = ctx.cohenD(dA[0], dA[1]), mr = ctx.mwR(dC[0], dC[1]);
+  R.b1 = { pnc: [[5, 2, 3], [15.8, 1, 10], [3, 4, 0.5], [40, 3, 25], [0.2, 5, 1]].map(([x, d, l]) => ctx.pchisqNC(x, d, l)), ptk: [[3.5, 3, 20], [2, 4, 10], [4.2, 5, 100], [3.1, 3, 1000], [2.8, 2, 5], [5, 6, 30000]].map(([q, k, d]) => ctx.ptukey(q, k, d)),
+    cvNiv: cv(xtab(niv, ind, LV, ['Non', 'Oui'])), cvSat: cv(xtab(raw('satisfaction'), raw('provenance'), SAT, ['Rural', 'Urbain'])),
+    ffh: ctx.fisherMC(xtab(mot, ind60, MOT, ['Non', 'Oui'])).p, mot: MOT, cohen: [cd.d, cd.lo, cd.hi], mwr: [mr.z, mr.r, mr.p], eta2: ctx.eta2(gA), eps2: ctx.eps2KW(gC), welch: [wa.stat, wa.df2, wa.p],
+    gh: ctx.gamesHowell(gA).map(o => o.p), dunn: ctx.dunnHolm(gC).map(o => o.pAdj), pearson: [pc.r, pc.lo, pc.hi, pc.p], spearman: [sr.rho, sr.p], holm: ctx.holmAdjust([0.01, 0.04, 0.03, 0.2, 0.001]) }; }
 fs.writeFileSync(D('resultats_js.json'), JSON.stringify(R, null, 1)); console.log('Calculs JavaScript terminés : resultats_js.json. Lancez maintenant : Rscript verifier_contre_R.R');

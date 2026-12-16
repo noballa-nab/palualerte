@@ -714,9 +714,9 @@ const fSf = (f, d1, d2) => f <= 0 ? 1 : ibeta(d2 / (d2 + d1 * f), d2 / 2, d1 / 2
 // Quantile de la loi F (comme qf dans R), par dichotomie sur la fonction de survie
 function fQuant(p, d1, d2) { if (!(p > 0 && p < 1)) return NaN; let lo = 0, hi = 1; while (1 - fSf(hi, d1, d2) < p && hi < 1e8) { lo = hi; hi *= 2; }
   for (let i = 0; i < 200; i++) { const m = (lo + hi) / 2; if (1 - fSf(m, d1, d2) < p) lo = m; else hi = m; if (hi - lo < 1e-13 * Math.max(1, hi)) break; } return (lo + hi) / 2; }
-// IC 95 % de l'alpha de Cronbach (Feldt, Woodruff et Salih, 1987) : (1 − α) / (1 − a) suit une loi F(n − 1, (n − 1)(k − 1))
 // Montants (valeurs entières, au moins 1 000 en valeur absolue : francs, grammes…) : sans décimales dans les tableaux ; sinon d décimales
 function amtDec(x, d) { const v = (x || []).filter(Number.isFinite); if (!v.length || !v.every(Number.isInteger)) return d; let m = 0; for (const a of v) m = Math.max(m, Math.abs(a)); return m >= 1000 ? 0 : d; }
+// IC 95 % de l'alpha de Cronbach (Feldt, Woodruff et Salih, 1987) : (1 − α) / (1 − a) suit une loi F(n − 1, (n − 1)(k − 1))
 function alphaFeldt(a, n, k, conf = 0.95) { const d1 = n - 1, d2 = (n - 1) * (k - 1), q = (1 - conf) / 2; if (!(d1 > 0 && d2 > 0) || !Number.isFinite(a)) return [NaN, NaN];
   return [1 - (1 - a) * fQuant(1 - q, d1, d2), 1 - (1 - a) * fQuant(q, d1, d2)]; }
 function tInv975(df) { let lo = 0, hi = 50; for (let i = 0; i < 100; i++) { const m = (lo + hi) / 2; if (tSf2(m, df) > 0.05) lo = m; else hi = m; } return (lo + hi) / 2; }
@@ -770,6 +770,82 @@ function mannWhitney(x, y) { const n1 = x.length, n2 = y.length, { r, ties } = r
   const mu = n1 * n2 / 2, s2 = n1 * n2 / 12 * ((N + 1) - ties / (N * (N - 1))), z = (U - mu - 0.5 * Math.sign(U - mu)) / Math.sqrt(s2); return { stat: U, z, p: 2 * (1 - normCdf(Math.abs(z))) }; }
 function kruskal(groups) { const all = groups.flat(), N = all.length, { r, ties } = ranks(all); let k = 0, H = 0; groups.forEach(g => { const rs = r.slice(k, k + g.length).reduce((s, v) => s + v, 0); H += rs * rs / g.length; k += g.length; });
   H = 12 / (N * (N + 1)) * H - 3 * (N + 1); H /= 1 - ties / (N ** 3 - N); return { stat: H, df: groups.length - 1, p: chi2Sf(H, groups.length - 1) }; }
+
+/* ===== Étape B1 : tests bivariés et tailles d'effet du rapport académique (vérifiés contre R : tests/verifier_contre_R.R) ===== */
+// Loi du khi-deux non centrale : P(X ≤ x), somme de lois du khi-deux centrales pondérées par une loi de Poisson (comme pchisq(x, df, ncp))
+function pchisqNC(x, df, ncp) { if (x <= 0) return 0; if (!(ncp > 0)) return 1 - chi2Sf(x, df); const l = ncp / 2, j0 = Math.floor(l); let s = 0;
+  const term = j => Math.exp(-l + j * Math.log(l) - lgamma(j + 1)) * (1 - chi2Sf(x, df + 2 * j));
+  for (let j = j0; j < j0 + 2000; j++) { const t = term(j); s += t; if (t < 1e-16 && j > j0 + 5) break; }
+  for (let j = j0 - 1; j >= 0; j--) { const t = term(j); s += t; if (t < 1e-16) break; } return Math.min(1, s); }
+// V de Cramér et IC 95 % par la loi du khi-deux non centrale (Smithson, 2003) : V = √((λ + df) / (N (k − 1))), k = plus petite dimension
+function cramerV(tab, conf = 0.95) { const ct = chi2Test(tab), N = tab.flat().reduce((s, v) => s + v, 0), k = Math.min(tab.length, tab[0].length), df = ct.df, q = (1 - conf) / 2, den = N * (k - 1);
+  const V = Math.sqrt(ct.stat / den), root = target => { if (pchisqNC(ct.stat, df, 0) < target) return 0; let lo = 0, hi = Math.max(10, ct.stat * 2); while (pchisqNC(ct.stat, df, hi) > target && hi < 1e7) hi *= 2;
+    for (let i = 0; i < 200; i++) { const m = (lo + hi) / 2; if (pchisqNC(ct.stat, df, m) > target) lo = m; else hi = m; if (hi - lo < 1e-10 * Math.max(1, hi)) break; } return (lo + hi) / 2; };
+  const lL = root(1 - q), lU = root(q);
+  return { V, lo: lL > 0 ? Math.min(1, Math.sqrt((lL + df) / den)) : 0, hi: Math.min(1, Math.sqrt((lU + df) / den)), lamLo: lL, lamHi: lU, chi2: ct.stat, df, p: ct.p, minE: ct.minE, N }; }
+// Générateur pseudo-aléatoire à graine fixe (mulberry32) : les simulations donnent toujours le même résultat
+function rngSeed(seed) { let s = seed >>> 0; return () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+// Test exact de Fisher-Freeman-Halton (tableau r × c) estimé par simulation à marges fixes (Freeman et Halton, 1951),
+// comme fisher.test(simulate.p.value = TRUE) : p = (1 + nombre de tableaux au moins aussi improbables) / (B + 1)
+function fisherMC(tab, B = 20000, seed = 2026) { const R = tab.length, C = tab[0].length, rows = [], cols = [];
+  tab.forEach((r, i) => r.forEach((v, j) => { for (let k = 0; k < v; k++) { rows.push(i); cols.push(j); } }));
+  const N = rows.length, lf = new Float64Array(N + 1); for (let i = 1; i <= N; i++) lf[i] = lf[i - 1] + Math.log(i);
+  const stat = t => { let s = 0; for (const v of t) s -= lf[v]; return s; }, obs = stat(tab.flat()), rnd = rngSeed(seed), c2 = cols.slice(), cnt = new Int32Array(R * C); let ge = 0;
+  for (let b = 0; b < B; b++) { for (let i = N - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)), t = c2[i]; c2[i] = c2[j]; c2[j] = t; }
+    cnt.fill(0); for (let i = 0; i < N; i++) cnt[rows[i] * C + c2[i]]++; if (stat(cnt) <= obs * (1 - 1e-7) + 1e-7 * Math.sign(obs) + 1e-9) ge++; }
+  return { p: (1 + ge) / (B + 1), B }; }
+// d de Cohen (écart-type commun) et IC 95 % approché par la loi normale : ET(d) = √((n1 + n2)/(n1 n2) + d² / (2 (n1 + n2)))
+function cohenD(x, y) { const a = describe(x), b = describe(y), sp = Math.sqrt(((a.n - 1) * a.sd ** 2 + (b.n - 1) * b.sd ** 2) / (a.n + b.n - 2)), d = (a.mean - b.mean) / sp,
+    se = Math.sqrt((a.n + b.n) / (a.n * b.n) + d * d / (2 * (a.n + b.n))), z = 1.959963984540054; return { d, lo: d - z * se, hi: d + z * se, se }; }
+// r du test de Mann-Whitney : r = |Z| / √N (Tomczak et Tomczak, 2014), Z avec correction de continuité comme wilcox.test
+function mwR(x, y) { const m = mannWhitney(x, y); return Object.assign(m, { r: Math.abs(m.z) / Math.sqrt(x.length + y.length) }); }
+// η² (ANOVA) = SCE inter / SCE totale ; ε² (Kruskal-Wallis) = H / (N − 1) (Tomczak et Tomczak, 2014)
+function eta2(groups) { const all = groups.flat(), gm = mean(all); const sst = all.reduce((s, v) => s + (v - gm) ** 2, 0), ssb = groups.reduce((s, g) => s + g.length * (mean(g) - gm) ** 2, 0); return ssb / sst; }
+function eps2KW(groups) { const N = groups.flat().length; return kruskal(groups).stat / (N - 1); }
+// ANOVA de Welch pour variances inégales (Welch, 1951), comme oneway.test(var.equal = FALSE)
+function welchAnova(groups) { const k = groups.length, d = groups.map(describe), w = d.map(g => g.n / g.sd ** 2), sw = w.reduce((s, v) => s + v, 0), mw = d.reduce((s, g, i) => s + w[i] * g.mean, 0) / sw;
+  const A = d.reduce((s, g, i) => s + w[i] * (g.mean - mw) ** 2, 0) / (k - 1), tmp = d.reduce((s, g, i) => s + (1 - w[i] / sw) ** 2 / (g.n - 1), 0) / (k * k - 1);
+  const F = A / (1 + 2 * (k - 2) * tmp), df2 = 1 / (3 * tmp); return { stat: F, df1: k - 1, df2, p: fSf(F, k - 1, df2) }; }
+// Loi de l'étendue studentisée P(Q ≤ q) : traduction de ptukey de R (Copenhaver et Holland, 1988)
+function ptukey(q, nm, df) { if (!(q > 0)) return 0;
+  const wprob = (w, rr, cc) => { const xl = [0.981560634246719250690549090149, 0.904117256370474856678465866119, 0.769902674194304687036893833213, 0.587317954286617447296702418941, 0.367831498998180193752691536644, 0.125233408511468915472441369464],
+      al = [0.047175336386511827194615961485, 0.106939325995318430960254718194, 0.160078328543346226334652529543, 0.203167426723065921749064455810, 0.233492536538354808760849898925, 0.249147045813402785000562436043];
+    const qsqz = w * 0.5; if (qsqz >= 8) return 1; let pr = 2 * normCdf(qsqz) - 1; pr = pr >= Math.exp(-50 / cc) ? Math.pow(pr, cc) : 0;
+    const wincr = w > 3 ? 2 : 3; let blb = qsqz; const binc = (8 - qsqz) / wincr; let bub = blb + binc, einsum = 0; const cc1 = cc - 1;
+    for (let wi = 1; wi <= wincr; wi++) { let elsum = 0; const a = 0.5 * (bub + blb), b = 0.5 * (bub - blb);
+      for (let jj = 1; jj <= 12; jj++) { let j, xx; if (6 < jj) { j = 12 - jj + 1; xx = xl[j - 1]; } else { j = jj; xx = -xl[j - 1]; }
+        const ac = a + b * xx, qexpo = ac * ac; if (qexpo > 60) break; const pplus = 2 * normCdf(ac), pminus = 2 * normCdf(ac - w); let rinsum = pplus * 0.5 - pminus * 0.5;
+        if (rinsum >= Math.exp(-30 / cc1)) { rinsum = al[j - 1] * Math.exp(-(0.5 * qexpo)) * Math.pow(rinsum, cc1); elsum += rinsum; } }
+      elsum *= 2 * b * cc / Math.sqrt(2 * Math.PI); einsum += elsum; blb = bub; bub += binc; }
+    pr += einsum; if (pr <= Math.exp(-30 / rr)) return 0; pr = Math.pow(pr, rr); return pr >= 1 ? 1 : pr; };
+  if (df > 25000) return wprob(q, 1, nm);
+  const xq = [0.989400934991649932596154173450, 0.944575023073232576077988415535, 0.865631202387831743880467897712, 0.755404408355003033895101194847, 0.617876244402643748446671764049, 0.458016777657227386342419442984, 0.281603550779258913230460501460, 0.950125098376374401853193354250e-1],
+    aq = [0.271524594117540948517805724560e-1, 0.622535239386478928628438369944e-1, 0.951585116824927848099251076022e-1, 0.124628971255533872052476282192, 0.149595988816576732081501730547, 0.169156519395002538189312079030, 0.182603415044923588866763667969, 0.189450610455068496285396723208];
+  const f2 = df * 0.5; let f2lf = f2 * Math.log(df) - df * Math.LN2 - lgamma(f2); const f21 = f2 - 1, ff4 = df * 0.25, ulen = df <= 100 ? 1 : df <= 800 ? 0.5 : df <= 5000 ? 0.25 : 0.125; f2lf += Math.log(ulen);
+  let ans = 0, otsum = 0;
+  for (let i = 1; i <= 50; i++) { otsum = 0; const twa1 = (2 * i - 1) * ulen;
+    for (let jj = 1; jj <= 16; jj++) { let j, t1; if (8 < jj) { j = jj - 8 - 1; t1 = f2lf + f21 * Math.log(twa1 + xq[j] * ulen) - (xq[j] * ulen + twa1) * ff4; } else { j = jj - 1; t1 = f2lf + f21 * Math.log(twa1 - xq[j] * ulen) + (xq[j] * ulen - twa1) * ff4; }
+      if (t1 >= -30) { const qs = 8 < jj ? q * Math.sqrt((xq[j] * ulen + twa1) * 0.5) : q * Math.sqrt((-(xq[j] * ulen) + twa1) * 0.5); otsum += wprob(qs, 1, nm) * aq[j] * Math.exp(t1); } }
+    if (i * ulen >= 1 && otsum <= 1e-14) break; ans += otsum; }
+  return Math.min(1, ans); }
+// Comparaisons deux à deux de Games et Howell (1976) après une ANOVA (variances et effectifs inégaux)
+function gamesHowell(groups, labels) { const k = groups.length, d = groups.map(describe), out = [];
+  for (let i = 0; i < k; i++) for (let j = i + 1; j < k; j++) { const vi = d[i].sd ** 2 / d[i].n, vj = d[j].sd ** 2 / d[j].n, se = Math.sqrt((vi + vj) / 2), diff = d[i].mean - d[j].mean, df = (vi + vj) ** 2 / (vi * vi / (d[i].n - 1) + vj * vj / (d[j].n - 1));
+    out.push({ a: labels ? labels[i] : i, b: labels ? labels[j] : j, diff, q: Math.abs(diff) / se, df, p: Math.max(0, 1 - ptukey(Math.abs(diff) / se, k, df)) }); } return out; }
+// Correction de Holm (1979), comme p.adjust(method = "holm")
+function holmAdjust(p) { const o = p.map((v, i) => i).sort((a, b) => p[a] - p[b]), m = p.length, r = new Array(m); let mx = 0;
+  o.forEach((i, k) => { mx = Math.max(mx, Math.min(1, (m - k) * p[i])); r[i] = mx; }); return r; }
+// Comparaisons deux à deux de Dunn (1964) après un test de Kruskal-Wallis, rangs moyens avec correction des ex aequo, p ajustées par Holm
+function dunnHolm(groups, labels) { const all = groups.flat(), N = all.length, { r, ties } = ranks(all), mr = []; let k0 = 0;
+  groups.forEach(g => { mr.push(r.slice(k0, k0 + g.length).reduce((s, v) => s + v, 0) / g.length); k0 += g.length; });
+  const s2 = N * (N + 1) / 12 - ties / (12 * (N - 1)), out = [];
+  for (let i = 0; i < groups.length; i++) for (let j = i + 1; j < groups.length; j++) { const z = (mr[i] - mr[j]) / Math.sqrt(s2 * (1 / groups[i].length + 1 / groups[j].length)); out.push({ a: labels ? labels[i] : i, b: labels ? labels[j] : j, z, p: 2 * (1 - normCdf(Math.abs(z))) }); }
+  const adj = holmAdjust(out.map(o => o.p)); out.forEach((o, i) => { o.pAdj = adj[i]; }); return out; }
+// Corrélation de Pearson, IC 95 % par la transformation z de Fisher, test t à n − 2 ddl (comme cor.test)
+function pearsonCI(x, y) { const n = x.length, r = corr(x, y), t = r * Math.sqrt((n - 2) / (1 - r * r)), z = Math.atanh(r), se = 1 / Math.sqrt(n - 3), q = 1.959963984540054;
+  return { r, lo: Math.tanh(z - q * se), hi: Math.tanh(z + q * se), t, df: n - 2, p: tSf2(t, n - 2), n }; }
+// Corrélation de Spearman : Pearson sur les rangs ; p par l'approximation t (comme cor.test(method = "spearman", exact = FALSE))
+function spearmanRho(x, y) { const rx = ranks(x).r, ry = ranks(y).r, n = x.length, rho = corr(rx, ry), t = rho * Math.sqrt((n - 2) / (1 - rho * rho)); return { rho, p: tSf2(t, n - 2), n }; }
 
 // Modèles linéaires généralisés (IRLS) : binomial (logit), Poisson (log), gaussien (identité)
 function glm(X, y, family = 'binomial', off = null, pw = null, cl = null, st = null) {
@@ -1721,7 +1797,8 @@ function renderVarPanel() { const fr = LANG === 'fr', TL = TYPE_LAB(), d = sugge
   document.querySelectorAll('.vtype').forEach(s => s.onchange = () => { DS.cols[+s.dataset.j].type = s.value; planUI(); });
   const planUI = () => { const ds = $('xDesign').value; let p = '';
     // Variable dépendante proposée : jamais une option de question à choix multiple (« question/option » ou codes séparés par des espaces)
-    if (ds === 'enquete') { const MGy = typeof acadMultiGroups === 'function' ? acadMultiGroups(C) : { used: new Set() }, okY = c => !MGy.used.has(c.key), OUT = /palu|tdr|goutte|positi|malad|deces|anemi|resultat|outcome|statut|infect/, y0 = C.find(c => ['bin', 'cat'].includes(c.type) && OUT.test(c.key) && okY(c)) || by('bin').filter(okY).slice(-1)[0] || by('cat').filter(okY)[0] || by('num')[0] || by('bin')[0];
+    let MGy = { used: new Set(), byKey: {} };
+    if (ds === 'enquete') { MGy = typeof acadMultiGroups === 'function' ? acadMultiGroups(C) : { used: new Set(), byKey: {} }; const okY = c => !MGy.used.has(c.key), OUT = /palu|tdr|goutte|positi|malad|deces|anemi|resultat|outcome|statut|infect/, y0 = C.find(c => ['bin', 'cat'].includes(c.type) && OUT.test(c.key) && okY(c)) || by('bin').filter(okY).slice(-1)[0] || by('cat').filter(okY)[0] || by('num')[0] || by('bin')[0];
       p = `<div class="grid"><label class="f"><span>${L('Variable dépendante (résultat)', 'Outcome variable')}</span><select id="xY">${opt(by('bin', 'cat', 'num', 'count'), y0 && y0.key)}</select></label><label class="f"><span>${L('Modalité d\'intérêt (événement)', 'Level of interest (event)')}</span><select id="xYlev"></select></label>
         <label class="f"><span>${L('Poids de sondage (facultatif)', 'Sampling weight (optional)')}</span><select id="xW">${opt(by('num', 'count', 'id', 'text'), (C.find(c => /^(v005|hv005|mv005|poids|poidssondage|poidsdesondage|poidsechantillon|ponderation|pond|weight|weights|sampleweight|samplingweight|wt|wgt)$/.test(norm(c.key))) || {}).key, L('aucun (échantillon simple)', 'none (simple sample)'))}</select></label>
         <label class="f"><span>${L('Grappe (unité primaire, facultatif)', 'Cluster (primary unit, optional)')}</span><select id="xCl">${opt(by('num', 'count', 'id', 'text', 'cat', 'zone'), (C.find(c => /^(v001|hv001|mv001|v021|hv021|grappe|cluster|psu|ue|village)$/.test(c.key)) || {}).key, L('aucune', 'none'))}</select></label>
@@ -1738,7 +1815,8 @@ function renderVarPanel() { const fr = LANG === 'fr', TL = TYPE_LAB(), d = sugge
     if ($('xY') && ds === 'enquete') { const upd = () => { const c = C.find(x => x.key === $('xY').value); const u = [...new Set(c.raw.filter(v => !isMiss(v)).map(v => String(v).trim()))].sort();
         const ev = u.find(v => /^(1|oui|yes|positif|positive|vrai|true|malade|cas)$/i.test(v)) || u[u.length - 1];
         $('xYlev').innerHTML = ['bin', 'cat'].includes(c.type) ? u.map(v => `<option${v === ev ? ' selected' : ''}>${v}</option>`).join('') : `<option value="">${L('(variable quantitative)', '(quantitative variable)')}</option>`;
-        document.querySelectorAll('.xX').forEach(b => { const w = $('xW').value, k = $('xCl').value, k2 = $('xSt').value; if (b.value === c.key || b.value === w || b.value === k || b.value === k2) { b.checked = false; b.disabled = true; } else b.disabled = false; }); }; $('xY').onchange = upd; $('xW').onchange = upd; $('xCl').onchange = upd; $('xSt').onchange = upd; upd(); } };
+        document.querySelectorAll('.xX').forEach(b => { const w = $('xW').value, k = $('xCl').value, k2 = $('xSt').value; const sib = (() => { const g = MGy.byKey && MGy.byKey[c.key]; return g && g.kind === 'b' ? Object.values(g.optCol).map(x => x.key).concat(DS.cols.filter(x => g.optCol && String(x.name).trim() === g.name).map(x => x.key)) : []; })();
+          if (b.value === c.key || b.value === w || b.value === k || b.value === k2) { b.checked = false; b.disabled = true; } else { b.disabled = false; if (sib.includes(b.value)) { if (!b.dataset.sib) b.dataset.sib = '1'; b.checked = false; } else if (b.dataset.sib) { delete b.dataset.sib; b.checked = true; } } }); }; $('xY').onchange = upd; $('xW').onchange = upd; $('xCl').onchange = upd; $('xSt').onchange = upd; upd(); } };
   $('xDesign').onchange = planUI; planUI();
   $('xRun').onclick = () => { const st = $('xRunSt'); st.className = 'status'; st.textContent = L('Analyse en cours…', 'Analysing…');
     setTimeout(() => { try { const ds = $('xDesign').value; AREP = ds === 'enquete' ? anaSurvey() : ds === 'serie' ? anaSeries() : anaZone(); showReport(AREP); st.textContent = L('Rapport prêt.', 'Report ready.'); $('xOut').scrollIntoView({ behavior: 'smooth' }); }
@@ -1749,11 +1827,11 @@ function showReport(rep) { $('xOut').innerHTML = `<section>${exportBar('x', () =
 const col = k => DS.cols.find(c => c.key === k);
 
 /* ---------- ENQUÊTE ---------- */
-function anaSurvey() { const fr = LANG === 'fr', Y = col($('xY').value), ev = $('xYlev').value, Xs = [...document.querySelectorAll('.xX:checked')].map(b => col(b.value)).filter(c => c && c.key !== Y.key);
+function anaSurvey() { const fr = LANG === 'fr', Y = col($('xY').value), ev = $('xYlev').value, Xs0 = [...document.querySelectorAll('.xX:checked')].map(b => col(b.value)).filter(c => c && c.key !== Y.key), Xs = typeof acadExpandMulti === 'function' ? acadExpandMulti(Xs0, DS.cols) : Xs0;
   const yType = Y.type === 'bin' || (Y.type === 'cat' && ev) ? 'bin' : Y.type === 'count' ? 'count' : 'num';
   const yv = Y.raw.map(v => isMiss(v) ? NaN : yType === 'bin' ? (String(v).trim() === ev ? 1 : 0) : numv(v));
   const ORD = ['aucun', 'aucune', 'non scolarise', 'primaire', 'secondaire', 'superieur', 'universitaire', 'tres pauvre', 'pauvre', 'moyen', 'riche', 'tres riche', 'jamais', 'parfois', 'souvent', 'toujours', 'faible', 'eleve'];
-  const levels = c => { const cnt = {}; c.raw.forEach(v => { if (!isMiss(v)) { const k = String(v).trim(); cnt[k] = (cnt[k] || 0) + 1; } }); const ks = Object.keys(cnt), nk = k => norm(k).replace(/([a-z])([0-9])/g, '$1 $2');
+  const levels = c => typeof acadLevels === 'function' ? acadLevels(c) : levels0(c), levels0 = c => { const cnt = {}; c.raw.forEach(v => { if (!isMiss(v)) { const k = String(v).trim(); cnt[k] = (cnt[k] || 0) + 1; } }); const ks = Object.keys(cnt), nk = k => norm(k).replace(/([a-z])([0-9])/g, '$1 $2');
     if (ks.every(k => /\d/.test(k))) return ks.sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
     const ow = k => ORD.indexOf(String(k).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim()); if (ks.every(k => ow(k) >= 0)) return ks.sort((a, b) => ow(a) - ow(b));
     return ks.sort((a, b) => cnt[b] - cnt[a] || a.localeCompare(b)); };
@@ -1810,6 +1888,7 @@ function anaSurvey() { const fr = LANG === 'fr', Y = col($('xY').value), ev = $(
   if (yType !== 'bin') Xs.filter(isCat).slice(0, 4).forEach((c, k) => { const id = 'xBox' + k; b3.push({ fig: { id, caption: `${Y.name} ${L('selon', 'by')} ${c.name}`, make: () => boxChart(id, levels(c).slice(0, 12).map(l => ({ l, v: yv.filter((v, i) => Number.isFinite(v) && String(c.raw[i]).trim() === l) })), Y.name) } }); });
   sec.push({ title: L('Caractéristiques et analyse bivariée', 'Characteristics and bivariate analysis'), blocks: b3 });
   // 4. Modèle multivarié
+  const VL = c => typeof acadLab === 'function' ? acadLab(c) : c.name, LV = (c, l) => typeof bVal === 'function' ? bVal(c, l) : l;
   const design = []; Xs.forEach(c => { if (isCat(c)) { const lv = levels(c).slice(0, 12); if (lv.length < 2) return; design.push({ c, cat: true, ref: lv[0], lv: lv.slice(1) }); } else design.push({ c, cat: false }); });
   const rowsOk = DS.cols[0].raw.map((_, i) => Number.isFinite(yv[i]) && design.every(d => d.cat ? !isMiss(d.c.raw[i]) && (String(d.c.raw[i]).trim() === d.ref || d.lv.includes(String(d.c.raw[i]).trim())) : Number.isFinite(numv(d.c.raw[i]))));
   const idx = rowsOk.map((v, i) => v ? i : -1).filter(i => i >= 0), mkX = (ds, i) => [1].concat(...ds.map(d => d.cat ? d.lv.map(l => String(d.c.raw[i]).trim() === l ? 1 : 0) : [numv(d.c.raw[i])]));
@@ -1820,10 +1899,10 @@ function anaSurvey() { const fr = LANG === 'fr', Y = col($('xY').value), ev = $(
     let nbAlt = null; if (!SVY && fam === 'poisson' && full.dispersion > 1.5) { const f2 = nbFit(X, y, new Array(y.length).fill(0)); nbAlt = { beta: f2.beta, se: f2.V.map((r, i) => Math.sqrt(r[i])), theta: f2.theta }; }
     const fb = nbAlt || full, crude = design.map(d => { const Xc = idx.map(i => mkX([d], i)); const f = fitG(Xc, y, idx, fam); return names([d]).map((q, k) => ({ q, b: f.beta[k + 1], s: f.se[k + 1], p: f.pval[k + 1], qq: qOf(f) })); }).flat();
     const effLab = fam === 'binomial' ? 'OR' : fam === 'poisson' ? 'IRR' : 'β', rowsM = [], forest = [];
-    design.forEach(d => { rowsM.push([`<b>${d.c.name}</b>`, '', '', '', '']); if (d.cat) { rowsM.push(['&nbsp;&nbsp;' + d.ref + L(' (réf.)', ' (ref.)'), '1', '', '1', '']); forest.push({ label: d.c.name + ' : ' + d.ref, ref: true }); }
+    design.forEach(d => { rowsM.push([`<b>${esc(VL(d.c))}</b>`, '', '', '', '']); if (d.cat) { rowsM.push(['&nbsp;&nbsp;' + esc(LV(d.c, d.ref)) + L(' (réf.)', ' (ref.)'), '1', '', '1', '']); forest.push({ label: VL(d.c) + ' : ' + LV(d.c, d.ref), ref: true }); }
       names([d]).forEach(q => { const k = nm.findIndex(z => z.d === d && z.l === q.l) + 1, cr = crude.find(z => z.q.d === d && z.q.l === q.l), a = eff(fb.beta[k], fb.se[k], qOf(full)), c0 = eff(cr.b, cr.s, cr.qq), pa = SVY ? fb.pval[k] : 2 * (1 - normCdf(Math.abs(fb.beta[k] / fb.se[k])));
-        rowsM.push(['&nbsp;&nbsp;' + (q.l === null ? L('par unité', 'per unit') : q.l), `${fmt(c0[0], 2)} (${ciTxt(c0[1], c0[2])})`, fmtP(cr.p), `${fmt(a[0], 2)} (${ciTxt(a[1], a[2])})`, fmtP(fam === 'gaussian' ? full.pval[k] : pa)]);
-        forest.push({ label: d.c.name + ' : ' + (q.l === null ? L('par unité', 'per unit') : q.l), est: a[0], lo: a[1], hi: a[2], p: pa, name: d.c.name, lev: q.l }); }); });
+        rowsM.push(['&nbsp;&nbsp;' + (q.l === null ? L('par unité', 'per unit') : esc(LV(d.c, q.l))), `${fmt(c0[0], 2)} (${ciTxt(c0[1], c0[2])})`, fmtP(cr.p), `${fmt(a[0], 2)} (${ciTxt(a[1], a[2])})`, fmtP(fam === 'gaussian' ? full.pval[k] : pa)]);
+        forest.push({ label: VL(d.c) + ' : ' + (q.l === null ? L('par unité', 'per unit') : LV(d.c, q.l)), est: a[0], lo: a[1], hi: a[2], p: pa, name: d.c.name, lev: q.l, c: d.c, ref0: d.ref, pg: fam === 'gaussian' ? full.pval[k] : pa }); }); });
     const events = fam === 'binomial' ? y.filter(v => v === 1).length : NaN, epv = events / (nm.length || 1), A = fam === 'binomial' ? auc(full.mu, y.map(v => v === 1)) : NaN, HL = fam === 'binomial' && !SVY ? hosmerLemeshow(y, full.mu) : null;
     const r2 = fam === 'gaussian' ? 1 - full.dev / y.reduce((s, v) => s + (v - mean(y)) ** 2, 0) : NaN;
     const mname = fam === 'binomial' ? L('régression logistique', 'logistic regression') : fam === 'poisson' ? (nbAlt ? L('régression binomiale négative', 'negative binomial regression') : L('régression de Poisson', 'Poisson regression')) : L('régression linéaire', 'linear regression');
@@ -1832,10 +1911,12 @@ function anaSurvey() { const fr = LANG === 'fr', Y = col($('xY').value), ev = $(
       note: (fam === 'binomial' ? `OR : odds ratio (${L('rapport de cotes', 'odds ratio')}). ${SVY ? L('Modèle pondéré, erreurs types par linéarisation (grappes et strates indiquées), tests t à ', 'Weighted model, cluster-robust linearisation SEs, t tests with ') + full.dfD + L(' degrés de liberté', ' df') : `AIC = ${fmt(full.aic, 1)} ; ${L('aire sous la courbe ROC', 'area under ROC curve')} = ${fmt(A, 3)} ; Hosmer-Lemeshow ${pTxt(HL.p)}`}.` : fam === 'poisson' ? `IRR : ${L('rapport des taux d\'incidence', 'incidence rate ratio')}.` : `β : ${L('différence moyenne', 'mean difference')} ; R² = ${fmt(r2, 3)}.`) + L(' Réf. : modalité de référence (première modalité dans l\'ordre naturel, sinon la plus fréquente).', ' Ref.: reference level (first in natural order, otherwise most frequent).') } });
     if (fam !== 'gaussian') b4.push({ fig: { id: 'xForest', caption: (fam === 'binomial' ? L('Rapports de cotes ajustés et IC 95 %', 'Adjusted odds ratios with 95% CI') : L('Rapports de taux ajustés et IC 95 %', 'Adjusted rate ratios with 95% CI')) + ` (${Y.name})`, html: `<div id="xForestBox">${forestSVG(forest, fam === 'binomial' ? L('Rapport de cotes ajusté (échelle log)', 'Adjusted odds ratio (log scale)') : L('Rapport de taux ajusté (échelle log)', 'Adjusted rate ratio (log scale)'), 'xForest')}</div>`, make: () => regSvgFig('xForest', () => $('xForest'), { caption: L('Rapports ajustés', 'Adjusted ratios') }) } });
     const sig = forest.filter(f => !f.ref && f.p < 0.05);
-    const interp = sig.map(f => fam === 'binomial' ? (fr ? `${f.name}${f.lev !== null ? ' (' + f.lev + ')' : ''} : la cote de « ${ev} » est multipliée par ${fmt(f.est, 2)} (IC 95 % : ${ciTxt(f.lo, f.hi)} ; ${pTxt(f.p)}) ${f.lev !== null ? 'par rapport à la modalité de référence' : 'pour chaque unité supplémentaire'}, à autres facteurs égaux.` : `${f.name}${f.lev !== null ? ' (' + f.lev + ')' : ''}: the odds of "${ev}" are multiplied by ${fmt(f.est, 2)} (95% CI ${ciTxt(f.lo, f.hi)}; ${pTxt(f.p)}) ${f.lev !== null ? 'compared with the reference level' : 'for each additional unit'}, other factors being equal.`)
-      : fam === 'poisson' ? (fr ? `${f.name}${f.lev !== null ? ' (' + f.lev + ')' : ''} : taux multiplié par ${fmt(f.est, 2)} (IC 95 % : ${ciTxt(f.lo, f.hi)} ; ${pTxt(f.p)}).` : `${f.name}: rate multiplied by ${fmt(f.est, 2)} (95% CI ${ciTxt(f.lo, f.hi)}; ${pTxt(f.p)}).`) : '');
-    if (fam === 'gaussian') forest.filter(f => !f.ref).forEach(f => { const k = nm.findIndex(z => z.d.c.name === f.name && z.l === f.lev) + 1; if (full.pval[k] < 0.05) interp.push(fr ? `${f.name}${f.lev !== null ? ' (' + f.lev + ')' : ''} : ${Y.name} ${f.est > 0 ? 'plus élevé' : 'plus faible'} de ${fmt(Math.abs(f.est), 2)} (IC 95 % : ${ciTxt(f.lo, f.hi)} ; ${pTxt(full.pval[k])}), à autres facteurs égaux.` : `${f.name}${f.lev !== null ? ' (' + f.lev + ')' : ''}: ${Y.name} ${f.est > 0 ? 'higher' : 'lower'} by ${fmt(Math.abs(f.est), 2)} (95% CI ${ciTxt(f.lo, f.hi)}; ${pTxt(full.pval[k])}), other factors being equal.`); });
-    b4.push({ p: interp.length ? L('Après ajustement, les facteurs suivants restent associés au résultat :', 'After adjustment, the following factors remain associated with the outcome:') : L('Après ajustement, aucun facteur n\'est associé au résultat au seuil de 5 %.', 'After adjustment, no factor is associated with the outcome at the 5% level.') });
+    const QQ = s => aQ(esc(s)), who = f => f.lev !== null ? L(`la modalité ${QQ(LV(f.c, f.lev))} de ${QQ(VL(f.c))} (par rapport à ${QQ(LV(f.c, f.ref0))})`, `the ${QQ(LV(f.c, f.lev))} category of ${QQ(VL(f.c))} (compared with ${QQ(LV(f.c, f.ref0))})`) : L(`chaque unité supplémentaire de ${QQ(VL(f.c))}`, `each additional unit of ${QQ(VL(f.c))}`), cap1 = s => s.charAt(0).toUpperCase() + s.slice(1);
+    const ci3 = (lab, f, p) => `${lab} = ${fmt(f.est, 2)}${aSemi()}${L('IC 95 % : ', '95% CI: ')}${ciTxt(f.lo, f.hi)}${aSemi()}${aP(p)}`, evQ = QQ(`${VL(Y)} = ${LV(Y, ev)}`);
+    const interp = (fam === 'gaussian' ? forest.filter(f => !f.ref && f.pg < 0.05) : sig).map(f => fam === 'binomial' ? cap1(L(`${who(f)} était associée à une cote de ${evQ} ${f.est > 1 ? 'plus élevée' : 'plus faible'} (${ci3('ORa', f, f.p)}).`, `${who(f)} was associated with ${f.est > 1 ? 'higher' : 'lower'} odds of ${evQ} (${ci3('aOR', f, f.p)}).`))
+      : fam === 'poisson' ? cap1(L(`${who(f)} était associée à un taux de ${QQ(VL(Y))} ${f.est > 1 ? 'plus élevé' : 'plus faible'} (${ci3('RTa', f, f.p)}).`, `${who(f)} was associated with a ${f.est > 1 ? 'higher' : 'lower'} rate of ${QQ(VL(Y))} (${ci3('aRR', f, f.p)}).`))
+      : cap1(L(`${who(f)} était associée à une valeur de ${QQ(VL(Y))} ${f.est > 0 ? 'plus élevée' : 'plus faible'} de ${fmt(Math.abs(f.est), 2)} (${ci3('β', f, f.pg)}).`, `${who(f)} was associated with a ${f.est > 0 ? 'higher' : 'lower'} value of ${QQ(VL(Y))} by ${fmt(Math.abs(f.est), 2)} (${ci3('β', f, f.pg)}).`)));
+    b4.push({ p: interp.length ? L(`Après ajustement sur les autres variables du modèle, ${interp.length > 1 ? `${interp.length} facteurs restaient associés` : 'un facteur restait associé'} à ${QQ(VL(Y))} au seuil de 5 % :`, `After adjustment for the other variables in the model, ${interp.length > 1 ? `${interp.length} factors remained` : 'one factor remained'} associated with ${QQ(VL(Y))} at the 5% level:`) : L(`Après ajustement sur les autres variables du modèle, aucun facteur n'était associé à ${QQ(VL(Y))} au seuil de 5 %.`, `After adjustment for the other variables in the model, no factor was associated with ${QQ(VL(Y))} at the 5% level.`) });
     if (interp.length) b4.push({ ul: interp });
     if (SVY) b4.push({ p: fr ? `Le plan de sondage a été pris en compte : chaque observation est pondérée${pw ? ` par « ${Wc.name} »` : ''} et les erreurs types sont estimées par linéarisation de Taylor${clu ? ` avec ${new Set(idx.map(i => clu[i])).size} grappes (« ${Kc.name} »)` : ''}${stv ? ` et ${new Set(idx.map(i => stv[i])).size} strates (« ${Sc.name} »)` : ''} ; les tests suivent une loi de Student à ${full.dfD} degrés de liberté (méthode de la fonction svyglm du package survey de R, Lumley 2004).${stv ? '' : ' Aucune strate n\'a été indiquée : les intervalles sont légèrement conservateurs.'}` : `The survey design was accounted for (weights${clu ? ', ' + new Set(idx.map(i => clu[i])).size + ' clusters' : ''}${stv ? ', strata' : ''}; Taylor linearisation).` });
     if (fam === 'binomial' && !SVY) b4.push({ p: fr ? `Qualité du modèle : la discrimination est ${A >= 0.8 ? 'bonne' : A >= 0.7 ? 'acceptable' : 'faible'} (aire sous la courbe ROC = ${fmt(A, 3)}) et le test de Hosmer-Lemeshow (${pTxt(HL.p)}) ${HL.p >= 0.05 ? 'ne met pas en évidence de défaut de calibration' : 'suggère un défaut de calibration'}. ${events / y.length > 0.1 ? 'L\'événement étant fréquent (plus de 10 %), l\'odds ratio surestime le rapport des prévalences ; il ne faut pas le lire comme un risque relatif.' : ''}` : `Model quality: discrimination is ${A >= 0.8 ? 'good' : A >= 0.7 ? 'acceptable' : 'poor'} (area under the ROC curve = ${fmt(A, 3)}) and the Hosmer-Lemeshow test (${pTxt(HL.p)}) ${HL.p >= 0.05 ? 'shows no lack of calibration' : 'suggests a lack of calibration'}. ${events / y.length > 0.1 ? 'As the event is common (over 10%), the odds ratio overstates the prevalence ratio; it should not be read as a relative risk.' : ''}` });
@@ -1845,9 +1926,14 @@ function anaSurvey() { const fr = LANG === 'fr', Y = col($('xY').value), ev = $(
   if (SVY) { const lim = sec[sec.length - 1].blocks.find(b => b.ul); if (lim) lim.ul = lim.ul.filter(x => !/survey|plan de sondage|survey design/i.test(x)).concat([stv ? L('Le plan de sondage (poids, grappes, strates) est pris en compte ; une strate ne comptant qu\'une grappe ne contribue pas à la variance.', 'The survey design (weights, clusters, strata) is accounted for; a stratum with a single cluster does not contribute to the variance.') : L('Le plan de sondage est pris en compte par les poids et les grappes ; aucune strate n\'a été indiquée, ce qui rend les intervalles légèrement conservateurs.', 'Weights and clusters are accounted for; no strata given, so intervals are slightly conservative.')]); }
   if (SVY) sec[0].blocks[0].p += fr ? ` Analyse pondérée selon le plan de sondage${pw ? ` (poids : « ${Wc.name} »${/v005$/.test(Wc.key) ? ', divisé par 1 000 000' : ''})` : ''}${clu ? ` ; grappes : « ${Kc.name} »` : ''}${stv ? ` ; strates : « ${Sc.name} »` : ''}.` : ` Survey-weighted analysis.`;
   // Format académique (p28_academique.js) : Méthodes rédigées et description de l'échantillon remplacent les deux premières sections
-  let acad = null; if (typeof acadSurvey === 'function') { acad = acadSurvey({ DS, Y, yType, ev, Xs, Wc, Kc, Sc, pw, clu, stv, tests: [...tests], fam: design.length && idx.length > 10 ? fam : null, nModel: idx.length }); sec.splice(0, 2, acad.methods, acad.results); }
+  let acad = null, biv = null;
+  if (typeof acadBivar === 'function') { const gY = (acadMultiGroups(DS.cols).byKey || {})[Y.key], yOpt = gY && gY.kind === 'b' ? Object.keys(gY.optCol).find(k => gY.optCol[k] === Y) : null, non = levels(Y).filter(l => l !== ev);
+    const yl = v => yOpt !== null && MC_BOOL.test(String(v)) ? (MC_TRUE.test(String(v)) ? L('Oui', 'Yes') : L('Non', 'No')) : acadVal(Y, v);
+    biv = acadBivar({ Y, yv: yType === 'bin' ? yv : yv.map(v => Number.isFinite(v) ? v : NaN), yType: yType === 'bin' ? 'bin' : 'num', ev, Xs, S: SVY ? { w: pw, cl: clu, st: stv } : null, yDk: (() => { const f = yv.filter(Number.isFinite); return amtDec(f, Math.min(2, aDec(f) + 1)); })(),
+      ySkew: yType !== 'bin' && Math.abs(describe(yv.filter(Number.isFinite)).skew) > 1, yLab: () => yOpt !== null ? acadMQ(gY) + ' : ' + acadMOpt(gY, yOpt) : acadLab(Y), evLab: () => yl(ev), nonLab: () => non.length === 1 ? yl(non[0]) : L('autre', 'other') }); }
+  if (typeof acadSurvey === 'function') { acad = acadSurvey({ DS, Y, yType, ev, Xs: Xs0, biv, Wc, Kc, Sc, pw, clu, stv, tests: [...tests], fam: design.length && idx.length > 10 ? fam : null, nModel: idx.length }); sec.splice(0, biv ? 3 : 2, acad.methods, acad.results); }
   return withMethods({ title: (fr ? 'Rapport d\'analyse : ' : 'Analysis report: ') + Y.name, subtitle: `${DS.name} · ${L('produit le', 'produced on')} ${new Date().toLocaleDateString(fr ? 'fr-FR' : 'en-GB')} · PaluAlerte ${CONFIG.version}`, sections: sec, academic: !!acad, refKeys: acad ? acad.refKeys : [], acadVars: acad ? acad.vars : null,
-    traceExtra: [[L('Variable dépendante', 'Outcome'), esc(Y.name) + (yType === 'bin' ? ` (${L('événement : ', 'event: ')}${esc(ev)})` : '')], [L('Variables explicatives', 'Explanatory variables'), Xs.map(c => esc(c.name)).join(', ') || '–'],
+    traceExtra: [[L('Variable dépendante', 'Outcome'), esc(Y.name) + (yType === 'bin' ? ` (${L('événement : ', 'event: ')}${esc(ev)})` : '')], [L('Variables explicatives', 'Explanatory variables'), Xs0.map(c => esc(c.name)).join(', ') || '–'],
       [L('Plan de sondage', 'Survey design'), SVY ? [Wc ? L('poids : ', 'weight: ') + esc(Wc.name) : '', Kc ? L('grappes : ', 'clusters: ') + esc(Kc.name) : '', Sc ? L('strates : ', 'strata: ') + esc(Sc.name) : ''].filter(Boolean).join(aFr() ? ' ; ' : '; ') : L('aucun (échantillon simple)', 'none (simple sample)')],
       [L('Seuil de signification', 'Significance level'), L('5 % (tests bilatéraux)', '5% (two-sided tests)')], [L('Données manquantes', 'Missing data'), L('non imputées (cas complets pour le modèle)', 'not imputed (complete cases for the model)')]] }, 'enquete');
 }
@@ -2032,7 +2118,7 @@ function updateCards() { const el = $('hCards'); if (!el) return; const fr = LAN
   </div><p class="cap">${fr ? 'Climat : NASA POWER, mailles pondérées par la surface. Enquête : The DHS Program (région de la zone choisie). Incidence : estimations de l\'OMS. Le niveau d\'alerte n\'apparaît que lorsque des données de cas du district ont été analysées.' : 'Climate: NASA POWER, area-weighted cells. Survey: The DHS Program (prefecture\'s region). Incidence: WHO estimates. The alert level only appears once district case data have been analysed.'}</p>`; }
 
 // ---- Méthodes et références ajoutées à chaque rapport ----
-const REFKEY = { craig: 'Craig MH', mordecai: 'Mordecai EA', mckee: 'McKee TB', thom: 'Thom HCS', gelaro: 'Gelaro R', rohde: 'Rohde RA', wmo: 'World Meteorological', mann: 'Mann HB. Nonparametric', sen: 'Sen PK', kim: 'Kim HJ', wilson: 'Wilson EB', welch: 'Welch BL', mw: 'Mann HB, Whitney', kw: 'Kruskal WH', hosmer: 'Hosmer DW', strobe: 'von Elm E', hyndman: 'Hyndman RJ, Athanasopoulos', breslow: 'Breslow NE', marshall: 'Marshall RJ', spieg: 'Spiegelhalter DJ', moran: 'Moran PAP', farr: 'Farrington CP', cullen: 'Cullen JR', page: 'Page ES', gneiting: 'Gneiting T', hk: 'Hyndman RJ, Koehler', who: 'World Health Organization. Malaria surveillance', tripod: 'Collins GS', record: 'Benchimol', power: 'NASA Langley', dhs: 'The DHS Program', runfola: 'Runfola D', lumley: 'Lumley T', wmr: 'World Health Organization. World malaria report 2026', gather: 'Stevens GA', epiforge: 'Pollett S', croft: 'Croft TN', hundepool: 'Hundepool A', mshp: 'Ministère de la Santé', venables: 'Venables WN', agresti: 'Agresti A', cramer: 'Cramér H', cronbach: 'Cronbach LJ', nunnally: 'Nunnally JC', appelbaum: 'Appelbaum M', cleveland: 'Cleveland WS', anselin: 'Anselin L', bertrand: 'Bertrand M', cohen: 'Cohen J', cook: 'Cook RD', jolliffe: 'Jolliffe IT', kaiser: 'Kaiser HF', koenker: 'Koenker R', peduzzi: 'Peduzzi P', ward: 'Ward JH', bh: 'Benjamini Y', bernal: 'Bernal JL', stard: 'Bossuyt PM', clopper: 'Clopper CJ', delong: 'DeLong ER', dersim: 'DerSimonian R', egger: 'Egger M', gasp: 'Gasparrini A', higgins: 'Higgins JPT, Thompson SG. Quantifying', ord: 'Ord JK', prisma: 'Page MJ', sokal: 'Sokal RR', tatem: 'Tatem AJ', weiss: 'Weiss DJ', dqr: 'World Health Organization. Data quality', youden: 'Youden WJ', newey: 'Newey WK', tukey: 'Tukey JW', weissgerber: 'Weissgerber TL', lewis: 'Lewis S, Clarke M', rowe: 'Rowe AK', pinheiro: 'Pinheiro JC', bates: 'Bates D', funk: 'Funk C', teutschbein: 'Teutschbein C', gts: 'World Health Organization. Global technical', mackenbach: 'Mackenbach JP', heat: 'Hosseinpoor AR', spearman: 'Spearman C', diouf: 'Diouf I' };
+const REFKEY = { craig: 'Craig MH', mordecai: 'Mordecai EA', mckee: 'McKee TB', thom: 'Thom HCS', gelaro: 'Gelaro R', rohde: 'Rohde RA', wmo: 'World Meteorological', mann: 'Mann HB. Nonparametric', sen: 'Sen PK', kim: 'Kim HJ', wilson: 'Wilson EB', welch: 'Welch BL. The generalization', mw: 'Mann HB, Whitney', kw: 'Kruskal WH', hosmer: 'Hosmer DW', strobe: 'von Elm E', hyndman: 'Hyndman RJ, Athanasopoulos', breslow: 'Breslow NE', marshall: 'Marshall RJ', spieg: 'Spiegelhalter DJ', moran: 'Moran PAP', farr: 'Farrington CP', cullen: 'Cullen JR', page: 'Page ES', gneiting: 'Gneiting T', hk: 'Hyndman RJ, Koehler', who: 'World Health Organization. Malaria surveillance', tripod: 'Collins GS', record: 'Benchimol', power: 'NASA Langley', dhs: 'The DHS Program', runfola: 'Runfola D', lumley: 'Lumley T', wmr: 'World Health Organization. World malaria report 2026', gather: 'Stevens GA', epiforge: 'Pollett S', croft: 'Croft TN', hundepool: 'Hundepool A', mshp: 'Ministère de la Santé', venables: 'Venables WN', agresti: 'Agresti A', cramer: 'Cramér H', cronbach: 'Cronbach LJ', nunnally: 'Nunnally JC', appelbaum: 'Appelbaum M', cleveland: 'Cleveland WS', anselin: 'Anselin L', bertrand: 'Bertrand M', cohen: 'Cohen J', cook: 'Cook RD', jolliffe: 'Jolliffe IT', kaiser: 'Kaiser HF', koenker: 'Koenker R', peduzzi: 'Peduzzi P', ward: 'Ward JH', bh: 'Benjamini Y', bernal: 'Bernal JL', stard: 'Bossuyt PM', clopper: 'Clopper CJ', delong: 'DeLong ER', dersim: 'DerSimonian R', egger: 'Egger M', gasp: 'Gasparrini A', higgins: 'Higgins JPT, Thompson SG. Quantifying', ord: 'Ord JK', prisma: 'Page MJ', sokal: 'Sokal RR', tatem: 'Tatem AJ', weiss: 'Weiss DJ', dqr: 'World Health Organization. Data quality', youden: 'Youden WJ', newey: 'Newey WK', tukey: 'Tukey JW', weissgerber: 'Weissgerber TL', lewis: 'Lewis S, Clarke M', rowe: 'Rowe AK', pinheiro: 'Pinheiro JC', bates: 'Bates D', funk: 'Funk C', teutschbein: 'Teutschbein C', gts: 'World Health Organization. Global technical', mackenbach: 'Mackenbach JP', heat: 'Hosseinpoor AR', spearman: 'Spearman C', diouf: 'Diouf I' };
 function withMethods0(rep, kind, extra) { const fr = LANG === 'fr', keys = { enquete: ['strobe', 'wilson', 'welch', 'mw', 'kw', 'hosmer', 'lumley'], serie: ['kim', 'mann', 'sen', 'hyndman', 'hk', 'wilson', 'record'], zone: ['breslow', 'marshall', 'spieg', 'moran', 'record'],
     district: ['who', 'cullen', 'page', 'farr', 'hk', 'gneiting', 'tripod', 'epiforge'], note: ['who', 'wmr', 'dhs', 'croft', 'funk', 'power', 'mckee', 'gather', 'mshp'], projet: ['venables', 'agresti', 'mw', 'kw', 'spearman', 'cramer', 'cronbach', 'nunnally', 'hosmer', 'moran', 'strobe', 'record', 'appelbaum', 'cleveland', 'tukey', 'weissgerber', 'lewis'], dash: ['power', 'funk', 'teutschbein', 'gelaro', 'rohde', 'diouf', 'wmo', 'mckee', 'thom', 'craig', 'mordecai', 'mann', 'sen', 'kim', 'dhs', 'runfola'], tri: ['dhs', 'wilson', 'lumley', 'spearman', 'kim', 'wmr', 'rowe', 'gather', 'mshp'], sp: ['gts', 'kim', 'mackenbach', 'heat', 'spearman', 'dhs', 'craig', 'power', 'wmo', 'runfola', 'pinheiro', 'bates', 'gather'] }[kind] || [];
   const txt = { enquete: fr ? 'Les variables qualitatives sont décrites par effectifs et pourcentages, les variables quantitatives par la moyenne et l\'écart-type, ou la médiane et l\'écart interquartile lorsque l\'asymétrie dépasse 1 en valeur absolue. Les proportions sont accompagnées de leur intervalle de confiance à 95 % de Wilson. Les comparaisons utilisent le test du khi-deux (ou le test exact de Fisher pour un tableau 2 × 2 dont un effectif attendu est inférieur à 5), le test t de Welch ou le test de Mann-Whitney, l\'ANOVA ou le test de Kruskal-Wallis. Les facteurs associés sont estimés par régression (logistique pour un résultat binaire, linéaire pour un résultat quantitatif, de Poisson ou binomiale négative pour un comptage) sur les observations complètes ; les rapports bruts et ajustés sont présentés avec leur IC à 95 %. La qualité du modèle logistique est jugée par l\'aire sous la courbe ROC et le test de Hosmer-Lemeshow. Le seuil de signification est de 5 %. La présentation suit les recommandations STROBE.' : 'Categorical variables are described by counts and percentages, quantitative variables by mean and standard deviation, or median and interquartile range when absolute skewness exceeds 1. Proportions are given with their 95% Wilson confidence interval. Comparisons use the chi-square test (or Fisher\'s exact test for a 2 × 2 table with an expected count below 5), Welch\'s t test or the Mann-Whitney test, ANOVA or the Kruskal-Wallis test. Associated factors are estimated by regression (logistic for a binary outcome, linear for a quantitative outcome, Poisson or negative binomial for a count) on complete observations; crude and adjusted ratios are shown with their 95% CI. Logistic model quality is judged by the area under the ROC curve and the Hosmer-Lemeshow test. When a sampling weight, cluster and stratum are given, estimates are weighted and variances computed by Taylor linearisation, as in the R survey package. The significance level is 5%. Presentation follows the STROBE recommendations.',
@@ -4622,17 +4708,18 @@ function acadSurvey(o) { // o : { DS, Y, yType, ev, Xs, Wc, Kc, Sc, pw, clu, stv
   if (/ANOVA/.test(T)) tl.push(L('l\'analyse de variance à un facteur', 'one-way analysis of variance')); if (/Kruskal/.test(T)) { tl.push(L('le test de Kruskal-Wallis', 'the Kruskal-Wallis test')); refs.add('kw'); }
   if (/Pearson/.test(T)) tl.push(L('le coefficient de corrélation de Pearson', 'Pearson\'s correlation coefficient')); if (/Wald/.test(T)) { tl.push(L('un test de Wald tenant compte du plan de sondage', 'a design-based Wald test')); refs.add('lumley'); }
   const an = [], andList = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + L(' et ', ' and ') + a[a.length - 1];
-  if (tl.length) an.push((fr ? `Les associations avec ${aQ(esc(Y.name))} ont été testées par ${andList(tl)}` : `Associations with ${aQ(esc(Y.name))} were tested with ${andList(tl)}`) + (/Welch|Mann|ANOVA|Kruskal/.test(T) ? L(' ; le test non paramétrique a été retenu lorsque la distribution était asymétrique (coefficient d\'asymétrie supérieur à 1 en valeur absolue).', '; the non-parametric test was used when the distribution was skewed (absolute skewness above 1).') : '.'));
+  if (o.biv) { an.push(...acadBivMethods(o.biv.procs)); o.biv.refs.forEach(k => refs.add(k)); }
+  else if (tl.length) an.push((fr ? `Les associations avec ${aQ(esc(Y.name))} ont été testées par ${andList(tl)}` : `Associations with ${aQ(esc(Y.name))} were tested with ${andList(tl)}`) + (/Welch|Mann|ANOVA|Kruskal/.test(T) ? L(' ; le test non paramétrique a été retenu lorsque la distribution était asymétrique (coefficient d\'asymétrie supérieur à 1 en valeur absolue).', '; the non-parametric test was used when the distribution was skewed (absolute skewness above 1).') : '.'));
   if (o.fam) { const mn = { binomial: L('régression logistique (rapports de cotes bruts et ajustés)', 'logistic regression (crude and adjusted odds ratios)'), poisson: L('régression de Poisson, ou binomiale négative en cas de surdispersion (rapports de taux bruts et ajustés)', 'Poisson regression, or negative binomial if overdispersed (crude and adjusted rate ratios)'), gaussian: L('régression linéaire (différences de moyennes brutes et ajustées)', 'linear regression (crude and adjusted mean differences)') }[o.fam];
     an.push(L(`Les facteurs associés ont été estimés par ${mn}, avec leur intervalle de confiance à 95 %, sur les observations complètes.`, `Associated factors were estimated by ${mn}, with 95% confidence intervals, on complete observations.`));
     if (o.fam === 'binomial' && !SVY) { an.push(L('La discrimination du modèle a été mesurée par l\'aire sous la courbe ROC et sa calibration par le test de Hosmer-Lemeshow (Hosmer et al., 2013).', 'Model discrimination was measured by the area under the ROC curve and calibration by the Hosmer-Lemeshow test (Hosmer et al., 2013).')); refs.add('hosmer'); }
     if (SVY) { an.push(L('Les estimations ont été pondérées et leurs variances calculées par linéarisation de Taylor, comme dans le paquet R survey (Lumley, 2004).', 'Estimates were weighted and variances computed by Taylor linearisation, as in the R survey package (Lumley, 2004).')); refs.add('lumley'); } }
   an.push(L('Les données manquantes n\'ont pas été imputées : chaque description porte sur les observations renseignées pour la variable' + (o.fam ? ', et le modèle sur les cas complets.' : '.'), 'Missing data were not imputed: each description uses the observations available for the variable' + (o.fam ? ', and the model uses complete cases.' : '.')));
-  if (tl.length || o.fam) an.push(L('Le seuil de signification a été fixé à 5 % (tests bilatéraux).', 'The significance level was set at 5% (two-sided tests).'));
+  if (tl.length || o.fam || o.biv) an.push(L('Le seuil de signification a été fixé à 5 % (tests bilatéraux).', 'The significance level was set at 5% (two-sided tests).'));
   an.push(L('La présentation suit les recommandations STROBE pour les études observationnelles (von Elm et al., 2007).', 'Reporting follows the STROBE recommendations for observational studies (von Elm et al., 2007).')); refs.add('strobe');
   const methods = acadMethodsSection({ nat: o.nat, design, pop, dict, analysis: () => acadDescMethods(acadProcs(desc()), SVY).concat(an) });
   const intro = fr ? `L'échantillon comptait ${fmt(DS.n, 0)} observations. Pour chaque variable, la description porte sur les observations renseignées.` : `The sample included ${fmt(DS.n, 0)} observations. Each variable is described on the observations with data.`;
-  const results = { title: L('Résultats', 'Results'), role: 'results', blocks: [], _src: [{ h: L('Description de l\'échantillon', 'Description of the sample') }, { p: intro }, { lazy: desc }] };
+  const results = { title: L('Résultats', 'Results'), role: 'results', blocks: [], _src: [{ h: L('Description de l\'échantillon', 'Description of the sample') }, { p: intro }, { lazy: desc }].concat(o.biv ? o.biv.src : []) };
   return { methods, results, refKeys: [...refs], vars: all }; }
 
 /* ===== Projet d'analyse guidé : Méthodes, description de l'échantillon et échelles ===== */
@@ -4651,6 +4738,194 @@ function acadProjetParts(o) { // o : { M, D, nat, dictDefs }
   const std = acadStdMethodsTxt('projet'), rest = std.replace(/^[^.]*\.\s*/, '').split(/(?<=\.)\s+(?=[A-ZÀ-Ý])/).filter(s => !/Likert|Cronbach/i.test(s)).join(' ');
   const analysis = () => acadDescMethods(acadProcs(desc().concat(scales())), false).concat([rest, L('Les données manquantes n\'ont pas été imputées.', 'Missing data were not imputed.')]);
   return { methods: acadMethodsSection({ nat: o.nat, design, pop, dict, analysis }), desc, scales, refKeys: [...refs], vars: cols }; }
+/* ---------- PaluAlerte 4.4 : rapport académique, étape B1 : analyse bivariée (cahier des charges § 5.6) ----------
+   - Ordre des modalités : ordre de l'échelle (Likert, niveau…), « Non »/0 en premier pour une variable binaire, sinon effectif décroissant ;
+     la première modalité sert de référence (rapports de cotes bruts, modèle multivarié).
+   - Question à choix multiple utilisée comme facteur : une variable Oui/Non par option.
+   - Tableau de synthèse « style article » (une ligne par modalité : n, événement oui, événement non, p, OR brut) puis un point par variable
+     (phrase de résultats au style article avec les libellés, tableau détaillé, figure) ; tests et tailles d'effet vérifiés contre R.
+   Les calculs sont faits une seule fois (acadBivStats) ; le texte, qui dépend des libellés modifiables, est recomposé à chaque affichage. */
+
+Object.assign(REFKEY, { games: 'Games PA', dunn: 'Dunn OJ', holm: 'Holm S', ffh: 'Freeman GH', welch51: 'Welch BL. On the comparison', smithson: 'Smithson M', tomczak: 'Tomczak M' });
+
+/* ===== Ordre des modalités et modalité de référence ===== */
+const B_NEG = /^(0|non|no|false|faux|absent|absente|negatif|negative|négatif|négative|non cité|not cited)$/i;
+function acadLevels(c) { const cnt = {}; c.raw.forEach(v => { if (aFilled(v)) { const k = String(v).trim(); cnt[k] = (cnt[k] || 0) + 1; } }); const ks = Object.keys(cnt);
+  if (ks.length === 2 && ks.some(k => B_NEG.test(k)) && !(ACAD.ord[norm(c.key)] && ACAD.ord[norm(c.key)].on)) return ks.sort((a, b) => B_NEG.test(b) - B_NEG.test(a));
+  const oi = !['num', 'count', 'pop', 'year'].includes(c.type) ? acadOrd(c) : null; if (oi) return oi.levels.filter(l => ks.includes(l));
+  if (ks.every(k => Number.isFinite(numv(k)))) return ks.sort((a, b) => numv(a) - numv(b));
+  return ks.sort((a, b) => (aIsOther(a) - aIsOther(b)) || cnt[b] - cnt[a] || a.localeCompare(b)); }
+
+/* ===== Choix multiple comme facteur : une variable Oui/Non par option ===== */
+// libellé par défaut « Question : option », recalculé à chaque lecture (langue et libellés modifiables)
+const bLabGet = c => Object.defineProperty(c, '_defLab', { get: () => acadMQ(c._mc) + L(' : ', ': ') + acadMOpt(c._mc, c._opt), enumerable: true });
+function acadExpandMulti(Xs, allCols) { const MG = acadMultiGroups(allCols), out = [], yes = () => L('Oui', 'Yes'), no = () => L('Non', 'No');
+  Xs.forEach(c => { const g = MG.byKey[c.key];
+    if (!g) return out.push(c);
+    if (g.kind === 'b') { if (!Object.values(g.optCol).includes(c)) return; const opt = Object.keys(g.optCol).find(k => g.optCol[k] === c);
+      return out.push(bLabGet({ key: c.key + '__on', name: c.name, type: 'bin', _mc: g, _opt: opt, raw: c.raw.map(v => !aFilled(v) ? '' : MC_TRUE.test(String(v).trim()) ? yes() : no()) })); }
+    g.opts.forEach(opt => out.push(bLabGet({ key: c.key + '__' + norm(opt), name: c.name + ' : ' + opt, type: 'bin', _mc: g, _opt: opt, raw: g.sets.map(s => !s ? '' : s.has(opt) ? yes() : no()) }))); });
+  return out; }
+
+// Libellé d'une modalité : Oui/Non (selon la langue) pour les options d'une question à choix multiple
+const bVal = (c, l) => c._mc && (l === '1' || l === '0') && !(ACAD.vlab[norm(c.key)] || {})[l] ? (l === '1' ? L('Oui', 'Yes') : L('Non', 'No')) : acadVal(c, l);
+
+/* ===== Calculs (une seule fois) ===== */
+const B_NUM = c => ['num', 'count', 'pop', 'year'].includes(c.type);
+const bDec = x => amtDec(x, Math.min(2, aDec(x) + 1));
+function acadBivStats(o) { // o : { Y, yv, yType ('bin' | 'num'), ev, Xs, S: { w, cl, st } | null }
+  const { yv, S } = o, bin = o.yType === 'bin', idx = yv.map((_, i) => i).filter(i => Number.isFinite(yv[i]) && (!S || ((!S.w || Number.isFinite(S.w[i])) && (!S.cl || S.cl[i]))));
+  const W = i => S && S.w ? S.w[i] : 1, sub = (a, ids) => ids.map(i => a[i]), design = ids => S ? [S.w ? sub(S.w, ids) : ids.map(() => 1), S.cl ? sub(S.cl, ids) : null, S.st ? sub(S.st, ids) : null] : [null, null, null];
+  const fit = (X, y, ids, fam) => { const [w, cl, st] = design(ids); return S ? glm(X, y, fam, null, w, cl, st) : glm(X, y, fam); };
+  const qOf = f => f.design && f.dfD ? tInv975(f.dfD) : 1.959963984540054, procs = new Set(), refs = new Set(), res = [];
+  const yAll = sub(yv, idx), ySkew = !bin && Math.abs(describe(yAll).skew) > 1;
+  o.Xs.forEach(c => { try {
+    if (c._mc) procs.add('multi');
+    if (!B_NUM(c)) { const ids = idx.filter(i => aFilled(c.raw[i])), lv0 = acadLevels(c).filter(l => ids.some(i => String(c.raw[i]).trim() === l)); if (lv0.length < 2) return;
+      if (lv0.length > 12) return res.push({ c, skip: true, nLev: lv0.length });
+      const lv = lv0, at = i => String(c.raw[i]).trim(), ids2 = ids.filter(i => lv.includes(at(i))), r = { c, kind: 'cat', lv, n: ids2.length };
+      if (bin) { r.rows = lv.map(l => { const il = ids2.filter(i => at(i) === l), ev = il.filter(i => yv[i] === 1).length, n = il.length;
+          let p = ev / n, lo, hi; if (S) { const sp = svyProp(il.map(i => yv[i]), il.map(W), S.cl ? il.map(i => S.cl[i]) : null, S.st ? il.map(i => S.st[i]) : null); p = sp.p; lo = sp.lo; hi = sp.hi; } else [lo, hi] = wilson(ev, n);
+          return { l, n, ev, non: n - ev, p, lo, hi }; });
+        const tab = r.rows.map(q => [q.ev, q.non]), f = fit(ids2.map(i => [1].concat(lv.slice(1).map(l => at(i) === l ? 1 : 0))), ids2.map(i => yv[i]), ids2, 'binomial'), q = qOf(f);
+        r.rows.forEach((q0, k) => { if (!k) { q0.ref = true; return; } const ref = r.rows[0], sep = !q0.ev || !q0.non || !ref.ev || !ref.non;
+          q0.or = sep ? NaN : Math.exp(f.beta[k]); q0.orLo = sep ? NaN : Math.exp(f.beta[k] - q * f.se[k]); q0.orHi = sep ? NaN : Math.exp(f.beta[k] + q * f.se[k]); q0.sep = sep; });
+        procs.add('or');
+        if (S) { const w = waldTest(f, lv.slice(1).map((_, k) => k + 1)); r.test = { name: 'wald', stat: w.stat, df: w.df1 || w.df, df2: w.df2, p: w.p }; procs.add('svy'); refs.add('lumley'); }
+        else { const ct = chi2Test(tab), cv = cramerV(tab); r.eff = { name: 'V', v: cv.V, lo: cv.lo, hi: cv.hi }; procs.add('V'); refs.add('cramer'); refs.add('smithson');
+          if (ct.minE < 5 && lv.length === 2) { r.test = { name: 'fisher', p: fisher2x2(tab[0][0], tab[0][1], tab[1][0], tab[1][1]) }; procs.add('fisher'); }
+          else if (ct.minE < 5) { r.test = { name: 'ffh', p: fisherMC(tab).p }; procs.add('ffh'); refs.add('ffh'); }
+          else { r.test = { name: 'chi2', stat: ct.stat, df: ct.df, p: ct.p }; procs.add('chi2'); } } }
+      else { const gs = lv.map(l => ids2.filter(i => at(i) === l).map(i => yv[i])); r.groups = lv.map((l, k) => ({ l, v: gs[k], d: describe(gs[k]) })); r.np = ySkew;
+        if (gs.some(g => g.length < 2)) return res.push(Object.assign(r, { test: { name: 'none', p: NaN } }));
+        if (S) { const f = fit(ids2.map(i => [1].concat(lv.slice(1).map(l => at(i) === l ? 1 : 0))), ids2.map(i => yv[i]), ids2, 'gaussian'), w = waldTest(f, lv.slice(1).map((_, k) => k + 1)); r.test = { name: 'wald', stat: w.stat, df: w.df1 || w.df, df2: w.df2, p: w.p }; procs.add('svy'); refs.add('lumley'); }
+        else if (lv.length === 2 && !ySkew) { const t = welchT(gs[1], gs[0]), d = cohenD(gs[1], gs[0]); r.test = { name: 't', stat: t.stat, df: t.df, p: t.p }; r.eff = { name: 'd', v: d.d, lo: d.lo, hi: d.hi }; procs.add('t'); refs.add('welch'); refs.add('cohen'); }
+        else if (lv.length === 2) { const m = mwR(gs[1], gs[0]); r.test = { name: 'mw', stat: m.stat, p: m.p }; r.eff = { name: 'r', v: m.r }; procs.add('mw'); refs.add('mw'); refs.add('tomczak'); }
+        else if (!ySkew) { const sd2 = r.groups.map(g => g.d.sd ** 2), het = Math.max(...sd2) / Math.min(...sd2) > 4, a = het ? welchAnova(gs) : anova1(gs);
+          r.test = { name: het ? 'welchA' : 'anova', stat: a.stat, df: a.df1, df2: a.df2, p: a.p }; r.eff = { name: 'eta2', v: eta2(gs) }; procs.add(het ? 'welchA' : 'anova'); if (het) refs.add('welch51');
+          if (a.p < 0.05) { r.post = gamesHowell(gs, lv).map(x => ({ a: x.a, b: x.b, p: x.p })); procs.add('gh'); refs.add('games'); } }
+        else { const kw = kruskal(gs); r.test = { name: 'kw', stat: kw.stat, df: kw.df, p: kw.p }; r.eff = { name: 'eps2', v: eps2KW(gs) }; procs.add('kw'); refs.add('kw'); refs.add('tomczak');
+          if (kw.p < 0.05) { r.post = dunnHolm(gs, lv).map(x => ({ a: x.a, b: x.b, p: x.pAdj })); procs.add('dunn'); refs.add('dunn'); refs.add('holm'); } } }
+      res.push(r); }
+    else { const ids = idx.filter(i => Number.isFinite(numv(c.raw[i]))), x = ids.map(i => numv(c.raw[i])); if (ids.length < 5) return; const xSkew = Math.abs(describe(x).skew) > 1, r = { c, kind: 'num', n: ids.length, np: xSkew, x, dk: bDec(x) };
+      if (bin) { const g1 = ids.filter(i => yv[i] === 1).map(i => numv(c.raw[i])), g0 = ids.filter(i => yv[i] === 0).map(i => numv(c.raw[i])); r.g1 = describe(g1); r.g0 = describe(g0); r.all = describe(x); r.v1 = g1; r.v0 = g0;
+        const f = fit(ids.map(i => [1, numv(c.raw[i])]), ids.map(i => yv[i]), ids, 'binomial'), q = qOf(f); r.or = Math.exp(f.beta[1]); r.orLo = Math.exp(f.beta[1] - q * f.se[1]); r.orHi = Math.exp(f.beta[1] + q * f.se[1]); procs.add('or');
+        if (S) { r.test = { name: 'wald', p: f.pval[1] }; procs.add('svy'); refs.add('lumley'); }
+        else if (g1.length < 2 || g0.length < 2) r.test = { name: 'none', p: NaN };
+        else if (!xSkew) { const t = welchT(g1, g0), d = cohenD(g1, g0); r.test = { name: 't', stat: t.stat, df: t.df, p: t.p }; r.eff = { name: 'd', v: d.d, lo: d.lo, hi: d.hi }; procs.add('t'); refs.add('welch'); refs.add('cohen'); }
+        else { const m = mwR(g1, g0); r.test = { name: 'mw', stat: m.stat, p: m.p }; r.eff = { name: 'r', v: m.r }; procs.add('mw'); refs.add('mw'); refs.add('tomczak'); } }
+      else { const y = ids.map(i => yv[i]); r.y = y;
+        if (S) { const f = fit(ids.map(i => [1, numv(c.raw[i])]), y, ids, 'gaussian'); r.test = { name: 'wald', p: f.pval[1] }; procs.add('svy'); refs.add('lumley'); }
+        else if (!xSkew && !ySkew) { const pc = pearsonCI(x, y); r.test = { name: 'pearson', stat: pc.t, df: pc.df, p: pc.p }; r.eff = { name: 'rP', v: pc.r, lo: pc.lo, hi: pc.hi }; procs.add('pearson'); }
+        else { const s = spearmanRho(x, y); r.test = { name: 'spearman', p: s.p }; r.eff = { name: 'rho', v: s.rho }; procs.add('spearman'); refs.add('spearman'); } }
+      res.push(r); } } catch (e) { console.warn('bivariée', c.name, e); } });
+  return { res, procs, refs, bin, ySkew, n: idx.length }; }
+
+/* ===== Texte (recomposé à chaque affichage : libellés modifiables) ===== */
+const bQ = s => aQ(esc(s)), bF = (x, d) => Number.isFinite(x) ? fmt(x, d) : '–', bCI = (lo, hi, d = 2) => `${bF(lo, d)}–${bF(hi, d)}`;
+function bStatTxt(t) { const fr = aFr(), sc = aSemi();
+  switch (t.name) {
+    case 'chi2': return `χ²(${t.df}) = ${bF(t.stat, 1)}${sc}${aP(t.p)}`;
+    case 'fisher': return `${L('test exact de Fisher', 'Fisher\'s exact test')}${sc}${aP(t.p)}`;
+    case 'ffh': return `${L('test exact de Fisher-Freeman-Halton', 'Fisher-Freeman-Halton exact test')}${sc}${aP(t.p)}`;
+    case 'wald': return `${L('test de Wald (plan de sondage)', 'Wald test (survey design)')}${sc}${aP(t.p)}`;
+    case 't': return `t(${bF(t.df, 1)}) = ${bF(t.stat, 2)}${sc}${aP(t.p)}`;
+    case 'mw': return `U = ${bF(t.stat, 0)}${sc}${aP(t.p)}`;
+    case 'anova': case 'welchA': return `${t.name === 'welchA' ? L('F de Welch', 'Welch\'s F') : 'F'}(${t.df}${fr ? ' ; ' : ', '}${bF(t.df2, t.name === 'welchA' ? 1 : 0)}) = ${bF(t.stat, 2)}${sc}${aP(t.p)}`;
+    case 'kw': return `H(${t.df}) = ${bF(t.stat, 2)}${sc}${aP(t.p)}`;
+    case 'pearson': return aP(t.p); case 'spearman': return aP(t.p);
+    default: return aP(t.p); } }
+function bEffTxt(e, withCI) { if (!e) return ''; const ci = withCI && Number.isFinite(e.lo) ? `${aSemi()}${L('IC 95 %', '95% CI')} : ${bCI(e.lo, e.hi)}`.replace(' : ', aFr() ? ' : ' : ': ') : '';
+  return { V: `V = ${bF(e.v, 2)}`, d: `d = ${bF(e.v, 2)}`, r: `r = ${bF(e.v, 2)}`, eta2: `η² = ${bF(e.v, 3)}`, eps2: `ε² = ${bF(e.v, 3)}`, rP: `r = ${bF(e.v, 2)}`, rho: `ρ = ${bF(e.v, 2)}` }[e.name] + ci; }
+const bOR = (or, lo, hi) => Number.isFinite(or) ? `${bF(or, 2)} (${bCI(lo, hi)})` : L('non estimable', 'not estimable');
+const bCen = (d, np, dk) => np ? `${bF(d.median, dk)} [${bF(d.q1, dk)}–${bF(d.q3, dk)}]` : `${bF(d.mean, dk)} ± ${bF(d.sd, dk)}`;
+const bCenWord = (np, a, b, dk, da, db) => np ? L(`médiane ${bF(da.median, dk)} contre ${bF(db.median, dk)}`, `median ${bF(da.median, dk)} vs ${bF(db.median, dk)}`) : L(`moyenne ${bF(da.mean, dk)} contre ${bF(db.mean, dk)}`, `mean ${bF(da.mean, dk)} vs ${bF(db.mean, dk)}`);
+// Figure : proportion de l'événement par modalité, avec son IC 95 %
+function acadPropFig(id, rows, ylab) { mkChart(id, { type: 'bar', data: { labels: rows.map(q => q.lab), datasets: [{ label: L('IC 95 %', '95% CI'), data: rows.map(q => [100 * q.lo, 100 * q.hi]), backgroundColor: COL.light, borderColor: COL.main, borderWidth: 1, barPercentage: 0.18 },
+  { type: 'line', label: '%', data: rows.map(q => 100 * q.p), showLine: false, pointRadius: 5, backgroundColor: COL.main }] }, options: Object.assign(baseOpts('%', ''), { plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => `${bF(100 * rows[c.dataIndex].p, 1)} % (${bF(100 * rows[c.dataIndex].lo, 1)}–${bF(100 * rows[c.dataIndex].hi, 1)})` } } }, scales: { y: { min: 0, title: { display: true, text: ylab } } } }) }, { caption: ylab }); }
+function acadScatter(id, x, y, xl, yl) { mkChart(id, { type: 'scatter', data: { datasets: [{ data: x.map((v, i) => ({ x: v, y: y[i] })), pointRadius: 2.5, backgroundColor: 'rgba(31,78,121,.45)' }] },
+  options: Object.assign(baseOpts(yl, xl), { plugins: { legend: { display: false } }, scales: { x: { type: 'linear', title: { display: true, text: xl }, ticks: { callback: acadTick } }, y: { title: { display: true, text: yl }, ticks: { callback: acadTick } } } }) }, { caption: yl + ' / ' + xl }); }
+
+function acadBivPoints(B, o) { const fr = aFr(), bin = B.bin, Y = o.Y, yLab = o.yLab(), evLab = o.evLab(), nonLab = o.nonLab(), pts = [], ev = `${yLab} = ${evLab}`, sc = aSemi();
+  const done = B.res.filter(r => !r.skip && r.test), sig = done.filter(r => r.test.p < 0.05);
+  // 1. Tableau de synthèse
+  const rows = [];
+  done.forEach(r => { const xl = esc(acadLab(r.c)), sup = r.test.name ? ` <sup>${{ chi2: 'a', fisher: 'b', ffh: 'c', wald: 'd', t: 'e', mw: 'f', anova: 'g', welchA: 'h', kw: 'i', pearson: 'j', spearman: 'k' }[r.test.name] || ''}</sup>` : '';
+    if (r.kind === 'cat') { rows.push([`<b>${xl}</b>`, '', '', '', aP(r.test.p).replace(/^p [=<>] ?/, m => m.includes('<') ? '< ' : '') + sup, bin ? '' : (r.eff ? bEffTxt(r.eff) : '')].slice(0, bin ? 6 : 5));
+      if (bin) r.rows.forEach(q => rows.push(['&nbsp;&nbsp;' + esc(bVal(r.c, q.l)), fmt(q.n, 0), `${fmt(q.ev, 0)} (${bF(100 * q.p, 1)})`, `${fmt(q.non, 0)} (${bF(100 * (1 - q.p), 1)})`, '', q.ref ? L('1 (réf.)', '1 (ref.)') : bOR(q.or, q.orLo, q.orHi)]));
+      else r.groups.forEach(g => rows.push(['&nbsp;&nbsp;' + esc(bVal(r.c, g.l)), fmt(g.d.n, 0), bCen(g.d, r.np, o.yDk), '', ''])); }
+    else if (bin) rows.push([`<b>${xl}</b>, ${r.np ? L('médiane [EIQ]', 'median [IQR]') : L('moyenne ± ET', 'mean ± SD')}`, fmt(r.n, 0), bCen(r.g1, r.np, r.dk), bCen(r.g0, r.np, r.dk), aP(r.test.p).replace(/^p [=<>] ?/, m => m.includes('<') ? '< ' : '') + sup, bOR(r.or, r.orLo, r.orHi) + ' ' + L('par unité', 'per unit')]);
+    else rows.push([`<b>${xl}</b>`, fmt(r.n, 0), r.eff ? bEffTxt(r.eff, r.eff.name === 'rP') : '–', aP(r.test.p).replace(/^p [=<>] ?/, m => m.includes('<') ? '< ' : '') + sup, ''].slice(0, 5)); });
+  const used = [...new Set(done.map(r => r.test.name))], TN = { chi2: L('a khi-deux de Pearson', 'a Pearson\'s chi-square'), fisher: L('b test exact de Fisher', 'b Fisher\'s exact test'), ffh: L('c test exact de Fisher-Freeman-Halton (20 000 simulations)', 'c Fisher-Freeman-Halton exact test (20,000 simulations)'), wald: L('d test de Wald (plan de sondage)', 'd Wald test (survey design)'), t: L('e test t de Welch', 'e Welch\'s t test'), mw: L('f test de Mann-Whitney', 'f Mann-Whitney test'), anova: L('g ANOVA à un facteur', 'g one-way ANOVA'), welchA: L('h ANOVA de Welch', 'h Welch\'s ANOVA'), kw: L('i test de Kruskal-Wallis', 'i Kruskal-Wallis test'), pearson: L('j corrélation de Pearson', 'j Pearson correlation'), spearman: L('k corrélation de Spearman', 'k Spearman correlation') };
+  const tests = used.filter(k => TN[k]).map(k => `<sup>${TN[k][0]}</sup> ${TN[k].slice(2)}`).join(sc);
+  const head = bin ? [L('Caractéristique', 'Characteristic'), 'n', `${esc(ev)}<br>n (%)`, `${esc(yLab)} = ${esc(nonLab)}<br>n (%)`, 'p', L('OR brut (IC 95 %)', 'Crude OR (95% CI)')]
+    : [L('Caractéristique', 'Characteristic'), 'n', `${esc(yLab)} : ${o.ySkew ? L('médiane [EIQ]', 'median [IQR]') : L('moyenne ± ET', 'mean ± SD')}`, 'p', L('Taille d\'effet', 'Effect size')];
+  const note = [bin ? L('Pourcentages en ligne : part de chaque issue dans la modalité.', 'Row percentages: share of each outcome within the category.') : '', B.res.some(r => r.kind === 'num') && bin ? L('Variables quantitatives : valeur dans chaque groupe de la variable dépendante.', 'Quantitative variables: value in each outcome group.') : '',
+    bin ? L('OR brut : rapport de cotes de régression logistique à une variable, modalité de référence en premier ; « non estimable » : une modalité sans événement ou sans non-événement.', 'Crude OR: odds ratio from single-variable logistic regression, reference category first; "not estimable": a category without event or without non-event.') : '',
+    o.S ? L('Effectifs non pondérés ; pourcentages et tests pondérés selon le plan de sondage.', 'Unweighted counts; weighted percentages and tests accounting for the survey design.') : '', tests ? L('Tests : ', 'Tests: ') + tests + '.' : '',
+    B.res.filter(r => r.skip).map(r => L(`${esc(acadLab(r.c))} : ${r.nLev} modalités, non analysée (regroupez les modalités).`, `${esc(acadLab(r.c))}: ${r.nLev} categories, not analysed (group the categories).`)).join(' ')].filter(Boolean).join(' ');
+  const sigL = sig.map(r => bQ(acadLab(r.c))), andL = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + L(' et ', ' and ') + a[a.length - 1];
+  const r0 = sig.length ? (fr ? `En analyse bivariée, ${sig.length} des ${done.length} variables étudiées ${sig.length > 1 ? 'étaient associées' : 'était associée'} à ${bQ(bin ? ev : yLab)} au seuil de 5 % : ${andL(sigL)}.` : `In bivariate analysis, ${sig.length} of the ${done.length} variables studied ${sig.length > 1 ? 'were' : 'was'} associated with ${bQ(bin ? ev : yLab)} at the 5% level: ${andL(sigL)}.`)
+    : L(`En analyse bivariée, aucune des ${done.length} variables étudiées n'était associée à ${bQ(bin ? ev : yLab)} au seuil de 5 %.`, `In bivariate analysis, none of the ${done.length} variables studied was associated with ${bQ(bin ? ev : yLab)} at the 5% level.`);
+  pts.push(acadPoint({ id: 'eb:synthese', titre: L(`Facteurs associés à ${bQ(bin ? ev : yLab)} en analyse bivariée`, `Factors associated with ${bQ(bin ? ev : yLab)} in bivariate analysis`), level: 3, resultats: [r0], def: 'table',
+    table: { caption: L(`Caractéristiques de l'échantillon selon ${bQ(bin ? yLab : yLab)} et rapports de cotes bruts`, `Sample characteristics by ${bQ(yLab)} and crude odds ratios`).replace(bin ? '' : L(' et rapports de cotes bruts', ' and crude odds ratios'), '') + ` (n = ${fmt(B.n, 0)})`, head, rows, note } }));
+  // 2. Un point par variable
+  done.forEach(r => { const c = r.c, xl = acadLab(c), id = 'ebf_' + norm(c.key).slice(0, 40), t = r.test, s = t.p < 0.05, st = bStatTxt(t), ef = r.eff ? sc + bEffTxt(r.eff) : '', vl = l => bVal(c, l); let txt = '', table = null, fig = null;
+    if (r.kind === 'cat' && bin) { const R = r.rows, hi = R.reduce((a, q) => q.p > a.p ? q : a, R[0]), lo = R.reduce((a, q) => q.p < a.p ? q : a, R[0]);
+      if (R.length === 2 && s) txt = fr ? `La proportion de ${bQ(ev)} était plus élevée pour la modalité ${bQ(vl(hi.l))} de ${bQ(xl)} que pour la modalité ${bQ(vl(lo.l))} (${aPc(hi.p)} contre ${aPc(lo.p)}${sc}${st}${ef}).` : `The proportion of ${bQ(ev)} was higher for the ${bQ(vl(hi.l))} category of ${bQ(xl)} than for ${bQ(vl(lo.l))} (${aPc(hi.p)} vs ${aPc(lo.p)}${sc}${st}${ef}).`;
+      else if (s) txt = fr ? `La proportion de ${bQ(ev)} variait selon ${bQ(xl)} (${st}${ef}), de ${aPc(lo.p)} pour ${bQ(vl(lo.l))} à ${aPc(hi.p)} pour ${bQ(vl(hi.l))}.` : `The proportion of ${bQ(ev)} varied by ${bQ(xl)} (${st}${ef}), from ${aPc(lo.p)} for ${bQ(vl(lo.l))} to ${aPc(hi.p)} for ${bQ(vl(hi.l))}.`;
+      else txt = fr ? `La proportion de ${bQ(ev)} ne différait pas de façon significative selon ${bQ(xl)} (de ${aPc(lo.p)} à ${aPc(hi.p)}${sc}${st}${ef}).` : `The proportion of ${bQ(ev)} did not differ significantly by ${bQ(xl)} (from ${aPc(lo.p)} to ${aPc(hi.p)}${sc}${st}${ef}).`;
+      const orS = R.filter(q => !q.ref && q.sep).map(q => bQ(vl(q.l))); if (orS.length) txt += ' ' + L(`Rapport de cotes non estimable pour ${orS.join(', ')} (aucun événement ou aucun non-événement dans la modalité ou dans la référence).`, `Odds ratio not estimable for ${orS.join(', ')} (no event or no non-event in the category or the reference).`);
+      table = { caption: L(`Proportion de ${bQ(ev)} selon ${bQ(xl)}`, `Proportion of ${bQ(ev)} by ${bQ(xl)}`), head: [esc(xl), 'n', L('Événements', 'Events'), `% (${L('IC 95 %', '95% CI')})`, L('OR brut (IC 95 %)', 'Crude OR (95% CI)')],
+        rows: R.map(q => [esc(vl(q.l)), fmt(q.n, 0), fmt(q.ev, 0), `${bF(100 * q.p, 1)} (${aCI(q.lo, q.hi)})`, q.ref ? L('1 (réf.)', '1 (ref.)') : bOR(q.or, q.orLo, q.orHi)]),
+        note: [st.replace(/^./, m => m.toUpperCase()) + (r.eff ? `${sc}${bEffTxt(r.eff, true)}` : '') + '.', o.S ? L('% et IC pondérés.', 'Weighted % and CI.') : L('IC 95 % de Wilson.', 'Wilson 95% CI.')].join(' ') };
+      const fr2 = R.map(q => ({ lab: `${vl(q.l)} (n = ${fmt(q.n, 0)})`, p: q.p, lo: q.lo, hi: q.hi }));
+      fig = { id, caption: L(`Proportion de ${bQ(ev)} selon ${bQ(xl)} et IC 95 %`, `Proportion of ${bQ(ev)} by ${bQ(xl)} with 95% CI`), html: acadFigBox(id, 260), make: () => acadPropFig(id, fr2, `% ${ev}`) }; }
+    else if (r.kind === 'cat') { const G = r.groups, dk = o.yDk, hi = G.reduce((a, g) => (r.np ? g.d.median > a.d.median : g.d.mean > a.d.mean) ? g : a, G[0]), lo = G.reduce((a, g) => (r.np ? g.d.median < a.d.median : g.d.mean < a.d.mean) ? g : a, G[0]);
+      const cw = bCenWord(r.np, null, null, dk, hi.d, lo.d);
+      if (G.length === 2) txt = s ? (fr ? `Les valeurs de ${bQ(yLab)} étaient plus élevées pour la modalité ${bQ(vl(hi.l))} de ${bQ(xl)} que pour ${bQ(vl(lo.l))} (${cw}${sc}${st}${ef}).` : `Values of ${bQ(yLab)} were higher for the ${bQ(vl(hi.l))} category of ${bQ(xl)} than for ${bQ(vl(lo.l))} (${cw}${sc}${st}${ef}).`)
+        : (fr ? `Les valeurs de ${bQ(yLab)} ne différaient pas de façon significative selon ${bQ(xl)} (${cw}${sc}${st}${ef}).` : `Values of ${bQ(yLab)} did not differ significantly by ${bQ(xl)} (${cw}${sc}${st}${ef}).`);
+      else { txt = s ? (fr ? `Les valeurs de ${bQ(yLab)} différaient selon ${bQ(xl)} (${st}${ef}), de ${bQ(vl(lo.l))} à ${bQ(vl(hi.l))} (${bCenWord(r.np, null, null, dk, lo.d, hi.d)}).` : `Values of ${bQ(yLab)} differed by ${bQ(xl)} (${st}${ef}), from ${bQ(vl(lo.l))} to ${bQ(vl(hi.l))} (${bCenWord(r.np, null, null, dk, lo.d, hi.d)}).`)
+          : (fr ? `Les valeurs de ${bQ(yLab)} ne différaient pas de façon significative selon ${bQ(xl)} (${st}${ef}).` : `Values of ${bQ(yLab)} did not differ significantly by ${bQ(xl)} (${st}${ef}).`);
+        if (r.post) { const ps = r.post.filter(x => x.p < 0.05), meth = t.name === 'kw' ? L('Dunn, correction de Holm', 'Dunn, Holm correction') : 'Games-Howell';
+          txt += ' ' + (ps.length ? (fr ? `Les comparaisons deux à deux (${meth}) montraient une différence entre ${ps.map(x => `${bQ(vl(x.a))} et ${bQ(vl(x.b))} (${aP(x.p)})`).join(aSemi())}.` : `Pairwise comparisons (${meth}) showed a difference between ${ps.map(x => `${bQ(vl(x.a))} and ${bQ(vl(x.b))} (${aP(x.p)})`).join(aSemi())}.`)
+            : L(`Aucune comparaison deux à deux (${meth}) n'était significative.`, `No pairwise comparison (${meth}) was significant.`)); } }
+      table = { caption: L(`${bQ(yLab)} selon ${bQ(xl)}`, `${bQ(yLab)} by ${bQ(xl)}`), head: [esc(xl), 'n', L('Moyenne ± ET', 'Mean ± SD'), L('Médiane [EIQ]', 'Median [IQR]')], rows: G.map(g => [esc(vl(g.l)), fmt(g.d.n, 0), bCen(g.d, false, dk), bCen(g.d, true, dk)]),
+        note: st.replace(/^./, m => m.toUpperCase()) + (r.eff ? `${sc}${bEffTxt(r.eff, true)}` : '') + '.' };
+      const gg = G.map(g => ({ l: vl(g.l), v: g.v })); fig = { id, caption: L(`${bQ(yLab)} selon ${bQ(xl)} (boîtes à moustaches)`, `${bQ(yLab)} by ${bQ(xl)} (box plots)`), html: acadFigBox(id, 280), make: () => boxChart(id, gg, yLab) }; }
+    else if (bin) { const hiG = (r.np ? r.g1.median >= r.g0.median : r.g1.mean >= r.g0.mean), a = hiG ? r.g1 : r.g0, b = hiG ? r.g0 : r.g1, ga = hiG ? ev : `${yLab} = ${nonLab}`, gb = hiG ? `${yLab} = ${nonLab}` : ev, cw = bCenWord(r.np, null, null, r.dk, a, b);
+      txt = s ? (fr ? `Les valeurs de ${bQ(xl)} étaient plus élevées dans le groupe ${bQ(ga)} que dans le groupe ${bQ(gb)} (${cw}${sc}${st}${ef}).` : `Values of ${bQ(xl)} were higher in the ${bQ(ga)} group than in the ${bQ(gb)} group (${cw}${sc}${st}${ef}).`)
+        : (fr ? `Les valeurs de ${bQ(xl)} ne différaient pas de façon significative entre les groupes ${bQ(ev)} et ${bQ(`${yLab} = ${nonLab}`)} (${bCenWord(r.np, null, null, r.dk, r.g1, r.g0)}${sc}${st}${ef}).` : `Values of ${bQ(xl)} did not differ significantly between the ${bQ(ev)} and ${bQ(`${yLab} = ${nonLab}`)} groups (${bCenWord(r.np, null, null, r.dk, r.g1, r.g0)}${sc}${st}${ef}).`);
+      table = { caption: L(`${bQ(xl)} selon ${bQ(yLab)}`, `${bQ(xl)} by ${bQ(yLab)}`), head: [L('Groupe', 'Group'), 'n', L('Moyenne ± ET', 'Mean ± SD'), L('Médiane [EIQ]', 'Median [IQR]')], rows: [[esc(ev), fmt(r.g1.n, 0), bCen(r.g1, false, r.dk), bCen(r.g1, true, r.dk)], [esc(`${yLab} = ${nonLab}`), fmt(r.g0.n, 0), bCen(r.g0, false, r.dk), bCen(r.g0, true, r.dk)]],
+        note: st.replace(/^./, m => m.toUpperCase()) + (r.eff ? `${sc}${bEffTxt(r.eff, true)}` : '') + `. ${L('OR brut', 'Crude OR')} ${L('par unité', 'per unit')} : ${bOR(r.or, r.orLo, r.orHi)}.` };
+      const gg = [{ l: evLab, v: r.v1 }, { l: nonLab, v: r.v0 }]; fig = { id, caption: L(`${bQ(xl)} selon ${bQ(yLab)} (boîtes à moustaches)`, `${bQ(xl)} by ${bQ(yLab)} (box plots)`), html: acadFigBox(id, 280), make: () => boxChart(id, gg, xl) }; }
+    else { const e = r.eff, pos = e && e.v > 0, w = e ? bEffTxt(e, e.name === 'rP') : '';
+      txt = s ? (fr ? `${bQ(xl)} et ${bQ(yLab)} étaient corrélés ${pos ? 'positivement' : 'négativement'} (${w}${sc}${st}).` : `${bQ(xl)} and ${bQ(yLab)} were ${pos ? 'positively' : 'negatively'} correlated (${w}${sc}${st}).`)
+        : (fr ? `${bQ(xl)} et ${bQ(yLab)} n'étaient pas corrélés de façon significative (${w ? w + sc : ''}${st}).` : `${bQ(xl)} and ${bQ(yLab)} were not significantly correlated (${w ? w + sc : ''}${st}).`);
+      const X0 = r.x, Y0 = r.y; fig = { id, caption: L(`${bQ(yLab)} en fonction de ${bQ(xl)} (n = ${fmt(r.n, 0)})`, `${bQ(yLab)} against ${bQ(xl)} (n = ${fmt(r.n, 0)})`), html: acadFigBox(id, 300), make: () => acadScatter(id, X0, Y0, xl, yLab) }; }
+    pts.push(acadPoint({ id: 'eb:' + c.key, titre: esc(xl), level: 3, resultats: [txt], def: fig ? 'fig' : 'table', table, fig, procs: [], refs: [] })); });
+  return pts; }
+
+/* ===== Phrases des Méthodes (seulement les procédures utilisées) ===== */
+function acadBivMethods(P) { const out = [], fr = aFr();
+  if (P.has('multi')) out.push(L('Pour l\'analyse des associations, chaque option d\'une question à choix multiple a été traitée comme une variable binaire (option citée ou non).', 'For association analyses, each option of a multiple-choice question was treated as a binary variable (option cited or not).'));
+  if (P.has('chi2') || P.has('fisher') || P.has('ffh')) { const ex = [P.has('fisher') ? L('test exact de Fisher pour un tableau 2 × 2', 'Fisher\'s exact test for a 2 × 2 table') : '', P.has('ffh') ? L('test exact de Fisher-Freeman-Halton, estimé par 20 000 simulations, au-delà (Freeman et Halton, 1951)', 'Fisher-Freeman-Halton exact test, estimated by 20,000 simulations, for larger tables (Freeman and Halton, 1951)') : ''].filter(Boolean).join(aFr() ? ' ; ' : '; ');
+    out.push(L(`Les associations entre variables qualitatives ont été testées par le test du khi-deux de Pearson${ex ? `, ou par un test exact lorsqu'un effectif attendu était inférieur à 5 (${ex})` : ''}.`, `Associations between categorical variables were tested with Pearson's chi-square test${ex ? `, or an exact test when an expected count was below 5 (${ex})` : ''}.`)); }
+  if (P.has('V')) out.push(L('Leur intensité a été mesurée par le V de Cramér (Cramér, 1946), avec un intervalle de confiance à 95 % fondé sur la loi du khi-deux non centrale (Smithson, 2003).', 'Their strength was measured by Cramér\'s V (Cramér, 1946), with a 95% confidence interval based on the noncentral chi-square distribution (Smithson, 2003).'));
+  if (P.has('or')) out.push(L('Les rapports de cotes bruts et leur IC à 95 % ont été estimés par régression logistique à une variable ; la modalité de référence était la première modalité de l\'échelle pour une variable ordonnée, « Non » pour une variable binaire et, sinon, la modalité la plus fréquente.', 'Crude odds ratios and their 95% CI were estimated by single-variable logistic regression; the reference category was the first category of the scale for an ordered variable, "No" for a binary variable and otherwise the most frequent category.'));
+  const two = [P.has('t') ? L('le test t de Welch, avec le d de Cohen et son IC à 95 % (Cohen, 1988)', 'Welch\'s t test, with Cohen\'s d and its 95% CI (Cohen, 1988)') : '', P.has('mw') ? L('le test de Mann-Whitney lorsque la distribution était asymétrique (coefficient d\'asymétrie supérieur à 1 en valeur absolue), avec r = |Z|/√N (Tomczak et Tomczak, 2014)', 'the Mann-Whitney test when the distribution was skewed (absolute skewness above 1), with r = |Z|/√N (Tomczak and Tomczak, 2014)') : ''].filter(Boolean);
+  if (two.length) out.push(L(`Deux groupes ont été comparés par ${two.join(', ou par ')}.`, `Two groups were compared with ${two.join(', or with ')}.`));
+  const more = [P.has('anova') || P.has('welchA') ? L(`l'analyse de variance à un facteur${P.has('welchA') ? ', ou l\'ANOVA de Welch lorsque le rapport des variances extrêmes dépassait 4 (Welch, 1951)' : ''}, avec η²${P.has('gh') ? ', suivie des comparaisons deux à deux de Games et Howell (1976)' : ''}`, `one-way analysis of variance${P.has('welchA') ? ', or Welch\'s ANOVA when the ratio of extreme variances exceeded 4 (Welch, 1951)' : ''}, with η²${P.has('gh') ? ', followed by Games-Howell pairwise comparisons (1976)' : ''}`) : '',
+    P.has('kw') ? L(`le test de Kruskal-Wallis, avec ε² (Tomczak et Tomczak, 2014)${P.has('dunn') ? ', suivi des comparaisons de Dunn (1964) avec correction de Holm (1979)' : ''}`, `the Kruskal-Wallis test, with ε² (Tomczak and Tomczak, 2014)${P.has('dunn') ? ', followed by Dunn\'s comparisons (1964) with Holm\'s correction (1979)' : ''}`) : ''].filter(Boolean);
+  if (more.length) out.push(L(`Plus de deux groupes ont été comparés par ${more.join(', ou par ')}.`, `More than two groups were compared with ${more.join(', or with ')}.`));
+  if (P.has('pearson') || P.has('spearman')) out.push(L(`La liaison entre deux variables quantitatives a été mesurée par ${[P.has('pearson') ? 'le coefficient de corrélation de Pearson, avec son IC à 95 % (transformation z de Fisher)' : '', P.has('spearman') ? 'le coefficient de Spearman lorsque l\'une des distributions était asymétrique' : ''].filter(Boolean).join(', ou par ')}.`,
+    `The relation between two quantitative variables was measured by ${[P.has('pearson') ? 'Pearson\'s correlation coefficient, with its 95% CI (Fisher\'s z transformation)' : '', P.has('spearman') ? 'Spearman\'s coefficient when either distribution was skewed' : ''].filter(Boolean).join(', or by ')}.`));
+  if (P.has('svy')) out.push(L('Avec un plan de sondage, chaque association a été testée par un test de Wald issu d\'une régression pondérée (Lumley, 2004) ; les tailles d\'effet non pondérées ne sont pas présentées.', 'With a survey design, each association was tested by a Wald test from a weighted regression (Lumley, 2004); unweighted effect sizes are not shown.'));
+  return out; }
+
+/* ===== Point d'entrée : analyse bivariée du rapport d'enquête ===== */
+function acadBivar(o) { const B = acadBivStats(o), pts = acadLazy(() => acadBivPoints(B, o));
+  return { src: [{ h: L('Analyse bivariée', 'Bivariate analysis') }, { lazy: pts }], procs: B.procs, refs: [...B.refs], stats: B }; }
 /* ===================== PAGES MÉTHODES ET À PROPOS ===================== */
 const REFS = [
  'Agresti A. Categorical data analysis. 3rd ed. Hoboken (NJ): Wiley; 2013.',
@@ -4678,16 +4953,20 @@ const REFS = [
  'DeLong ER, DeLong DM, Clarke-Pearson DL. Comparing the areas under two or more correlated receiver operating characteristic curves: a nonparametric approach. Biometrics. 1988;44(3):837-845.',
  'DerSimonian R, Laird N. Meta-analysis in clinical trials. Control Clin Trials. 1986;7(3):177-188.',
  'Diouf I. Guinée : climat, paludisme, tuberculose et VIH dans les 34 préfectures, 1981-2025 [tableau de bord en ligne]. Université de Labé et LPAO-SF, UCAD ; 2026. https://idiouf-guinee-climat-paludisme-tb-vih.static.hf.space/',
+ 'Dunn OJ. Multiple comparisons using rank sums. Technometrics. 1964;6(3):241-252.',
  'Egger M, Davey Smith G, Schneider M, Minder C. Bias in meta-analysis detected by a simple, graphical test. BMJ. 1997;315(7109):629-634.',
  'Farrington CP, Andrews NJ, Beale AD, Catchpole MA. A statistical algorithm for the early detection of outbreaks of infectious disease. J R Stat Soc Ser A. 1996;159(3):547-563.',
  'Feldt LS, Woodruff DJ, Salih FA. Statistical inference for coefficient alpha. Appl Psychol Meas. 1987;11(1):93-103.',
  'Freedman D, Diaconis P. On the histogram as a density estimator: L2 theory. Z Wahrscheinlichkeitstheorie verw Gebiete. 1981;57(4):453-476.',
+ 'Freeman GH, Halton JH. Note on an exact treatment of contingency, goodness of fit and other problems of significance. Biometrika. 1951;38(1-2):141-149.',
  'Funk C, Peterson P, Landsfeld M, et al. The climate hazards infrared precipitation with stations, a new environmental record for monitoring extremes. Sci Data. 2015;2:150066.',
+ 'Games PA, Howell JF. Pairwise multiple comparison procedures with unequal N\'s and/or variances: a Monte Carlo study. J Educ Stat. 1976;1(2):113-125.',
  'Gasparrini A, Armstrong B, Kenward MG. Distributed lag non-linear models. Stat Med. 2010;29(21):2224-2234.',
  'Gelaro R, McCarty W, Suárez MJ, et al. The Modern-Era Retrospective Analysis for Research and Applications, Version 2 (MERRA-2). J Clim. 2017;30(14):5419-5454.',
  'Gneiting T, Raftery AE. Strictly proper scoring rules, prediction, and estimation. J Am Stat Assoc. 2007;102(477):359-378.',
  'Higgins JPT, Thompson SG, Spiegelhalter DJ. A re-evaluation of random-effects meta-analysis. J R Stat Soc Series A. 2009;172(1):137-159.',
  'Higgins JPT, Thompson SG. Quantifying heterogeneity in a meta-analysis. Stat Med. 2002;21(11):1539-1558.',
+ 'Holm S. A simple sequentially rejective multiple test procedure. Scand J Stat. 1979;6(2):65-70.',
  'Hosmer DW, Lemeshow S, Sturdivant RX. Applied logistic regression. 3rd ed. Hoboken: Wiley; 2013.',
  'Hosseinpoor AR, Nambiar D, Schlotheuber A, Reidpath D, Ross Z. Health Equity Assessment Toolkit (HEAT): software for exploring and comparing health inequalities in countries. BMC Med Res Methodol. 2016;16(1):141.',
  'Hundepool A, Domingo-Ferrer J, Franconi L, et al. Statistical disclosure control. Chichester: Wiley; 2012.',
@@ -4725,6 +5004,7 @@ const REFS = [
  'Runfola D, Anderson A, Baier H, et al. geoBoundaries: a global database of political administrative boundaries. PLoS One. 2020;15(4):e0231866.',
  'Sen PK. Estimates of the regression coefficient based on Kendall\'s tau. J Am Stat Assoc. 1968;63(324):1379-1389.',
  'Shapiro SS, Wilk MB. An analysis of variance test for normality (complete samples). Biometrika. 1965;52(3-4):591-611.',
+ 'Smithson M. Confidence intervals. Thousand Oaks (CA): Sage; 2003. (Quantitative applications in the social sciences; 140).',
  'Sokal RR, Oden NL, Thomson BA. Local spatial autocorrelation in a biological model. Geogr Anal. 1998;30(4):331-354.',
  'Spearman C. The proof and measurement of association between two things. Am J Psychol. 1904;15(1):72-101.',
  'Spiegelhalter DJ. Funnel plots for comparing institutional performance. Stat Med. 2005;24(8):1185-1202.',
@@ -4733,12 +5013,14 @@ const REFS = [
  'Teutschbein C, Seibert J. Bias correction of regional climate model simulations for hydrological climate-change impact studies: review and evaluation of different methods. J Hydrol. 2012;456-457:12-29.',
  'The DHS Program. STATcompiler et API des indicateurs. Rockville (MD) : ICF. https://api.dhsprogram.com',
  'Thom HCS. A note on the gamma distribution. Mon Weather Rev. 1958;86(4):117-122.',
+ 'Tomczak M, Tomczak E. The need to report effect size estimates revisited. An overview of some recommended measures of effect size. Trends Sport Sci. 2014;21(1):19-25.',
  'Tukey JW. Exploratory data analysis. Reading (MA): Addison-Wesley; 1977.',
  'Venables WN, Ripley BD. Modern applied statistics with S. 4th ed. New York: Springer; 2002.',
  'von Elm E, Altman DG, Egger M, et al. The Strengthening the Reporting of Observational Studies in Epidemiology (STROBE) statement. Lancet. 2007;370(9596):1453-1457.',
  'Ward JH. Hierarchical grouping to optimize an objective function. J Am Stat Assoc. 1963;58(301):236-244.',
  'Weiss DJ, Lucas TCD, Nguyen M, et al. Mapping the global prevalence, incidence, and mortality of Plasmodium falciparum, 2000-17: a spatial and temporal modelling study. Lancet. 2019;394(10195):322-331.',
  'Weissgerber TL, Milic NM, Winham SJ, Garovic VD. Beyond bar and line graphs: time for a new data presentation paradigm. PLoS Biol. 2015;13(4):e1002128.',
+ 'Welch BL. On the comparison of several mean values: an alternative approach. Biometrika. 1951;38(3-4):330-336.',
  'Welch BL. The generalization of « Student\'s » problem when several different population variances are involved. Biometrika. 1947;34(1-2):28-35.',
  'Wilson EB. Probable inference, the law of succession, and statistical inference. J Am Stat Assoc. 1927;22(158):209-212.',
  'World Health Organization. Data quality review: a toolkit for facility data quality assessment. Module 1. Framework and metrics. Geneva: WHO; 2017.',

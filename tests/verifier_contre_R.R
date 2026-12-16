@@ -93,4 +93,33 @@ itE <- sapply(paste0("meta", 1:6), function(k) match(ed[[k]], lk)); itE[, 4] <- 
 a <- alpha(itE); n <- nrow(itE); k <- ncol(itE)
 test("Alpha de Cronbach : IC 95 % de Feldt", c(1 - (1 - a) * qf(.975, n - 1, (n - 1) * (k - 1)), 1 - (1 - a) * qf(.025, n - 1, (n - 1) * (k - 1))), J$alpha$feldt, 1e-8)
 test("Alpha de Cronbach : n et nombre d'items", c(n, k), c(J$alpha$n, J$alpha$k), 0.5)
+# Étape B1 : tests bivariés et tailles d'effet (données césarienne fictives)
+B <- J$b1; ce <- read.csv2("donnees_cesarienne_fictives.csv", encoding = "UTF-8", dec = ".", na.strings = "", check.names = FALSE)
+LV <- c("Aucun", "Primaire", "Secondaire", "Supérieur"); niv <- factor(ce$niveau_instruction, LV); ind <- factor(ce$indication_documentee, c("Non", "Oui"))
+test("Loi du khi-deux non centrale (pchisq, ncp)", c(pchisq(5, 2, 3), pchisq(15.8, 1, 10), pchisq(3, 4, 0.5), pchisq(40, 3, 25), pchisq(0.2, 5, 1)), B$pnc, 1e-9)
+test("Loi de l'étendue studentisée (ptukey)", c(ptukey(3.5, 3, 20), ptukey(2, 4, 10), ptukey(4.2, 5, 100), ptukey(3.1, 3, 1000), ptukey(2.8, 2, 5), ptukey(5, 6, 30000)), B$ptk, 1e-7)
+cvR <- function(t) { cs <- suppressWarnings(chisq.test(t, correct = FALSE)); x <- unname(cs$statistic); df <- unname(cs$parameter); N <- sum(t); k <- min(dim(t))
+  f <- function(p) if (pchisq(x, df, 0) < p) 0 else uniroot(function(l) pchisq(x, df, l) - p, c(0, max(10, 2 * x) * 4), tol = 1e-12)$root
+  lL <- f(0.975); lU <- f(0.025); c(x, sqrt(x / (N * (k - 1))), if (lL > 0) min(1, sqrt((lL + df) / (N * (k - 1)))) else 0, min(1, sqrt((lU + df) / (N * (k - 1))))) }
+test("V de Cramér et IC 95 % (niveau d'instruction × indication)", cvR(table(niv, ind)), B$cvNiv, 1e-6)
+test("V de Cramér et IC 95 % (satisfaction × provenance)", cvR(table(factor(ce$satisfaction, c("Pas du tout satisfaite", "Peu satisfaite", "Moyennement satisfaite", "Satisfaite", "Très satisfaite")), factor(ce$provenance, c("Rural", "Urbain")))), B$cvSat, 1e-6)
+m60 <- head(ce, 60); test("Fisher-Freeman-Halton par simulation (20 000 tableaux) ≈ test exact", fisher.test(table(factor(m60$motif_declare, B$mot), factor(m60$indication_documentee, c("Non", "Oui"))))$p.value, B$ffh, 0.015)
+a1 <- ce$age[ind %in% "Non"]; a2 <- ce$age[ind %in% "Oui"]; a1 <- a1[!is.na(a1)]; a2 <- a2[!is.na(a2)]; n1 <- length(a1); n2 <- length(a2)
+sp <- sqrt(((n1 - 1) * var(a1) + (n2 - 1) * var(a2)) / (n1 + n2 - 2)); d <- (mean(a1) - mean(a2)) / sp; se <- sqrt((n1 + n2) / (n1 * n2) + d^2 / (2 * (n1 + n2)))
+test("d de Cohen et IC 95 %", c(d, d - qnorm(0.975) * se, d + qnorm(0.975) * se), B$cohen, 1e-9)
+c1 <- ce$cout_gnf[ind %in% "Non"]; c2 <- ce$cout_gnf[ind %in% "Oui"]; c1 <- c1[!is.na(c1)]; c2 <- c2[!is.na(c2)]; pw <- wilcox.test(c1, c2, exact = FALSE)$p.value
+test("Mann-Whitney : |Z|, r = |Z|/√N, p", c(abs(qnorm(pw / 2)), abs(qnorm(pw / 2)) / sqrt(length(c1) + length(c2)), pw), c(abs(B$mwr[1]), B$mwr[2], B$mwr[3]), 1e-6)
+da <- data.frame(y = ce$age, g = niv)[!is.na(ce$age) & !is.na(niv), ]; dc <- data.frame(y = ce$cout_gnf, g = niv)[!is.na(ce$cout_gnf) & !is.na(niv), ]
+ss <- summary(aov(y ~ g, da))[[1]][["Sum Sq"]]; test("η² (ANOVA à un facteur)", ss[1] / sum(ss), B$eta2, 1e-9)
+test("ε² (Kruskal-Wallis) = H/(N − 1)", unname(kruskal.test(y ~ g, dc)$statistic) / (nrow(dc) - 1), B$eps2, 1e-9)
+ow <- oneway.test(y ~ g, da, var.equal = FALSE); test("ANOVA de Welch (oneway.test) : F, ddl, p", c(unname(ow$statistic), unname(ow$parameter[2]), ow$p.value), B$welch, 1e-8)
+gh <- c(); for (i in 1:3) for (j in (i + 1):4) { x <- da$y[da$g == LV[i]]; y <- da$y[da$g == LV[j]]; vi <- var(x) / length(x); vj <- var(y) / length(y)
+  q <- abs(mean(x) - mean(y)) / sqrt((vi + vj) / 2); df <- (vi + vj)^2 / (vi^2 / (length(x) - 1) + vj^2 / (length(y) - 1)); gh <- c(gh, ptukey(q, 4, df, lower.tail = FALSE)) }
+test("Games-Howell : p des 6 comparaisons", gh, B$gh, 1e-7)
+rk <- rank(dc$y); N <- nrow(dc); tt <- table(dc$y); s2 <- N * (N + 1) / 12 - sum(tt^3 - tt) / (12 * (N - 1)); mr <- tapply(rk, dc$g, mean); nn <- table(dc$g); pd <- c()
+for (i in 1:3) for (j in (i + 1):4) pd <- c(pd, 2 * pnorm(-abs((mr[i] - mr[j]) / sqrt(s2 * (1 / nn[i] + 1 / nn[j])))))
+test("Dunn : p ajustées par Holm (6 comparaisons)", p.adjust(pd, "holm"), B$dunn, 1e-9)
+ct <- cor.test(ce$age, ce$poids_naissance_g); test("Pearson : r, IC 95 % (z de Fisher), p", c(unname(ct$estimate), ct$conf.int, ct$p.value), B$pearson, 1e-9)
+cs <- suppressWarnings(cor.test(ce$age, ce$cout_gnf, method = "spearman", exact = FALSE)); test("Spearman : ρ et p", c(unname(cs$estimate), cs$p.value), B$spearman, 1e-9)
+test("Correction de Holm (p.adjust)", p.adjust(c(0.01, 0.04, 0.03, 0.2, 0.001), "holm"), B$holm, 1e-12)
 cat(sprintf("\nBilan : %d test(s) réussi(s), %d échec(s).\n", ok, ko))
