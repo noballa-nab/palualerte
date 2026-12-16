@@ -122,4 +122,14 @@ test("Dunn : p ajustées par Holm (6 comparaisons)", p.adjust(pd, "holm"), B$dun
 ct <- cor.test(ce$age, ce$poids_naissance_g); test("Pearson : r, IC 95 % (z de Fisher), p", c(unname(ct$estimate), ct$conf.int, ct$p.value), B$pearson, 1e-9)
 cs <- suppressWarnings(cor.test(ce$age, ce$cout_gnf, method = "spearman", exact = FALSE)); test("Spearman : ρ et p", c(unname(cs$estimate), cs$p.value), B$spearman, 1e-9)
 test("Correction de Holm (p.adjust)", p.adjust(c(0.01, 0.04, 0.03, 0.2, 0.001), "holm"), B$holm, 1e-12)
+# Étape B2a : régression de Poisson à variance robuste (sandwich HC0) et unité lisible des variables continues
+suppressMessages(library(sandwich)); B2 <- J$b2a
+dm <- data.frame(y = as.integer(ce$indication_documentee == "Non"), cic = as.integer(ce$uterus_cicatriciel == "Oui"), age = ce$age, niv = factor(ce$niveau_instruction, LV))
+dm <- dm[complete.cases(dm), ]; fp <- glm(y ~ cic + age + niv, family = poisson, data = dm, control = glm.control(epsilon = 1e-14, maxit = 100)); sh <- sqrt(diag(vcovHC(fp, type = "HC0")))
+test("Poisson robuste : effectif du modèle", nrow(dm), B2$n, 0.5)
+test("Poisson robuste : coefficients (log RP)", unname(coef(fp)), B2$prBeta, 1e-7)
+test("Poisson robuste : erreurs types HC0 (sandwich::vcovHC)", unname(sh), B2$prSe, 1e-7)
+test("Poisson robuste : p (z robuste)", unname(2 * pnorm(-abs(coef(fp) / sh))), B2$prP, 1e-7)
+un <- sapply(list(ce$age, ce$cout_gnf, ce$poids_naissance_g, ce$parite), function(v) 10^floor(log10(2 * sd(v, na.rm = TRUE))))
+test("Unité lisible : 10^floor(log10(2 ET))", un, B2$units, 1e-12)
 cat(sprintf("\nBilan : %d test(s) réussi(s), %d échec(s).\n", ok, ko))

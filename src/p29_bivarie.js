@@ -69,7 +69,7 @@ function acadBivStats(o) { // o : { Y, yv, yType ('bin' | 'num'), ev, Xs, S: { w
       res.push(r); }
     else { const ids = idx.filter(i => Number.isFinite(numv(c.raw[i]))), x = ids.map(i => numv(c.raw[i])); if (ids.length < 5) return; const xSkew = Math.abs(describe(x).skew) > 1, r = { c, kind: 'num', n: ids.length, np: xSkew, x, dk: bDec(x) };
       if (bin) { const g1 = ids.filter(i => yv[i] === 1).map(i => numv(c.raw[i])), g0 = ids.filter(i => yv[i] === 0).map(i => numv(c.raw[i])); r.g1 = describe(g1); r.g0 = describe(g0); r.all = describe(x); r.v1 = g1; r.v0 = g0;
-        const f = fit(ids.map(i => [1, numv(c.raw[i])]), ids.map(i => yv[i]), ids, 'binomial'), q = qOf(f); r.or = Math.exp(f.beta[1]); r.orLo = Math.exp(f.beta[1] - q * f.se[1]); r.orHi = Math.exp(f.beta[1] + q * f.se[1]); procs.add('or');
+        const f = fit(ids.map(i => [1, numv(c.raw[i])]), ids.map(i => yv[i]), ids, 'binomial'), q = qOf(f); r.b = f.beta[1]; r.sb = f.se[1]; r.q = q; procs.add('or');
         if (S) { r.test = { name: 'wald', p: f.pval[1] }; procs.add('svy'); refs.add('lumley'); }
         else if (g1.length < 2 || g0.length < 2) r.test = { name: 'none', p: NaN };
         else if (!xSkew) { const t = welchT(g1, g0), d = cohenD(g1, g0); r.test = { name: 't', stat: t.stat, df: t.df, p: t.p }; r.eff = { name: 'd', v: d.d, lo: d.lo, hi: d.hi }; procs.add('t'); refs.add('welch'); refs.add('cohen'); }
@@ -82,6 +82,8 @@ function acadBivStats(o) { // o : { Y, yv, yType ('bin' | 'num'), ev, Xs, S: { w
   return { res, procs, refs, bin, ySkew, n: idx.length }; }
 
 /* ===== Texte (recomposé à chaque affichage : libellés modifiables) ===== */
+// OR brut d'une variable continue, exprimé pour l'unité lisible choisie (p30_multivarie.js)
+const bORu = r => { const u = typeof acadUnit === 'function' ? acadUnit(r.c, r.x) : 1, sep = !(r.sb < 8); return { u, txt: sep ? L('non estimable', 'not estimable') : bOR(Math.exp(u * r.b), Math.exp(u * (r.b - r.q * r.sb)), Math.exp(u * (r.b + r.q * r.sb))) + ' ' + (typeof acadUnitTxt === 'function' ? acadUnitTxt(u) : L('par unité', 'per unit')) }; };
 const bQ = s => aQ(esc(s)), bF = (x, d) => Number.isFinite(x) ? fmt(x, d) : '–', bCI = (lo, hi, d = 2) => `${bF(lo, d)}–${bF(hi, d)}`;
 function bStatTxt(t) { const fr = aFr(), sc = aSemi();
   switch (t.name) {
@@ -114,7 +116,7 @@ function acadBivPoints(B, o) { const fr = aFr(), bin = B.bin, Y = o.Y, yLab = o.
     if (r.kind === 'cat') { rows.push([`<b>${xl}</b>`, '', '', '', aP(r.test.p).replace(/^p [=<>] ?/, m => m.includes('<') ? '< ' : '') + sup, bin ? '' : (r.eff ? bEffTxt(r.eff) : '')].slice(0, bin ? 6 : 5));
       if (bin) r.rows.forEach(q => rows.push(['&nbsp;&nbsp;' + esc(bVal(r.c, q.l)), fmt(q.n, 0), `${fmt(q.ev, 0)} (${bF(100 * q.p, 1)})`, `${fmt(q.non, 0)} (${bF(100 * (1 - q.p), 1)})`, '', q.ref ? L('1 (réf.)', '1 (ref.)') : bOR(q.or, q.orLo, q.orHi)]));
       else r.groups.forEach(g => rows.push(['&nbsp;&nbsp;' + esc(bVal(r.c, g.l)), fmt(g.d.n, 0), bCen(g.d, r.np, o.yDk), '', ''])); }
-    else if (bin) rows.push([`<b>${xl}</b>, ${r.np ? L('médiane [EIQ]', 'median [IQR]') : L('moyenne ± ET', 'mean ± SD')}`, fmt(r.n, 0), bCen(r.g1, r.np, r.dk), bCen(r.g0, r.np, r.dk), aP(r.test.p).replace(/^p [=<>] ?/, m => m.includes('<') ? '< ' : '') + sup, bOR(r.or, r.orLo, r.orHi) + ' ' + L('par unité', 'per unit')]);
+    else if (bin) rows.push([`<b>${xl}</b>, ${r.np ? L('médiane [EIQ]', 'median [IQR]') : L('moyenne ± ET', 'mean ± SD')}`, fmt(r.n, 0), bCen(r.g1, r.np, r.dk), bCen(r.g0, r.np, r.dk), aP(r.test.p).replace(/^p [=<>] ?/, m => m.includes('<') ? '< ' : '') + sup, bORu(r).txt]);
     else rows.push([`<b>${xl}</b>`, fmt(r.n, 0), r.eff ? bEffTxt(r.eff, r.eff.name === 'rP') : '–', aP(r.test.p).replace(/^p [=<>] ?/, m => m.includes('<') ? '< ' : '') + sup, ''].slice(0, 5)); });
   const used = [...new Set(done.map(r => r.test.name))], TN = { chi2: L('a khi-deux de Pearson', 'a Pearson\'s chi-square'), fisher: L('b test exact de Fisher', 'b Fisher\'s exact test'), ffh: L('c test exact de Fisher-Freeman-Halton (20 000 simulations)', 'c Fisher-Freeman-Halton exact test (20,000 simulations)'), wald: L('d test de Wald (plan de sondage)', 'd Wald test (survey design)'), t: L('e test t de Welch', 'e Welch\'s t test'), mw: L('f test de Mann-Whitney', 'f Mann-Whitney test'), anova: L('g ANOVA à un facteur', 'g one-way ANOVA'), welchA: L('h ANOVA de Welch', 'h Welch\'s ANOVA'), kw: L('i test de Kruskal-Wallis', 'i Kruskal-Wallis test'), pearson: L('j corrélation de Pearson', 'j Pearson correlation'), spearman: L('k corrélation de Spearman', 'k Spearman correlation') };
   const tests = used.filter(k => TN[k]).map(k => `<sup>${TN[k][0]}</sup> ${TN[k].slice(2)}`).join(sc);
@@ -157,7 +159,7 @@ function acadBivPoints(B, o) { const fr = aFr(), bin = B.bin, Y = o.Y, yLab = o.
       txt = s ? (fr ? `Les valeurs de ${bQ(xl)} étaient plus élevées dans le groupe ${bQ(ga)} que dans le groupe ${bQ(gb)} (${cw}${sc}${st}${ef}).` : `Values of ${bQ(xl)} were higher in the ${bQ(ga)} group than in the ${bQ(gb)} group (${cw}${sc}${st}${ef}).`)
         : (fr ? `Les valeurs de ${bQ(xl)} ne différaient pas de façon significative entre les groupes ${bQ(ev)} et ${bQ(`${yLab} = ${nonLab}`)} (${bCenWord(r.np, null, null, r.dk, r.g1, r.g0)}${sc}${st}${ef}).` : `Values of ${bQ(xl)} did not differ significantly between the ${bQ(ev)} and ${bQ(`${yLab} = ${nonLab}`)} groups (${bCenWord(r.np, null, null, r.dk, r.g1, r.g0)}${sc}${st}${ef}).`);
       table = { caption: L(`${bQ(xl)} selon ${bQ(yLab)}`, `${bQ(xl)} by ${bQ(yLab)}`), head: [L('Groupe', 'Group'), 'n', L('Moyenne ± ET', 'Mean ± SD'), L('Médiane [EIQ]', 'Median [IQR]')], rows: [[esc(ev), fmt(r.g1.n, 0), bCen(r.g1, false, r.dk), bCen(r.g1, true, r.dk)], [esc(`${yLab} = ${nonLab}`), fmt(r.g0.n, 0), bCen(r.g0, false, r.dk), bCen(r.g0, true, r.dk)]],
-        note: st.replace(/^./, m => m.toUpperCase()) + (r.eff ? `${sc}${bEffTxt(r.eff, true)}` : '') + `. ${L('OR brut', 'Crude OR')} ${L('par unité', 'per unit')} : ${bOR(r.or, r.orLo, r.orHi)}.` };
+        note: st.replace(/^./, m => m.toUpperCase()) + (r.eff ? `${sc}${bEffTxt(r.eff, true)}` : '') + `. ${L('OR brut', 'Crude OR')} : ${bORu(r).txt}.` };
       const gg = [{ l: evLab, v: r.v1 }, { l: nonLab, v: r.v0 }]; fig = { id, caption: L(`${bQ(xl)} selon ${bQ(yLab)} (boîtes à moustaches)`, `${bQ(xl)} by ${bQ(yLab)} (box plots)`), html: acadFigBox(id, 280), make: () => boxChart(id, gg, xl) }; }
     else { const e = r.eff, pos = e && e.v > 0, w = e ? bEffTxt(e, e.name === 'rP') : '';
       txt = s ? (fr ? `${bQ(xl)} et ${bQ(yLab)} étaient corrélés ${pos ? 'positivement' : 'négativement'} (${w}${sc}${st}).` : `${bQ(xl)} and ${bQ(yLab)} were ${pos ? 'positively' : 'negatively'} correlated (${w}${sc}${st}).`)
@@ -185,4 +187,4 @@ function acadBivMethods(P) { const out = [], fr = aFr();
 
 /* ===== Point d'entrée : analyse bivariée du rapport d'enquête ===== */
 function acadBivar(o) { const B = acadBivStats(o), pts = acadLazy(() => acadBivPoints(B, o));
-  return { src: [{ h: L('Analyse bivariée', 'Bivariate analysis') }, { lazy: pts }], procs: B.procs, refs: [...B.refs], stats: B }; }
+  return { src: [{ h: L('Analyse bivariée', 'Bivariate analysis') }, { lazy: pts }], procs: B.procs, refs: [...B.refs], stats: B, yLab: o.yLab, evLab: o.evLab, nonLab: o.nonLab }; }

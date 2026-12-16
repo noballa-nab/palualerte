@@ -905,6 +905,11 @@ function svyProp(y, pw, cl, st = null) { let W = 0, S = 0; y.forEach((v, i) => {
   const Mt = svyMeat(y.map((v, i) => [pw[i] * (v - p) / W]), cl, st, 1), se = Math.sqrt(Mt.M[0][0]), df = Math.max(Mt.C - Mt.H, 1);
   if (p <= 0 || p >= 1) return { p, se, lo: p, hi: p, df }; const l = Math.log(p / (1 - p)), sl = se / (p * (1 - p)), tq = tInv975(df); return { p, se, lo: 1 / (1 + Math.exp(-(l - tq * sl))), hi: 1 / (1 + Math.exp(-(l + tq * sl))) }; }
 // Test de Wald multivarié (plusieurs coefficients nuls)
+// Modèle linéaire généralisé avec variance robuste « sandwich » HC0 (comme sandwich::vcovHC(type = "HC0")) ;
+// avec la loi de Poisson et une variable binaire : rapports de prévalence (régression de Poisson modifiée, Zou, 2004)
+function glmHC0(X, y, family = 'poisson') { const f = glm(X, y, family), p = X[0].length, B = family === 'gaussian' ? invert(X[0].map((_, a) => X[0].map((_, c) => X.reduce((s, x) => s + x[a] * x[c], 0)))) : f.V;
+  const M = Array.from({ length: p }, () => new Array(p).fill(0)); X.forEach((x, i) => { const r2 = (y[i] - f.mu[i]) ** 2; for (let a = 0; a < p; a++) for (let c = 0; c < p; c++) M[a][c] += x[a] * x[c] * r2; });
+  const V = sandwich(B, M), se = V.map((r, i) => Math.sqrt(r[i])); return Object.assign({}, f, { V, se, robust: true, z: f.beta.map((b, i) => b / se[i]), pval: f.beta.map((b, i) => 2 * (1 - normCdf(Math.abs(b / se[i])))) }); }
 function waldTest(fit, idx) { const b = idx.map(i => fit.beta[i]), V = idx.map(i => idx.map(j => fit.V[i][j])), Vi = invert(V), q = idx.length; const x2 = b.reduce((s, bi, a) => s + bi * Vi[a].reduce((t, v, c) => t + v * b[c], 0), 0);
   if (fit.design) { const d = fit.dfD, F = x2 / q; return { stat: F, df1: q, df2: d, p: fSf(F, q, d) }; } return { stat: x2, df: q, p: chi2Sf(x2, q) }; }
 
@@ -1931,7 +1936,8 @@ function anaSurvey() { const fr = LANG === 'fr', Y = col($('xY').value), ev = $(
     const yl = v => yOpt !== null && MC_BOOL.test(String(v)) ? (MC_TRUE.test(String(v)) ? L('Oui', 'Yes') : L('Non', 'No')) : acadVal(Y, v);
     biv = acadBivar({ Y, yv: yType === 'bin' ? yv : yv.map(v => Number.isFinite(v) ? v : NaN), yType: yType === 'bin' ? 'bin' : 'num', ev, Xs, S: SVY ? { w: pw, cl: clu, st: stv } : null, yDk: (() => { const f = yv.filter(Number.isFinite); return amtDec(f, Math.min(2, aDec(f) + 1)); })(),
       ySkew: yType !== 'bin' && Math.abs(describe(yv.filter(Number.isFinite)).skew) > 1, yLab: () => yOpt !== null ? acadMQ(gY) + ' : ' + acadMOpt(gY, yOpt) : acadLab(Y), evLab: () => yl(ev), nonLab: () => non.length === 1 ? yl(non[0]) : L('autre', 'other') }); }
-  if (typeof acadSurvey === 'function') { acad = acadSurvey({ DS, Y, yType, ev, Xs: Xs0, biv, Wc, Kc, Sc, pw, clu, stv, tests: [...tests], fam: design.length && idx.length > 10 ? fam : null, nModel: idx.length }); sec.splice(0, biv ? 3 : 2, acad.methods, acad.results); }
+  let mdl = null; if (biv && typeof acadModel === 'function' && design.length) mdl = acadModel({ Y, yv, fam, ev, Xs, S: SVY ? { w: pw, cl: clu, st: stv } : null, biv: biv.stats, nTot: DS.n, yLab: biv.yLab, evLab: biv.evLab, nonLab: biv.nonLab });
+  if (typeof acadSurvey === 'function') { acad = acadSurvey({ DS, Y, yType, ev, Xs: Xs0, biv, mdl, Wc, Kc, Sc, pw, clu, stv, tests: [...tests], fam: design.length && idx.length > 10 ? fam : null, nModel: idx.length }); sec.splice(0, biv ? 3 : 2, acad.methods, acad.results); if (mdl) { const iM = sec.findIndex(s => s.title === L('Analyse multivariée', 'Multivariable analysis')); if (iM >= 0) sec.splice(iM, 1); } }
   return withMethods({ title: (fr ? 'Rapport d\'analyse : ' : 'Analysis report: ') + Y.name, subtitle: `${DS.name} · ${L('produit le', 'produced on')} ${new Date().toLocaleDateString(fr ? 'fr-FR' : 'en-GB')} · PaluAlerte ${CONFIG.version}`, sections: sec, academic: !!acad, refKeys: acad ? acad.refKeys : [], acadVars: acad ? acad.vars : null,
     traceExtra: [[L('Variable dépendante', 'Outcome'), esc(Y.name) + (yType === 'bin' ? ` (${L('événement : ', 'event: ')}${esc(ev)})` : '')], [L('Variables explicatives', 'Explanatory variables'), Xs0.map(c => esc(c.name)).join(', ') || '–'],
       [L('Plan de sondage', 'Survey design'), SVY ? [Wc ? L('poids : ', 'weight: ') + esc(Wc.name) : '', Kc ? L('grappes : ', 'clusters: ') + esc(Kc.name) : '', Sc ? L('strates : ', 'strata: ') + esc(Sc.name) : ''].filter(Boolean).join(aFr() ? ' ; ' : '; ') : L('aucun (échantillon simple)', 'none (simple sample)')],
@@ -4600,6 +4606,7 @@ function acadRefresh(rep, early) { if (!rep || !rep.academic) return rep; ACAD_G
     s._src.forEach(b => {
       if (b.h !== undefined && !b.point) { if (b.level === 3) k3++; else { k2++; k3 = 0; } out.push({ h: b.h, level: b.level || 2, num: b.level === 3 ? num(k2, k3) : num(k2) }); return; }
       if (b.point) return addPoint(b.point); if (b.lazy) return b.lazy().forEach(addPoint);
+      if (b.bf) return (b.bf() || []).forEach(x => x && out.push(x));
       if (b.pf) return out.push({ p: b.pf() }); if (b.tf) return out.push({ table: b.tf() }); out.push(b); });
     s.blocks = out; });
   if (rep._masked && typeof maskSmall === 'function') maskSmall(rep);
@@ -4710,16 +4717,17 @@ function acadSurvey(o) { // o : { DS, Y, yType, ev, Xs, Wc, Kc, Sc, pw, clu, stv
   const an = [], andList = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + L(' et ', ' and ') + a[a.length - 1];
   if (o.biv) { an.push(...acadBivMethods(o.biv.procs)); o.biv.refs.forEach(k => refs.add(k)); }
   else if (tl.length) an.push((fr ? `Les associations avec ${aQ(esc(Y.name))} ont été testées par ${andList(tl)}` : `Associations with ${aQ(esc(Y.name))} were tested with ${andList(tl)}`) + (/Welch|Mann|ANOVA|Kruskal/.test(T) ? L(' ; le test non paramétrique a été retenu lorsque la distribution était asymétrique (coefficient d\'asymétrie supérieur à 1 en valeur absolue).', '; the non-parametric test was used when the distribution was skewed (absolute skewness above 1).') : '.'));
-  if (o.fam) { const mn = { binomial: L('régression logistique (rapports de cotes bruts et ajustés)', 'logistic regression (crude and adjusted odds ratios)'), poisson: L('régression de Poisson, ou binomiale négative en cas de surdispersion (rapports de taux bruts et ajustés)', 'Poisson regression, or negative binomial if overdispersed (crude and adjusted rate ratios)'), gaussian: L('régression linéaire (différences de moyennes brutes et ajustées)', 'linear regression (crude and adjusted mean differences)') }[o.fam];
+  if (o.mdl) { an.push(...o.mdl.methods()); o.mdl.refs().forEach(k => refs.add(k)); }
+  else if (o.fam) { const mn = { binomial: L('régression logistique (rapports de cotes bruts et ajustés)', 'logistic regression (crude and adjusted odds ratios)'), poisson: L('régression de Poisson, ou binomiale négative en cas de surdispersion (rapports de taux bruts et ajustés)', 'Poisson regression, or negative binomial if overdispersed (crude and adjusted rate ratios)'), gaussian: L('régression linéaire (différences de moyennes brutes et ajustées)', 'linear regression (crude and adjusted mean differences)') }[o.fam];
     an.push(L(`Les facteurs associés ont été estimés par ${mn}, avec leur intervalle de confiance à 95 %, sur les observations complètes.`, `Associated factors were estimated by ${mn}, with 95% confidence intervals, on complete observations.`));
     if (o.fam === 'binomial' && !SVY) { an.push(L('La discrimination du modèle a été mesurée par l\'aire sous la courbe ROC et sa calibration par le test de Hosmer-Lemeshow (Hosmer et al., 2013).', 'Model discrimination was measured by the area under the ROC curve and calibration by the Hosmer-Lemeshow test (Hosmer et al., 2013).')); refs.add('hosmer'); }
     if (SVY) { an.push(L('Les estimations ont été pondérées et leurs variances calculées par linéarisation de Taylor, comme dans le paquet R survey (Lumley, 2004).', 'Estimates were weighted and variances computed by Taylor linearisation, as in the R survey package (Lumley, 2004).')); refs.add('lumley'); } }
   an.push(L('Les données manquantes n\'ont pas été imputées : chaque description porte sur les observations renseignées pour la variable' + (o.fam ? ', et le modèle sur les cas complets.' : '.'), 'Missing data were not imputed: each description uses the observations available for the variable' + (o.fam ? ', and the model uses complete cases.' : '.')));
-  if (tl.length || o.fam || o.biv) an.push(L('Le seuil de signification a été fixé à 5 % (tests bilatéraux).', 'The significance level was set at 5% (two-sided tests).'));
+  if (tl.length || o.fam || o.biv || o.mdl) an.push(L('Le seuil de signification a été fixé à 5 % (tests bilatéraux).', 'The significance level was set at 5% (two-sided tests).'));
   an.push(L('La présentation suit les recommandations STROBE pour les études observationnelles (von Elm et al., 2007).', 'Reporting follows the STROBE recommendations for observational studies (von Elm et al., 2007).')); refs.add('strobe');
   const methods = acadMethodsSection({ nat: o.nat, design, pop, dict, analysis: () => acadDescMethods(acadProcs(desc()), SVY).concat(an) });
   const intro = fr ? `L'échantillon comptait ${fmt(DS.n, 0)} observations. Pour chaque variable, la description porte sur les observations renseignées.` : `The sample included ${fmt(DS.n, 0)} observations. Each variable is described on the observations with data.`;
-  const results = { title: L('Résultats', 'Results'), role: 'results', blocks: [], _src: [{ h: L('Description de l\'échantillon', 'Description of the sample') }, { p: intro }, { lazy: desc }].concat(o.biv ? o.biv.src : []) };
+  const results = { title: L('Résultats', 'Results'), role: 'results', blocks: [], _src: [{ h: L('Description de l\'échantillon', 'Description of the sample') }, { p: intro }, { lazy: desc }].concat(o.biv ? o.biv.src : []).concat(o.mdl ? o.mdl.src : []) };
   return { methods, results, refKeys: [...refs], vars: all }; }
 
 /* ===== Projet d'analyse guidé : Méthodes, description de l'échantillon et échelles ===== */
@@ -4809,7 +4817,7 @@ function acadBivStats(o) { // o : { Y, yv, yType ('bin' | 'num'), ev, Xs, S: { w
       res.push(r); }
     else { const ids = idx.filter(i => Number.isFinite(numv(c.raw[i]))), x = ids.map(i => numv(c.raw[i])); if (ids.length < 5) return; const xSkew = Math.abs(describe(x).skew) > 1, r = { c, kind: 'num', n: ids.length, np: xSkew, x, dk: bDec(x) };
       if (bin) { const g1 = ids.filter(i => yv[i] === 1).map(i => numv(c.raw[i])), g0 = ids.filter(i => yv[i] === 0).map(i => numv(c.raw[i])); r.g1 = describe(g1); r.g0 = describe(g0); r.all = describe(x); r.v1 = g1; r.v0 = g0;
-        const f = fit(ids.map(i => [1, numv(c.raw[i])]), ids.map(i => yv[i]), ids, 'binomial'), q = qOf(f); r.or = Math.exp(f.beta[1]); r.orLo = Math.exp(f.beta[1] - q * f.se[1]); r.orHi = Math.exp(f.beta[1] + q * f.se[1]); procs.add('or');
+        const f = fit(ids.map(i => [1, numv(c.raw[i])]), ids.map(i => yv[i]), ids, 'binomial'), q = qOf(f); r.b = f.beta[1]; r.sb = f.se[1]; r.q = q; procs.add('or');
         if (S) { r.test = { name: 'wald', p: f.pval[1] }; procs.add('svy'); refs.add('lumley'); }
         else if (g1.length < 2 || g0.length < 2) r.test = { name: 'none', p: NaN };
         else if (!xSkew) { const t = welchT(g1, g0), d = cohenD(g1, g0); r.test = { name: 't', stat: t.stat, df: t.df, p: t.p }; r.eff = { name: 'd', v: d.d, lo: d.lo, hi: d.hi }; procs.add('t'); refs.add('welch'); refs.add('cohen'); }
@@ -4822,6 +4830,8 @@ function acadBivStats(o) { // o : { Y, yv, yType ('bin' | 'num'), ev, Xs, S: { w
   return { res, procs, refs, bin, ySkew, n: idx.length }; }
 
 /* ===== Texte (recomposé à chaque affichage : libellés modifiables) ===== */
+// OR brut d'une variable continue, exprimé pour l'unité lisible choisie (p30_multivarie.js)
+const bORu = r => { const u = typeof acadUnit === 'function' ? acadUnit(r.c, r.x) : 1, sep = !(r.sb < 8); return { u, txt: sep ? L('non estimable', 'not estimable') : bOR(Math.exp(u * r.b), Math.exp(u * (r.b - r.q * r.sb)), Math.exp(u * (r.b + r.q * r.sb))) + ' ' + (typeof acadUnitTxt === 'function' ? acadUnitTxt(u) : L('par unité', 'per unit')) }; };
 const bQ = s => aQ(esc(s)), bF = (x, d) => Number.isFinite(x) ? fmt(x, d) : '–', bCI = (lo, hi, d = 2) => `${bF(lo, d)}–${bF(hi, d)}`;
 function bStatTxt(t) { const fr = aFr(), sc = aSemi();
   switch (t.name) {
@@ -4854,7 +4864,7 @@ function acadBivPoints(B, o) { const fr = aFr(), bin = B.bin, Y = o.Y, yLab = o.
     if (r.kind === 'cat') { rows.push([`<b>${xl}</b>`, '', '', '', aP(r.test.p).replace(/^p [=<>] ?/, m => m.includes('<') ? '< ' : '') + sup, bin ? '' : (r.eff ? bEffTxt(r.eff) : '')].slice(0, bin ? 6 : 5));
       if (bin) r.rows.forEach(q => rows.push(['&nbsp;&nbsp;' + esc(bVal(r.c, q.l)), fmt(q.n, 0), `${fmt(q.ev, 0)} (${bF(100 * q.p, 1)})`, `${fmt(q.non, 0)} (${bF(100 * (1 - q.p), 1)})`, '', q.ref ? L('1 (réf.)', '1 (ref.)') : bOR(q.or, q.orLo, q.orHi)]));
       else r.groups.forEach(g => rows.push(['&nbsp;&nbsp;' + esc(bVal(r.c, g.l)), fmt(g.d.n, 0), bCen(g.d, r.np, o.yDk), '', ''])); }
-    else if (bin) rows.push([`<b>${xl}</b>, ${r.np ? L('médiane [EIQ]', 'median [IQR]') : L('moyenne ± ET', 'mean ± SD')}`, fmt(r.n, 0), bCen(r.g1, r.np, r.dk), bCen(r.g0, r.np, r.dk), aP(r.test.p).replace(/^p [=<>] ?/, m => m.includes('<') ? '< ' : '') + sup, bOR(r.or, r.orLo, r.orHi) + ' ' + L('par unité', 'per unit')]);
+    else if (bin) rows.push([`<b>${xl}</b>, ${r.np ? L('médiane [EIQ]', 'median [IQR]') : L('moyenne ± ET', 'mean ± SD')}`, fmt(r.n, 0), bCen(r.g1, r.np, r.dk), bCen(r.g0, r.np, r.dk), aP(r.test.p).replace(/^p [=<>] ?/, m => m.includes('<') ? '< ' : '') + sup, bORu(r).txt]);
     else rows.push([`<b>${xl}</b>`, fmt(r.n, 0), r.eff ? bEffTxt(r.eff, r.eff.name === 'rP') : '–', aP(r.test.p).replace(/^p [=<>] ?/, m => m.includes('<') ? '< ' : '') + sup, ''].slice(0, 5)); });
   const used = [...new Set(done.map(r => r.test.name))], TN = { chi2: L('a khi-deux de Pearson', 'a Pearson\'s chi-square'), fisher: L('b test exact de Fisher', 'b Fisher\'s exact test'), ffh: L('c test exact de Fisher-Freeman-Halton (20 000 simulations)', 'c Fisher-Freeman-Halton exact test (20,000 simulations)'), wald: L('d test de Wald (plan de sondage)', 'd Wald test (survey design)'), t: L('e test t de Welch', 'e Welch\'s t test'), mw: L('f test de Mann-Whitney', 'f Mann-Whitney test'), anova: L('g ANOVA à un facteur', 'g one-way ANOVA'), welchA: L('h ANOVA de Welch', 'h Welch\'s ANOVA'), kw: L('i test de Kruskal-Wallis', 'i Kruskal-Wallis test'), pearson: L('j corrélation de Pearson', 'j Pearson correlation'), spearman: L('k corrélation de Spearman', 'k Spearman correlation') };
   const tests = used.filter(k => TN[k]).map(k => `<sup>${TN[k][0]}</sup> ${TN[k].slice(2)}`).join(sc);
@@ -4897,7 +4907,7 @@ function acadBivPoints(B, o) { const fr = aFr(), bin = B.bin, Y = o.Y, yLab = o.
       txt = s ? (fr ? `Les valeurs de ${bQ(xl)} étaient plus élevées dans le groupe ${bQ(ga)} que dans le groupe ${bQ(gb)} (${cw}${sc}${st}${ef}).` : `Values of ${bQ(xl)} were higher in the ${bQ(ga)} group than in the ${bQ(gb)} group (${cw}${sc}${st}${ef}).`)
         : (fr ? `Les valeurs de ${bQ(xl)} ne différaient pas de façon significative entre les groupes ${bQ(ev)} et ${bQ(`${yLab} = ${nonLab}`)} (${bCenWord(r.np, null, null, r.dk, r.g1, r.g0)}${sc}${st}${ef}).` : `Values of ${bQ(xl)} did not differ significantly between the ${bQ(ev)} and ${bQ(`${yLab} = ${nonLab}`)} groups (${bCenWord(r.np, null, null, r.dk, r.g1, r.g0)}${sc}${st}${ef}).`);
       table = { caption: L(`${bQ(xl)} selon ${bQ(yLab)}`, `${bQ(xl)} by ${bQ(yLab)}`), head: [L('Groupe', 'Group'), 'n', L('Moyenne ± ET', 'Mean ± SD'), L('Médiane [EIQ]', 'Median [IQR]')], rows: [[esc(ev), fmt(r.g1.n, 0), bCen(r.g1, false, r.dk), bCen(r.g1, true, r.dk)], [esc(`${yLab} = ${nonLab}`), fmt(r.g0.n, 0), bCen(r.g0, false, r.dk), bCen(r.g0, true, r.dk)]],
-        note: st.replace(/^./, m => m.toUpperCase()) + (r.eff ? `${sc}${bEffTxt(r.eff, true)}` : '') + `. ${L('OR brut', 'Crude OR')} ${L('par unité', 'per unit')} : ${bOR(r.or, r.orLo, r.orHi)}.` };
+        note: st.replace(/^./, m => m.toUpperCase()) + (r.eff ? `${sc}${bEffTxt(r.eff, true)}` : '') + `. ${L('OR brut', 'Crude OR')} : ${bORu(r).txt}.` };
       const gg = [{ l: evLab, v: r.v1 }, { l: nonLab, v: r.v0 }]; fig = { id, caption: L(`${bQ(xl)} selon ${bQ(yLab)} (boîtes à moustaches)`, `${bQ(xl)} by ${bQ(yLab)} (box plots)`), html: acadFigBox(id, 280), make: () => boxChart(id, gg, xl) }; }
     else { const e = r.eff, pos = e && e.v > 0, w = e ? bEffTxt(e, e.name === 'rP') : '';
       txt = s ? (fr ? `${bQ(xl)} et ${bQ(yLab)} étaient corrélés ${pos ? 'positivement' : 'négativement'} (${w}${sc}${st}).` : `${bQ(xl)} and ${bQ(yLab)} were ${pos ? 'positively' : 'negatively'} correlated (${w}${sc}${st}).`)
@@ -4925,7 +4935,201 @@ function acadBivMethods(P) { const out = [], fr = aFr();
 
 /* ===== Point d'entrée : analyse bivariée du rapport d'enquête ===== */
 function acadBivar(o) { const B = acadBivStats(o), pts = acadLazy(() => acadBivPoints(B, o));
-  return { src: [{ h: L('Analyse bivariée', 'Bivariate analysis') }, { lazy: pts }], procs: B.procs, refs: [...B.refs], stats: B }; }
+  return { src: [{ h: L('Analyse bivariée', 'Bivariate analysis') }, { lazy: pts }], procs: B.procs, refs: [...B.refs], stats: B, yLab: o.yLab, evLab: o.evLab, nonLab: o.nonLab }; }
+/* ---------- PaluAlerte 4.4 : rapport académique, étape B2a : analyse multivariée (cahier des charges § 5.7) ----------
+   - Régression logistique (modèle principal) : OR bruts et ajustés, événements par paramètre (issue la plus rare), VIF,
+     aire sous la courbe ROC (IC de DeLong), Hosmer-Lemeshow ; Poisson (ou binomiale négative) et linéaire pour les autres variables.
+   - Événement fréquent (> 10 %) : rapports de prévalence par régression de Poisson à variance robuste (Zou, 2004), en complément
+     sous le tableau, ou comme modèle principal (option).
+   - Moins de 10 événements par paramètre : le modèle réduit (p < 0,20 en bivarié + variables gardées au titre des hypothèses)
+     remplace le modèle complet ; une case permet de revenir au modèle complet ; les variables écartées sont listées.
+   - Variable continue : effet exprimé pour une unité lisible (puissance de 10 la plus proche de 2 écarts-types), modifiable.
+   - Séparation : « non estimable » et explication ; deux codages de la même variable : alerte.
+   - Forest plot avec les libellés complets, renvoyés à la ligne. */
+
+Object.assign(REFKEY, { zou: 'Zou G' });
+const aMdl = () => (ACAD.mdl = ACAD.mdl || {}), aForce = () => (ACAD.force = ACAD.force || {}), aUnits = () => (ACAD.unit = ACAD.unit || {});
+
+/* ===== Unité lisible d'une variable continue ===== */
+function acadUnitAuto(x) { const sd = describe(x.filter(Number.isFinite)).sd; return sd > 0 ? Math.pow(10, Math.floor(Math.log10(2 * sd))) : 1; }
+function acadUnit(c, x) { const v = numv(String(aUnits()[norm(c.key)] || '').replace(/\s/g, '').replace(',', '.')); return v > 0 ? v : acadUnitAuto(x); }
+const acadUnitDec = u => Math.max(0, -Math.floor(Math.log10(u) + 1e-9));
+const acadUnitTxt = u => u === 1 ? L('par unité', 'per unit') : L(`par tranche de ${fmt(u, acadUnitDec(u))}`, `per ${fmt(u, acadUnitDec(u))} increase`);
+
+/* ===== Calcul d'un modèle (une liste de variables) ===== */
+function acadModelFit(o, vars) { // o : { yv, fam, S }
+  const design = vars.map(c => { if (B_NUM(c)) return { c, cat: false };
+    const lv = acadLevels(c).slice(0, 12); return lv.length < 2 ? null : { c, cat: true, ref: lv[0], lv: lv.slice(1) }; }).filter(Boolean);
+  const at = (c, i) => String(c.raw[i]).trim(), S = o.S;
+  const ok = i => Number.isFinite(o.yv[i]) && (!S || ((!S.w || Number.isFinite(S.w[i])) && (!S.cl || S.cl[i]))) && design.every(d => d.cat ? aFilled(d.c.raw[i]) && (at(d.c, i) === d.ref || d.lv.includes(at(d.c, i))) : Number.isFinite(numv(d.c.raw[i])));
+  const idx = o.yv.map((_, i) => i).filter(ok), mkX = (ds, i) => [1].concat(...ds.map(d => d.cat ? d.lv.map(l => at(d.c, i) === l ? 1 : 0) : [numv(d.c.raw[i])]));
+  const terms = [].concat(...design.map(d => d.cat ? d.lv.map(l => ({ d, l })) : [{ d, l: null }])), y = idx.map(i => o.yv[i]);
+  if (!design.length || idx.length <= terms.length + 2) return { design, idx, terms, y, empty: true };
+  const sub = a => a ? idx.map(i => a[i]) : null, w = S ? (S.w ? sub(S.w) : idx.map(() => 1)) : null, cl = S ? sub(S.cl) : null, st = S ? sub(S.st) : null;
+  const fitF = (X, fam, robust) => S ? glm(X, y, fam, null, w, cl, st) : robust ? glmHC0(X, y, fam) : glm(X, y, fam);
+  const X = idx.map(i => mkX(design, i)), qOf = f => f.design && f.dfD ? tInv975(f.dfD) : 1.959963984540054;
+  const est = (fam, robust) => { let f = fitF(X, fam, robust), nb = null;
+      if (!S && fam === 'poisson' && !robust && f.dispersion > 1.5 && typeof nbFit === 'function') { const g = nbFit(X, y, new Array(y.length).fill(0)); nb = g.theta; f = Object.assign({}, f, { beta: g.beta, se: g.V.map((r, i) => Math.sqrt(r[i])) }); f.pval = f.beta.map((b, i) => 2 * (1 - normCdf(Math.abs(b / f.se[i])))); }
+      const crude = terms.map(tm => { const f1 = fitF(idx.map(i => mkX([tm.d], i)), fam, robust), k = design.find(d => d === tm.d).cat ? tm.d.lv.indexOf(tm.l) + 1 : 1; return { b: f1.beta[k], se: f1.se[k], p: f1.pval[k], q: qOf(f1) }; });
+      return { fit: f, crude, q: qOf(f), nb, fam, robust }; };
+  const fam = o.fam, main = est(fam, false);
+  // Séparation : modalité sans événement ou sans non-événement (régression logistique), variable continue qui sépare les deux groupes
+  const sep = new Map(); if (fam === 'binomial') terms.forEach((tm, k) => { const d = tm.d;
+    if (d.cat) { const cnt = l => { const ii = idx.filter(i => at(d.c, i) === l); return [ii.filter(i => o.yv[i] === 1).length, ii.filter(i => o.yv[i] === 0).length]; }, a = cnt(tm.l), r = cnt(d.ref);
+      if (!a[0] || !a[1] || !r[0] || !r[1]) sep.set(k, { lev: !a[0] || !a[1] ? tm.l : d.ref, none: (!a[0] || !r[0]) ? 'ev' : 'non' }); }
+    else { const x1 = idx.filter(i => o.yv[i] === 1).map(i => numv(d.c.raw[i])), x0 = idx.filter(i => o.yv[i] === 0).map(i => numv(d.c.raw[i]));
+      if (x1.length && x0.length && (Math.max(...x0) < Math.min(...x1) || Math.max(...x1) < Math.min(...x0))) sep.set(k, { cont: true }); }
+    if (!sep.has(k) && !(main.fit.se[k + 1] < 8)) sep.set(k, { quasi: true }); });
+  // VIF par variable (le plus grand de ses indicatrices)
+  let vif = null; try { const Z = X.map(r => r.slice(1)); if (Z[0].length > 1) { const v = vifs(Z); vif = design.map(d => Math.max(...terms.map((tm, k) => tm.d === d ? v[k] : 0))); } } catch (e) { }
+  const ev = fam === 'binomial' ? y.filter(v => v === 1).length : NaN, rare = fam === 'binomial' ? Math.min(ev, y.length - ev) : NaN;
+  const res = { design, idx, terms, y, X, main, sep, vif, ev, rare, epv: rare / terms.length, n: idx.length, prev: fam === 'binomial' ? ev / y.length : NaN };
+  if (fam === 'binomial') { res.roc = typeof rocAnalysis === 'function' ? rocAnalysis(main.fit.mu, y) : null; if (!S) res.hl = hosmerLemeshow(y, main.fit.mu);
+    if (res.prev > 0.10) res.pr = est('poisson', true); }
+  if (fam === 'gaussian') { const my = mean(y), sst = y.reduce((s, v) => s + (v - my) ** 2, 0), p = terms.length; res.r2 = 1 - main.fit.dev / sst; res.r2a = 1 - (1 - res.r2) * (y.length - 1) / (y.length - p - 1); }
+  return res; }
+
+/* ===== Deux codages de la même variable : une variable qualitative dont les modalités sont des intervalles disjoints d'une variable continue ===== */
+function acadTwoCodings(vars) { const out = [], num = vars.filter(B_NUM), cat = vars.filter(c => !B_NUM(c));
+  num.forEach(a => cat.forEach(b => { const g = {}; a.raw.forEach((v, i) => { const x = numv(v); if (Number.isFinite(x) && aFilled(b.raw[i])) { const k = String(b.raw[i]).trim(); (g[k] = g[k] || []).push(x); } });
+    const r = Object.values(g).filter(x => x.length).map(x => [Math.min(...x), Math.max(...x)]).sort((p, q) => p[0] - q[0]); if (r.length >= 2 && r.every((p, k) => !k || r[k - 1][1] < p[0])) out.push([a, b]); }));
+  num.forEach((a, i) => num.slice(i + 1).forEach(b => { const pr = a.raw.map((v, k) => [numv(v), numv(b.raw[k])]).filter(([p, q]) => Number.isFinite(p) && Number.isFinite(q)); if (pr.length > 5 && Math.abs(corr(pr.map(p => p[0]), pr.map(p => p[1]))) > 0.95) out.push([a, b]); }));
+  return out; }
+
+/* ===== Forest plot : libellés complets renvoyés à la ligne, une ligne de titre par variable ===== */
+function acadWrap(s, n) { const w = String(s).split(/\s+/), out = []; let cur = ''; w.forEach(x => { if ((cur + ' ' + x).trim().length > n && cur) { out.push(cur); cur = x; } else cur = (cur + ' ' + x).trim(); }); if (cur) out.push(cur); return out.length ? out : ['']; }
+function acadForestSVG(rows, xlab, id) { // rows : { head, label, est, lo, hi, ref, ne }
+  const W = 760, Lw = 330, R = 150, T = 26, lh = 13, wrapN = 50, lines = rows.map(r => acadWrap(r.label, r.head ? wrapN : wrapN - 3)), hs = lines.map(l => Math.max(20, l.length * lh + 7));
+  const H = T + hs.reduce((s, v) => s + v, 0) + 34, v = rows.filter(r => !r.ref && !r.head && !r.ne).flatMap(r => [r.lo, r.hi]).filter(x => Number.isFinite(x) && x > 0);
+  const xmin = Math.max(1e-3, Math.min(0.5, ...v) * 0.9), xmax = Math.min(1e3, Math.max(2, ...v) * 1.1), sx = x => Lw + (W - Lw - R) * Math.log(Math.min(Math.max(x, xmin), xmax) / xmin) / Math.log(xmax / xmin);
+  let s = `<svg id="${id}" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-width:${W}px;font-family:Segoe UI,Arial,sans-serif;font-size:11px"><rect width="${W}" height="${H}" fill="#fff"/>`;
+  [0.01, 0.02, 0.05, 0.1, 0.25, 0.5, 1, 2, 4, 8, 16, 32, 64].filter(t => t >= xmin && t <= xmax).forEach(t => s += `<line x1="${sx(t)}" x2="${sx(t)}" y1="${T - 6}" y2="${H - 28}" stroke="${t === 1 ? '#555' : '#e2e2e2'}" ${t === 1 ? '' : 'stroke-dasharray="3 3"'}/><text x="${sx(t)}" y="${H - 14}" text-anchor="middle" fill="#444">${fmt(t, t < 0.1 ? 2 : t < 1 ? 2 : 0)}</text>`);
+  s += `<text x="${(Lw + W - R) / 2}" y="${H - 2}" text-anchor="middle" fill="#444">${esc(xlab)}</text><text x="${W - R + 8}" y="14" fill="#444" font-weight="bold">${L('Estimation (IC 95 %)', 'Estimate (95% CI)')}</text>`;
+  let y0 = T; rows.forEach((r, i) => { const h = hs[i], yc = y0 + h / 2, ls = lines[i], x = r.head ? 6 : 18;
+    s += `<text x="${x}" y="${yc - (ls.length - 1) * lh / 2 + 4}" fill="#222"${r.head ? ' font-weight="bold"' : ''}>${ls.map((l, k) => `<tspan x="${x}" dy="${k ? lh : 0}">${esc(l)}</tspan>`).join('')}</text>`;
+    if (r.ref) s += `<text x="${W - R + 8}" y="${yc + 4}" fill="#777">${L('référence', 'reference')}</text>`;
+    else if (r.ne) s += `<text x="${W - R + 8}" y="${yc + 4}" fill="#a32b2b">${L('non estimable', 'not estimable')}</text>`;
+    else if (!r.head && [r.est, r.lo, r.hi].every(Number.isFinite)) { const c = r.lo > 1 ? '#a32b2b' : r.hi < 1 ? '#2e6b3f' : '#1f4e79';
+      s += `<line x1="${sx(r.lo)}" x2="${sx(r.hi)}" y1="${yc}" y2="${yc}" stroke="${c}" stroke-width="1.6"/><rect x="${sx(r.est) - 4}" y="${yc - 4}" width="8" height="8" fill="${c}"/><text x="${W - R + 8}" y="${yc + 4}" fill="#222">${fmt(r.est, 2)} (${fmt(r.lo, 2)}–${fmt(r.hi, 2)})</text>`; }
+    y0 += h; });
+  return s + '</svg>'; }
+
+/* ===== Point d'entrée ===== */
+function acadModel(o) { // o : { Y, yv, fam, ev, Xs, S, biv (statistiques bivariées), yLab, evLab, nonLab, nTot }
+  const bivP = {}; if (o.biv) o.biv.res.forEach(r => { if (r.test) bivP[r.c.key] = r.test.p; });
+  let cacheK = null, cache = null;
+  const state = () => { const k = JSON.stringify([aMdl(), aForce(), LANG]); if (k === cacheK) return cache; cacheK = k;
+    const full = acadModelFit(o, o.Xs), out = { full, cur: full, reduced: null, dropped: [], need: false };
+    if (o.fam === 'binomial' && !full.empty && full.epv < 10) { out.need = true; const keep = o.Xs.filter(c => bivP[c.key] < 0.20 || aForce()[norm(c.key)]);
+      out.kept = keep; out.dropped = o.Xs.filter(c => !keep.includes(c));
+      if (keep.length && keep.length < o.Xs.length) { out.reduced = acadModelFit(o, keep); if (out.reduced.empty) out.reduced = null; }
+      if (out.reduced && !aMdl().full) out.cur = out.reduced; }
+    out.prMain = !!(aMdl().pr && out.cur.pr); return (cache = out); };
+  const effLab = (m, a) => m.robust ? (a ? L('RPa', 'aPR') : 'RP') : m.fam === 'binomial' ? (a ? L('ORa', 'aOR') : 'OR') : m.fam === 'poisson' ? (a ? L('RTa', 'aRR') : L('RT', 'RR')) : 'β';
+  const effName = m => m.robust ? L('RP', 'PR') : m.fam === 'binomial' ? 'OR' : m.fam === 'poisson' ? L('RT', 'RR') : 'β';
+  const unitOf = (M, d) => d.cat ? 1 : acadUnit(d.c, M.idx.map(i => numv(d.c.raw[i])));
+  const tr = (m, b, se, q, u) => m.fam === 'gaussian' && !m.robust ? [u * b, u * (b - q * se), u * (b + q * se)] : [Math.exp(u * b), Math.exp(u * (b - q * se)), Math.exp(u * (b + q * se))];
+  const cell = (e, ne) => ne || !e.every(Number.isFinite) ? L('non estimable', 'not estimable') : `${bF(e[0], 2)} (${bCI(e[1], e[2])})`;
+  const QQ = s => aQ(esc(s)), lvLab = (c, l) => bVal(c, l);
+  const termLab = (M, tm) => tm.l === null ? acadUnitTxt(unitOf(M, tm.d)) : lvLab(tm.d.c, tm.l);
+  // Tableau d'un estimateur (OR, RP, RT ou β) et lignes du forest plot
+  const tableOf = (M, m) => { const rows = [], forest = [];
+    M.design.forEach(d => { rows.push([`<b>${esc(acadLab(d.c))}</b>`, '', '', '', '']); forest.push({ head: true, label: acadLab(d.c) });
+      if (d.cat) { rows.push(['&nbsp;&nbsp;' + esc(lvLab(d.c, d.ref)) + L(' (réf.)', ' (ref.)'), '1', '', '1', '']); forest.push({ label: lvLab(d.c, d.ref), ref: true }); }
+      M.terms.forEach((tm, k) => { if (tm.d !== d) return; const u = unitOf(M, d), ne = !m.robust && M.sep.has(k), cr = m.crude[k], a = tr(m, m.fit.beta[k + 1], m.fit.se[k + 1], m.q, u), c0 = tr(m, cr.b, cr.se, cr.q, u);
+        rows.push(['&nbsp;&nbsp;' + esc(termLab(M, tm)), cell(c0, ne), ne ? '–' : fmtP(cr.p), cell(a, ne), ne ? '–' : fmtP(m.fit.pval[k + 1])]);
+        forest.push({ label: termLab(M, tm), est: a[0], lo: a[1], hi: a[2], ne, p: m.fit.pval[k + 1], tm, k }); }); });
+    return { rows, forest }; };
+  const modelName = m => m.robust ? L('régression de Poisson à variance robuste', 'Poisson regression with robust variance') : m.fam === 'binomial' ? L('régression logistique', 'logistic regression') : m.fam === 'poisson' ? (m.nb ? L('régression binomiale négative', 'negative binomial regression') : L('régression de Poisson', 'Poisson regression')) : L('régression linéaire', 'linear regression');
+  const evQ = () => QQ(`${o.yLab()} = ${o.evLab()}`);
+  // Phrases au style article
+  const sentences = (M, m, forest) => { const fr = aFr(), sc = aSemi(), out = [], lab = effLab(m, true), sig = forest.filter(f => !f.head && !f.ref && !f.ne && f.p < 0.05), ns = forest.filter(f => !f.head && !f.ref && !f.ne && !(f.p < 0.05));
+    const who = f => f.tm.l === null ? L(`chaque augmentation ${unitOf(M, f.tm.d) === 1 ? 'd\'une unité' : `de ${fmt(unitOf(M, f.tm.d), acadUnitDec(unitOf(M, f.tm.d)))}`} de ${QQ(acadLab(f.tm.d.c))}`, `each ${unitOf(M, f.tm.d) === 1 ? 'one-unit' : fmt(unitOf(M, f.tm.d), acadUnitDec(unitOf(M, f.tm.d)))} increase in ${QQ(acadLab(f.tm.d.c))}`)
+      : L(`la modalité ${QQ(lvLab(f.tm.d.c, f.tm.l))} de ${QQ(acadLab(f.tm.d.c))}`, `the ${QQ(lvLab(f.tm.d.c, f.tm.l))} category of ${QQ(acadLab(f.tm.d.c))}`);
+    const vs = f => f.tm.l === null ? '' : L(` (par rapport à ${QQ(lvLab(f.tm.d.c, f.tm.d.ref))})`, ` (compared with ${QQ(lvLab(f.tm.d.c, f.tm.d.ref))})`), num = f => `${lab} = ${bF(f.est, 2)}${sc}${L('IC 95 % : ', '95% CI: ')}${bCI(f.lo, f.hi)}${sc}${aP(f.p)}`;
+    const what = (f, up) => m.fam === 'binomial' && !m.robust ? L(`une cote de ${evQ()} plus ${up ? 'élevée' : 'faible'}`, `${up ? 'higher' : 'lower'} odds of ${evQ()}`) : m.robust ? L(`une prévalence de ${evQ()} plus ${up ? 'élevée' : 'faible'}`, `a ${up ? 'higher' : 'lower'} prevalence of ${evQ()}`)
+      : m.fam === 'poisson' ? L(`un taux de ${QQ(o.yLab())} plus ${up ? 'élevé' : 'faible'}`, `a ${up ? 'higher' : 'lower'} rate of ${QQ(o.yLab())}`) : L(`une valeur de ${QQ(o.yLab())} plus ${up ? 'élevée' : 'faible'} de ${bF(Math.abs(f.est), 2)}`, `a ${up ? 'higher' : 'lower'} value of ${QQ(o.yLab())} by ${bF(Math.abs(f.est), 2)}`);
+    const up = f => m.fam === 'gaussian' && !m.robust ? f.est > 0 : f.est > 1;
+    sig.forEach((f, i) => out.push((i ? (fr ? 'De même, ' : 'Likewise, ') : L('Après ajustement, ', 'After adjustment, ')) + L(`${who(f)}${vs(f)} restait associée à ${what(f, up(f))} (${num(f)}).`, `${who(f)}${vs(f)} remained associated with ${what(f, up(f))} (${num(f)}).`)));
+    if (!sig.length) out.push(L(`Après ajustement, aucune variable n'était associée de façon significative à ${m.fam === 'binomial' || m.robust ? evQ() : QQ(o.yLab())} au seuil de 5 %.`, `After adjustment, no variable was significantly associated with ${m.fam === 'binomial' || m.robust ? evQ() : QQ(o.yLab())} at the 5% level.`));
+    const nsV = [...new Set(ns.map(f => f.tm.d))].filter(d => !sig.some(f => f.tm.d === d));
+    if (sig.length && nsV.length) { const one = nsV.length === 1 && ns.filter(f => f.tm.d === nsV[0]).length === 1 ? ns.find(f => f.tm.d === nsV[0]) : null;
+      out.push(one ? L(`${QQ(acadLab(one.tm.d.c))}${one.tm.l !== null ? ` (${QQ(lvLab(one.tm.d.c, one.tm.l))})` : ''} n'était pas associée de façon significative (${num(one)}).`, `${QQ(acadLab(one.tm.d.c))}${one.tm.l !== null ? ` (${QQ(lvLab(one.tm.d.c, one.tm.l))})` : ''} was not significantly associated (${num(one)}).`)
+        : L(`Les autres variables (${nsV.map(d => QQ(acadLab(d.c))).join(', ')}) n'étaient pas associées de façon significative après ajustement.`, `The other variables (${nsV.map(d => QQ(acadLab(d.c))).join(', ')}) were not significantly associated after adjustment.`)); }
+    return out; };
+  // Alertes : séparation, deux codages, VIF, nombre d'événements par paramètre
+  const alerts = M => { const out = [];
+    M.sep.forEach((s, k) => { const tm = M.terms[k], c = tm.d.c, v = QQ(acadLab(c));
+      out.push(s.cont ? L(`${v} sépare parfaitement les deux groupes de ${QQ(o.yLab())} : le rapport de cotes n'est pas estimable. Cette variable sert peut-être à définir la variable dépendante ; il faut alors la retirer du modèle.`, `${v} perfectly separates the two groups of ${QQ(o.yLab())}: the odds ratio is not estimable. This variable may define the outcome; it should then be removed from the model.`)
+        : s.quasi ? L(`${v} (${QQ(termLab(M, tm))}) : estimation instable (erreur type très grande, séparation probable) ; regrouper des modalités ou retirer la variable.`, `${v} (${QQ(termLab(M, tm))}): unstable estimate (very large standard error, probable separation); merge categories or remove the variable.`)
+        : L(`${v} : rapport de cotes non estimable, car la modalité ${QQ(lvLab(c, s.lev))} ne comptait ${s.none === 'ev' ? 'aucun événement' : 'aucun non-événement'} (séparation). Si cette variable sert à définir ${QQ(o.yLab())}, la retirer du modèle ; sinon, regrouper la modalité avec une modalité voisine.`, `${v}: odds ratio not estimable, because the ${QQ(lvLab(c, s.lev))} category had ${s.none === 'ev' ? 'no event' : 'no non-event'} (separation). If this variable defines ${QQ(o.yLab())}, remove it from the model; otherwise merge the category with a neighbouring one.`)); });
+    acadTwoCodings(M.design.map(d => d.c)).forEach(([a, b]) => out.push(L(`${QQ(acadLab(a))} et ${QQ(acadLab(b))} semblent être deux codages de la même information : n'en garder qu'une dans le modèle.`, `${QQ(acadLab(a))} and ${QQ(acadLab(b))} appear to code the same information: keep only one in the model.`)));
+    if (M.vif) M.design.forEach((d, i) => { if (M.vif[i] > 5) out.push(L(`Colinéarité : le facteur d'inflation de la variance de ${QQ(acadLab(d.c))} valait ${bF(M.vif[i], 1)} (seuil : 5).`, `Collinearity: the variance inflation factor of ${QQ(acadLab(d.c))} was ${bF(M.vif[i], 1)} (threshold: 5).`)); });
+    if (o.fam === 'binomial' && M.epv < 10) out.push(L(`Le modèle comptait ${bF(M.epv, 1)} événements par paramètre (moins de 10) : les estimations peuvent être instables.`, `The model had ${bF(M.epv, 1)} events per parameter (fewer than 10): estimates may be unstable.`));
+    return out; };
+
+  const point = () => { const st = state(), M = st.cur; if (M.empty) return [acadPoint({ id: 'em:model', titre: L('Modèle multivarié', 'Multivariable model'), level: 3, resultats: [L('Pas assez d\'observations complètes pour un modèle multivarié.', 'Not enough complete observations for a multivariable model.')], def: 'table' })];
+    const m = st.prMain ? M.pr : M.main, { rows, forest } = tableOf(M, m), fr = aFr(), en = effName(m), nm = modelName(m), sc = aSemi();
+    const intro = fr ? `Le modèle (${nm}) a porté sur les ${fmt(M.n, 0)} observations complètes (${fmt(o.nTot - M.n, 0)} exclues pour données manquantes)${o.fam === 'binomial' ? `, avec ${fmt(M.ev, 0)} événements ${evQ()} et ${M.terms.length} paramètres, soit ${bF(M.epv, 1)} événements par paramètre (issue la plus rare)` : ''}.`
+      : `The model (${nm}) used the ${fmt(M.n, 0)} complete observations (${fmt(o.nTot - M.n, 0)} excluded for missing data)${o.fam === 'binomial' ? `, with ${fmt(M.ev, 0)} ${evQ()} events and ${M.terms.length} parameters, i.e. ${bF(M.epv, 1)} events per parameter (rarer outcome)` : ''}.`;
+    const red = st.need ? (st.cur === st.reduced ? L(`Le modèle complet comptant ${bF(st.full.epv, 1)} événements par paramètre (moins de 10), le modèle présenté a été réduit aux variables associées à p < 0,20 en analyse bivariée${Object.values(aForce()).some(Boolean) ? ' et aux variables gardées au titre des hypothèses' : ''}.`, `As the full model had ${bF(st.full.epv, 1)} events per parameter (fewer than 10), the model shown was reduced to the variables associated at p < 0.20 in bivariate analysis${Object.values(aForce()).some(Boolean) ? ' and the variables kept for the hypotheses' : ''}.`)
+      : L(`Le modèle complet a été conservé${aMdl().full ? ' à la demande de l\'auteur' : ' (aucune réduction possible)'}, bien qu'il compte moins de 10 événements par paramètre.`, `The full model was kept${aMdl().full ? ' at the author\'s request' : ' (no reduction possible)'}, although it has fewer than 10 events per parameter.`)) : '';
+    const units = M.design.filter(d => !d.cat).map(d => `${QQ(acadLab(d.c))} : ${acadUnitTxt(unitOf(M, d))}`);
+    const note = [m.robust ? L('RP : rapport de prévalence, régression de Poisson à variance robuste (sandwich HC0).', 'PR: prevalence ratio, Poisson regression with robust (HC0 sandwich) variance.') : m.fam === 'binomial' ? L('OR : rapport de cotes.', 'OR: odds ratio.') : m.fam === 'poisson' ? L('RT : rapport de taux.', 'RR: rate ratio.') : L('β : différence de la variable dépendante.', 'β: difference in the outcome.'),
+      L('Réf. : modalité de référence (première modalité de l\'échelle, « Non » pour une variable binaire, sinon la plus fréquente).', 'Ref.: reference category (first category of the scale, "No" for a binary variable, otherwise the most frequent).'),
+      units.length ? L('Variables continues, effet exprimé ', 'Continuous variables, effect expressed ') + units.join(sc) + '.' : '',
+      M.sep.size ? L('« Non estimable » : séparation (voir ci-dessous).', '"Not estimable": separation (see below).') : '',
+      o.S ? L(`Modèle pondéré, erreurs types par linéarisation, tests t à ${fmt(m.fit.dfD, 0)} degrés de liberté.`, `Weighted model, linearisation standard errors, t tests with ${fmt(m.fit.dfD, 0)} degrees of freedom.`) : '',
+      st.need && st.cur === st.reduced ? L(`Variables écartées par la sélection (p bivarié ≥ 0,20) : ${st.dropped.map(c => `${QQ(acadLab(c))} (${aP(bivP[c.key])})`).join(', ')}.`, `Variables removed by the selection (bivariate p ≥ 0.20): ${st.dropped.map(c => `${QQ(acadLab(c))} (${aP(bivP[c.key])})`).join(', ')}.`) : ''].filter(Boolean).join(' ');
+    const yL = o.fam === 'binomial' ? evQ() : QQ(o.yLab()), cap = (o.fam === 'binomial' ? L(`Facteurs associés à ${yL}`, `Factors associated with ${yL}`) : L(`Déterminants de ${yL}`, `Determinants of ${yL}`)) + ` : ${nm} (n = ${fmt(M.n, 0)})`;
+    const fid = 'acForest', xl = m.robust ? L('Rapport de prévalence ajusté (échelle log)', 'Adjusted prevalence ratio (log scale)') : m.fam === 'binomial' ? L('Rapport de cotes ajusté (échelle log)', 'Adjusted odds ratio (log scale)') : L('Rapport de taux ajusté (échelle log)', 'Adjusted rate ratio (log scale)');
+    const fig = m.fam === 'gaussian' && !m.robust ? null : { id: fid, caption: (m.robust ? L('Rapports de prévalence ajustés', 'Adjusted prevalence ratios') : m.fam === 'binomial' ? L('Rapports de cotes ajustés', 'Adjusted odds ratios') : L('Rapports de taux ajustés', 'Adjusted rate ratios')) + L(' et IC 95 % ', ' with 95% CI ') + `(${yL} ; n = ${fmt(M.n, 0)})`, html: acadForestSVG(forest, xl, fid), make: () => { } };
+    return [acadPoint({ id: 'em:model', titre: cap.split(' : ')[0], level: 3, resultats: [intro, red].concat(sentences(M, m, forest)).filter(Boolean), prudence: alerts(M), def: 'both',
+      table: { caption: cap, head: [L('Variable', 'Variable'), `${en} ${L('brut', 'crude')} (${L('IC 95 %', '95% CI')})`, 'p', `${en} ${L('ajusté', 'adjusted')} (${L('IC 95 %', '95% CI')})`, 'p'], rows, note }, fig })]; };
+
+  // Complément : rapports de prévalence (ou OR si le RP est le modèle principal), qualité du modèle
+  const complement = () => { const st = state(), M = st.cur; if (M.empty || !M.pr) return [];
+    const m = st.prMain ? M.main : M.pr, { rows } = tableOf(M, m), why = st.prMain ? L(`Rapports de cotes de la régression logistique, pour comparaison.`, `Odds ratios from the logistic regression, for comparison.`)
+      : L(`L'événement étant fréquent (${aPc(M.prev)}), le rapport de cotes s'écarte du rapport de prévalence et l'exagère ; les rapports de prévalence ajustés, estimés par une régression de Poisson à variance robuste (Zou, 2004), sont présentés ci-dessous.`, `As the event is frequent (${aPc(M.prev)}), the odds ratio departs from (and exaggerates) the prevalence ratio; adjusted prevalence ratios, estimated by Poisson regression with robust variance (Zou, 2004), are shown below.`);
+    return [{ p: why }, { table: { caption: (st.prMain ? L('Rapports de cotes (régression logistique)', 'Odds ratios (logistic regression)') : L('Rapports de prévalence (régression de Poisson à variance robuste)', 'Prevalence ratios (Poisson regression with robust variance)')) + ` (n = ${fmt(M.n, 0)})`,
+      head: [L('Variable', 'Variable'), `${effName(m)} ${L('brut', 'crude')} (${L('IC 95 %', '95% CI')})`, 'p', `${effName(m)} ${L('ajusté', 'adjusted')} (${L('IC 95 %', '95% CI')})`, 'p'], rows,
+      note: st.prMain ? L('OR : rapport de cotes.', 'OR: odds ratio.') : L('RP : rapport de prévalence ; variance robuste (sandwich HC0).', 'PR: prevalence ratio; robust (HC0 sandwich) variance.') } }]; };
+  const quality = () => { const st = state(), M = st.cur; if (M.empty) return []; const sc = aSemi(), out = [];
+    if (o.fam === 'binomial' && M.roc) { const A = M.roc.auc; out.push(L(`La discrimination du modèle était ${A >= 0.8 ? 'bonne' : A >= 0.7 ? 'acceptable' : 'faible'} (aire sous la courbe ROC : ${bF(A, 2)}${sc}IC 95 % : ${bCI(M.roc.ci[0], M.roc.ci[1])})`, `Model discrimination was ${A >= 0.8 ? 'good' : A >= 0.7 ? 'acceptable' : 'poor'} (area under the ROC curve: ${bF(A, 2)}; 95% CI: ${bCI(M.roc.ci[0], M.roc.ci[1])})`)
+      + (M.hl ? L(` et le test de Hosmer-Lemeshow ${M.hl.p >= 0.05 ? 'ne mettait pas en évidence de défaut de calibration' : 'suggérait un défaut de calibration'} (χ²(${M.hl.df}) = ${bF(M.hl.stat, 2)}${sc}${aP(M.hl.p)}).`, ` and the Hosmer-Lemeshow test ${M.hl.p >= 0.05 ? 'showed no lack of calibration' : 'suggested a lack of calibration'} (χ²(${M.hl.df}) = ${bF(M.hl.stat, 2)}; ${aP(M.hl.p)}).`) : '.')); }
+    if (o.fam === 'gaussian') out.push(L(`Le modèle expliquait ${aPc(M.r2a)} de la variance de ${QQ(o.yLab())} (R² ajusté).`, `The model explained ${aPc(M.r2a)} of the variance of ${QQ(o.yLab())} (adjusted R²).`));
+    if (M.vif) { const mx = Math.max(...M.vif); if (mx <= 5) out.push(L(`Aucun facteur d'inflation de la variance ne dépassait 5 (maximum : ${bF(mx, 2)}).`, `No variance inflation factor exceeded 5 (maximum: ${bF(mx, 2)}).`)); }
+    return out.length ? [{ p: out.join(' ') }] : []; };
+  // Réglages : modèle complet ou réduit, RP comme modèle principal, variables gardées, unités des variables continues
+  const controls = () => { const st = state(), M = st.cur, fu = st.full, parts = [];
+    if (st.need && st.reduced) parts.push(`<label><input type="checkbox" class="acMdl" data-k="full"${aMdl().full ? ' checked' : ''}> ${L('Utiliser le modèle complet (toutes les variables), malgré moins de 10 événements par paramètre', 'Use the full model (all variables), despite fewer than 10 events per parameter')}</label>`);
+    if (!M.empty && M.pr) parts.push(`<label><input type="checkbox" class="acMdl" data-k="pr"${aMdl().pr ? ' checked' : ''}> ${L('Rapport de prévalence (Poisson à variance robuste) comme modèle principal', 'Prevalence ratio (Poisson with robust variance) as the main model')}</label>`);
+    if (st.need) parts.push(acadDet('mdl:force', L('Variables gardées dans le modèle au titre des hypothèses', 'Variables kept in the model for the hypotheses'), `<div class="acValGrid">${o.Xs.map(c => `<label><input type="checkbox" class="acForce" data-k="${esc(norm(c.key))}"${aForce()[norm(c.key)] ? ' checked' : ''}> ${esc(acadLab(c))} <span>${Number.isFinite(bivP[c.key]) ? aP(bivP[c.key]) : ''}</span></label>`).join('')}</div>`));
+    const nums = fu.empty ? [] : fu.design.filter(d => !d.cat); if (nums.length) parts.push(acadDet('mdl:unit', L('Unité des variables continues (effet exprimé pour cette augmentation)', 'Unit of continuous variables (effect expressed per this increase)'),
+      `<div class="acValGrid">${nums.map(d => { const x = fu.idx.map(i => numv(d.c.raw[i])), a = acadUnitAuto(x); return `<label><span>${esc(acadLab(d.c))}</span><input class="acUnit" data-k="${esc(norm(d.c.key))}" type="text" value="${esc(aUnits()[norm(d.c.key)] || '')}" placeholder="${fmt(a, acadUnitDec(a))} (${L('auto', 'auto')})"></label>`; }).join('')}</div>`));
+    return parts.length ? [{ html: `<div class="noprint acBar acMdlBar">${parts.map(p => `<div>${p}</div>`).join('')}</div>` }] : []; };
+  // Méthodes : seulement ce qui a été fait
+  const methods = () => { const st = state(), M = st.cur; if (M.empty) return []; const m = M.main, out = [], mn = modelName(m);
+    out.push(L(`Les facteurs associés à ${o.fam === 'binomial' ? evQ() : QQ(o.yLab())} ont été estimés par ${mn} (${o.fam === 'binomial' ? 'rapports de cotes bruts et ajustés' : o.fam === 'poisson' ? 'rapports de taux bruts et ajustés' : 'coefficients bruts et ajustés'}, avec leur IC à 95 %), sur les observations complètes.`, `Factors associated with ${o.fam === 'binomial' ? evQ() : QQ(o.yLab())} were estimated by ${mn} (crude and adjusted ${o.fam === 'binomial' ? 'odds ratios' : o.fam === 'poisson' ? 'rate ratios' : 'coefficients'}, with 95% CI), on complete observations.`));
+    if (M.design.some(d => !d.cat)) out.push(L('Pour chaque variable continue, l\'effet a été exprimé pour une augmentation lisible (puissance de 10 la plus proche de deux écarts-types), précisée sous le tableau.', 'For each continuous variable, the effect was expressed per a readable increase (the power of 10 closest to two standard deviations), given below the table.'));
+    if (o.fam === 'binomial') out.push(L('Le nombre d\'événements par paramètre (issue la plus rare) a été calculé (Peduzzi et al., 1996)', 'The number of events per parameter (rarer outcome) was computed (Peduzzi et al., 1996)')
+      + (st.need ? (st.cur === st.reduced ? L(` ; comme il était inférieur à 10, le modèle a été restreint aux variables associées à p < 0,20 en analyse bivariée${Object.values(aForce()).some(Boolean) ? ', et aux variables gardées au titre des hypothèses de l\'étude' : ''}.`, `; as it was below 10, the model was restricted to the variables associated at p < 0.20 in bivariate analysis${Object.values(aForce()).some(Boolean) ? ', and to the variables kept for the study hypotheses' : ''}.`)
+        : L(' ; bien qu\'il soit inférieur à 10, le modèle complet a été conservé.', '; although it was below 10, the full model was kept.')) : '.'));
+    out.push(L('La colinéarité a été appréciée par le facteur d\'inflation de la variance (seuil : 5).', 'Collinearity was assessed with the variance inflation factor (threshold: 5).'));
+    if (o.fam === 'binomial') out.push(L(`La discrimination a été mesurée par l'aire sous la courbe ROC, avec son IC à 95 % (DeLong et al., 1988)${M.hl ? ', et la calibration par le test de Hosmer-Lemeshow (Hosmer et al., 2013)' : ''}.`, `Discrimination was measured by the area under the ROC curve, with its 95% CI (DeLong et al., 1988)${M.hl ? ', and calibration by the Hosmer-Lemeshow test (Hosmer et al., 2013)' : ''}.`));
+    if (M.pr) out.push(st.prMain ? L('L\'événement dépassant 10 %, le modèle principal est une régression de Poisson à variance robuste, qui estime directement des rapports de prévalence (Zou, 2004) ; les rapports de cotes de la régression logistique sont donnés pour comparaison.', 'As the event exceeded 10%, the main model is a Poisson regression with robust variance, which directly estimates prevalence ratios (Zou, 2004); logistic regression odds ratios are given for comparison.')
+      : L('L\'événement dépassant 10 %, des rapports de prévalence ajustés ont aussi été estimés par une régression de Poisson à variance robuste (Zou, 2004).', 'As the event exceeded 10%, adjusted prevalence ratios were also estimated by Poisson regression with robust variance (Zou, 2004).'));
+    if (m.nb) out.push(L('En cas de surdispersion (rapport de dispersion > 1,5), une régression binomiale négative a remplacé la régression de Poisson.', 'With overdispersion (dispersion ratio > 1.5), negative binomial regression replaced Poisson regression.'));
+    if (o.S) out.push(L('Les estimations du modèle ont été pondérées et leurs variances calculées par linéarisation de Taylor (Lumley, 2004).', 'Model estimates were weighted and their variances computed by Taylor linearisation (Lumley, 2004).'));
+    return out; };
+  const refs = () => { const st = state(), M = st.cur, r = []; if (M.empty) return r; if (o.fam === 'binomial') r.push('peduzzi', 'delong'); if (M.hl) r.push('hosmer'); if (M.pr) r.push('zou'); if (o.S) r.push('lumley'); if (M.main.nb) r.push('venables'); return r; };
+  return { src: [{ h: L('Analyse multivariée', 'Multivariable analysis') }, { bf: controls }, { lazy: acadLazy(point) }, { bf: complement }, { bf: quality }], methods, refs, state }; }
+
+/* ===== Réglages du modèle : on recalcule l'affichage ===== */
+if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('change', e => { const t = e.target; if (!t || !t.classList) return; const k = t.dataset && t.dataset.k;
+  if (t.classList.contains('acMdl')) { aMdl()[k] = t.checked; acadSave(); acadRerender(t); }
+  else if (t.classList.contains('acForce')) { aForce()[k] = t.checked; ACAD_OPEN.add('mdl:force'); acadSave(); acadRerender(t); }
+  else if (t.classList.contains('acUnit')) { const v = t.value.trim(); if (v) aUnits()[k] = v; else delete aUnits()[k]; ACAD_OPEN.add('mdl:unit'); acadSave(); acadRerender(t); } });
 /* ===================== PAGES MÉTHODES ET À PROPOS ===================== */
 const REFS = [
  'Agresti A. Categorical data analysis. 3rd ed. Hoboken (NJ): Wiley; 2013.',
@@ -5030,6 +5234,7 @@ const REFS = [
  'World Health Organization. World malaria report 2026: ten years of progress and challenges towards the targets of the global technical strategy. Geneva: WHO; 2026.',
  'World Meteorological Organization. WMO guidelines on the calculation of climate normals. Geneva: WMO; 2017. (WMO-No. 1203).',
  'Youden WJ. Index for rating diagnostic tests. Cancer. 1950;3(1):32-35.',
+ 'Zou G. A modified Poisson regression approach to prospective studies with binary data. Am J Epidemiol. 2004;159(7):702-706.',
 ];
 function renderMethods() {
   const fr = LANG === 'fr';

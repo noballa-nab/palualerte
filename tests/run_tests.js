@@ -79,5 +79,10 @@ const I = A.ineq([40, 33, 27, 20, 12].map((v, k) => ({ Value: v, CharacteristicO
   R.b1 = { pnc: [[5, 2, 3], [15.8, 1, 10], [3, 4, 0.5], [40, 3, 25], [0.2, 5, 1]].map(([x, d, l]) => ctx.pchisqNC(x, d, l)), ptk: [[3.5, 3, 20], [2, 4, 10], [4.2, 5, 100], [3.1, 3, 1000], [2.8, 2, 5], [5, 6, 30000]].map(([q, k, d]) => ctx.ptukey(q, k, d)),
     cvNiv: cv(xtab(niv, ind, LV, ['Non', 'Oui'])), cvSat: cv(xtab(raw('satisfaction'), raw('provenance'), SAT, ['Rural', 'Urbain'])),
     ffh: ctx.fisherMC(xtab(mot, ind60, MOT, ['Non', 'Oui'])).p, mot: MOT, cohen: [cd.d, cd.lo, cd.hi], mwr: [mr.z, mr.r, mr.p], eta2: ctx.eta2(gA), eps2: ctx.eps2KW(gC), welch: [wa.stat, wa.df2, wa.p],
-    gh: ctx.gamesHowell(gA).map(o => o.p), dunn: ctx.dunnHolm(gC).map(o => o.pAdj), pearson: [pc.r, pc.lo, pc.hi, pc.p], spearman: [sr.rho, sr.p], holm: ctx.holmAdjust([0.01, 0.04, 0.03, 0.2, 0.001]) }; }
+    gh: ctx.gamesHowell(gA).map(o => o.p), dunn: ctx.dunnHolm(gC).map(o => o.pAdj), pearson: [pc.r, pc.lo, pc.hi, pc.p], spearman: [sr.rho, sr.p], holm: ctx.holmAdjust([0.01, 0.04, 0.03, 0.2, 0.001]) };
+  // Étape B2a : Poisson à variance robuste (HC0), unité lisible des variables continues
+  vm.runInContext(cut(fs.readFileSync(path.join(SRC, 'p30_multivarie.js'), 'utf8'), 'function acadUnitAuto', 'function acadUnit(') + ';this.U={acadUnitAuto}', ctx);
+  const ok = ces.slice(1).map((_, i) => i).filter(i => ind[i] && Number.isFinite(age[i]) && niv[i] && raw('uterus_cicatriciel')[i]), ucic = raw('uterus_cicatriciel');
+  const Xr = ok.map(i => [1, ucic[i] === 'Oui' ? 1 : 0, age[i], ...LV.slice(1).map(l => niv[i] === l ? 1 : 0)]), yr = ok.map(i => ind[i] === 'Non' ? 1 : 0), hc = ctx.glmHC0(Xr, yr, 'poisson');
+  R.b2a = { prBeta: hc.beta, prSe: hc.se, prP: hc.pval, n: ok.length, units: [age, cout, poids, raw('parite').map(num)].map(v => ctx.U.acadUnitAuto(v.filter(Number.isFinite))) }; }
 fs.writeFileSync(D('resultats_js.json'), JSON.stringify(R, null, 1)); console.log('Calculs JavaScript terminés : resultats_js.json. Lancez maintenant : Rscript verifier_contre_R.R');

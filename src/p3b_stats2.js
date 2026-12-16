@@ -217,6 +217,11 @@ function svyProp(y, pw, cl, st = null) { let W = 0, S = 0; y.forEach((v, i) => {
   const Mt = svyMeat(y.map((v, i) => [pw[i] * (v - p) / W]), cl, st, 1), se = Math.sqrt(Mt.M[0][0]), df = Math.max(Mt.C - Mt.H, 1);
   if (p <= 0 || p >= 1) return { p, se, lo: p, hi: p, df }; const l = Math.log(p / (1 - p)), sl = se / (p * (1 - p)), tq = tInv975(df); return { p, se, lo: 1 / (1 + Math.exp(-(l - tq * sl))), hi: 1 / (1 + Math.exp(-(l + tq * sl))) }; }
 // Test de Wald multivarié (plusieurs coefficients nuls)
+// Modèle linéaire généralisé avec variance robuste « sandwich » HC0 (comme sandwich::vcovHC(type = "HC0")) ;
+// avec la loi de Poisson et une variable binaire : rapports de prévalence (régression de Poisson modifiée, Zou, 2004)
+function glmHC0(X, y, family = 'poisson') { const f = glm(X, y, family), p = X[0].length, B = family === 'gaussian' ? invert(X[0].map((_, a) => X[0].map((_, c) => X.reduce((s, x) => s + x[a] * x[c], 0)))) : f.V;
+  const M = Array.from({ length: p }, () => new Array(p).fill(0)); X.forEach((x, i) => { const r2 = (y[i] - f.mu[i]) ** 2; for (let a = 0; a < p; a++) for (let c = 0; c < p; c++) M[a][c] += x[a] * x[c] * r2; });
+  const V = sandwich(B, M), se = V.map((r, i) => Math.sqrt(r[i])); return Object.assign({}, f, { V, se, robust: true, z: f.beta.map((b, i) => b / se[i]), pval: f.beta.map((b, i) => 2 * (1 - normCdf(Math.abs(b / se[i])))) }); }
 function waldTest(fit, idx) { const b = idx.map(i => fit.beta[i]), V = idx.map(i => idx.map(j => fit.V[i][j])), Vi = invert(V), q = idx.length; const x2 = b.reduce((s, bi, a) => s + bi * Vi[a].reduce((t, v, c) => t + v * b[c], 0), 0);
   if (fit.design) { const d = fit.dfD, F = x2 / q; return { stat: F, df1: q, df2: d, p: fSf(F, q, d) }; } return { stat: x2, df: q, p: chi2Sf(x2, q) }; }
 

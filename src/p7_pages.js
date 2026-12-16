@@ -102,6 +102,7 @@ const REFS = [
  'World Health Organization. World malaria report 2026: ten years of progress and challenges towards the targets of the global technical strategy. Geneva: WHO; 2026.',
  'World Meteorological Organization. WMO guidelines on the calculation of climate normals. Geneva: WMO; 2017. (WMO-No. 1203).',
  'Youden WJ. Index for rating diagnostic tests. Cancer. 1950;3(1):32-35.',
+ 'Zou G. A modified Poisson regression approach to prospective studies with binary data. Am J Epidemiol. 2004;159(7):702-706.',
 ];
 function renderMethods() {
   const fr = LANG === 'fr';
