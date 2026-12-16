@@ -1,0 +1,27 @@
+// PaluAlerte : génération des fichiers de données FICTIVES utilisés pour les essais du rapport académique.
+// Les valeurs sont tirées au hasard avec une graine fixe : relancer le script redonne exactement les mêmes fichiers.
+// Aucune donnée réelle : les associations sont fixées à l'avance pour exercer les tests.
+// Usage : node outils/gen_donnees_fictives.js
+const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..');
+let s = 20261216; const rnd = () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const nrm = () => Math.sqrt(-2 * Math.log(rnd() + 1e-12)) * Math.cos(2 * Math.PI * rnd()), pick = (vals, w) => { const u = rnd() * w.reduce((a, b) => a + b, 0); let c = 0; for (let i = 0; i < vals.length; i++) { c += w[i]; if (u < c) return vals[i]; } return vals[vals.length - 1]; };
+const pois = l => { let k = 0, p = Math.exp(-l), c = p; const u = rnd(); while (u > c && k < 50) { k++; p *= l / k; c += p; } return k; }, miss = (v, p) => rnd() < p ? '' : v;
+
+/* Étude fictive : césariennes dans une maternité (484 dossiers) */
+const MOTIFS = ['Dystocie', 'Souffrance fœtale', 'Utérus cicatriciel', 'Présentation anormale', 'Pré-éclampsie', 'Autre', 'Non précisé'], WM = [30, 22, 18, 11, 8, 6, 5];
+const rows = [];
+for (let i = 1; i <= 484; i++) {
+  const age = Math.round(Math.min(46, Math.max(15, 27 + 6 * nrm()))), parite = Math.min(9, pois(age > 30 ? 3 : 1.6)), cic = rnd() < 0.26 ? 'Oui' : 'Non', nuit = rnd() < 0.38 ? 'Nuit' : 'Jour';
+  const urg = rnd() < (cic === 'Oui' ? 0.45 : 0.72) ? 'En urgence' : 'Programmée', prov = rnd() < 0.58 ? 'Urbain' : 'Rural';
+  const instr = pick(['Aucun', 'Primaire', 'Secondaire', 'Supérieur'], prov === 'Urbain' ? [22, 26, 34, 18] : [48, 30, 17, 5]);
+  const lp = -1.35 + 0.95 * (cic === 'Oui') + 0.48 * (nuit === 'Nuit') + 0.25 * (urg === 'En urgence'), sansInd = rnd() < 1 / (1 + Math.exp(-lp));
+  const motif = cic === 'Oui' && rnd() < 0.55 ? 'Utérus cicatriciel' : pick(MOTIFS, WM), dossier = rnd() < 0.72 ? motif : pick(MOTIFS, WM);
+  const poids = Math.round((3100 + 480 * nrm() - (urg === 'En urgence' ? 90 : 0)) / 10) * 10, sejour = 3 + pois(1.2) + (rnd() < 0.1 ? 2 + pois(3) : 0);
+  const cout = Math.round(Math.exp(Math.log(450000) + 0.55 * nrm() + (prov === 'Urbain' ? 0.15 : 0)) / 5000) * 5000, apgar = Math.max(0, Math.min(10, 10 - pois(urg === 'En urgence' ? 1.8 : 0.9)));
+  rows.push([`C${String(i).padStart(3, '0')}`, miss(age, 0.02), miss(parite, 0.01), cic, miss(nuit, 0.03), urg, prov, miss(instr, 0.02), sansInd ? 'Non' : 'Oui', motif, miss(dossier, 0.02), miss(poids, 0.04), sejour, miss(cout, 0.06), apgar]);
+}
+const head = ['id', 'age', 'parite', 'uterus_cicatriciel', 'moment_intervention', 'type_cesarienne', 'provenance', 'niveau_instruction', 'indication_documentee', 'motif_declare', 'indication_dossier', 'poids_naissance_g', 'duree_sejour_j', 'cout_gnf', 'apgar_5'];
+const csv = [head.join(';')].concat(rows.map(r => r.join(';'))).join('\n') + '\n';
+fs.writeFileSync(path.join(ROOT, 'tests', 'donnees_cesarienne_fictives.csv'), csv);
+fs.writeFileSync(path.join(ROOT, 'exemples_de_test', 'exemple_cesarienne_fictif.csv'), csv);
+console.log(`donnees_cesarienne_fictives.csv : ${rows.length} lignes, ${head.length} colonnes (tests/ et exemples_de_test/)`);

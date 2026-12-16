@@ -37,28 +37,34 @@ function saveBlob(name, blob) { const a = document.createElement('a'); a.href = 
 
 /* ---- Modèle de rapport ----
    rep = { title, subtitle, sections: [{ title, blocks: [ {p}, {table:{caption, head, rows, note}}, {fig:{id, caption}} ] }] } */
-function renderReportHTML(rep) { let nF = 0, nT = 0; let h = `<div class="report"><h1 class="rt">${rep.title}</h1>${rep.subtitle ? '<p class="cap">' + rep.subtitle + '</p>' : ''}`;
-  rep.sections.forEach((s, i) => { h += `<h2>${i + 1}. ${s.title}</h2>`;
-    s.blocks.forEach(b => { if (b.html) h += b.html; if (b.p) h += `<p>${b.p}</p>`; if (b.ul) h += '<ul>' + b.ul.map(x => '<li>' + x + '</li>').join('') + '</ul>';
-      if (b.table) { nT++; const T = b.table; h += `<p class="tcap"><b>${LANG === 'fr' ? 'Tableau' : 'Table'} ${nT}.</b> ${T.caption}</p><div class="tw"><table><thead><tr>${T.head.map(x => '<th>' + x + '</th>').join('')}</tr></thead><tbody>${T.rows.map(r => '<tr>' + r.map(x => '<td>' + x + '</td>').join('') + '</tr>').join('')}</tbody></table></div>${T.note ? '<p class="cap">' + T.note + '</p>' : ''}`; }
-      if (b.fig) { nF++; const F = b.fig; if (!F.ref) h += F.html ? F.html : `<div class="chart ${F.cls || ''}"><canvas id="${F.id}"></canvas></div>`; h += `<p class="fcap"><b>Figure ${nF}.</b> ${F.caption}</p>`; } }); });
+// Numéro d'une section : numérotation propre au format académique (s._num, voir p28_academique.js), sinon 1, 2, 3…
+const secNum = (s, i) => s._num !== undefined ? (s._num ? s._num + '. ' : '') : (i + 1) + '. ';
+const capSep = rep => rep.academic ? (LANG === 'fr' ? ' :' : ':') : '.';
+function renderReportHTML(rep) { if (rep.academic && typeof acadRefresh === 'function') acadRefresh(rep); let nF = (rep._f0 || 1) - 1, nT = (rep._t0 || 1) - 1; const rid = rep.academic && typeof acadReg === 'function' ? acadReg(rep) : 0;
+  let h = `<div class="report"${rid ? ` data-acad="${rid}"` : ''}><h1 class="rt">${rep.title}</h1>${rep.subtitle ? '<p class="cap">' + rep.subtitle + '</p>' : ''}${rid && typeof acadBarHTML === 'function' ? acadBarHTML() : ''}`;
+  rep.sections.forEach((s, i) => { h += `<h2>${secNum(s, i)}${s.title}</h2>`;
+    s.blocks.forEach(b => { if (b.h !== undefined) h += typeof acadHeadHTML === 'function' ? acadHeadHTML(b) : `<h3>${b.num ? b.num + ' ' : ''}${b.h}</h3>`;
+      if (b.html) h += b.html; if (b.p) h += `<p>${b.p}</p>`; if (b.ul) h += '<ul>' + b.ul.map(x => '<li>' + x + '</li>').join('') + '</ul>';
+      if (b.table) { nT++; const T = b.table; h += `<p class="tcap"><b>${LANG === 'fr' ? 'Tableau' : 'Table'} ${nT}${capSep(rep)}</b> ${T.caption}</p><div class="tw"><table><thead><tr>${T.head.map(x => '<th>' + x + '</th>').join('')}</tr></thead><tbody>${T.rows.map(r => '<tr>' + r.map(x => '<td>' + x + '</td>').join('') + '</tr>').join('')}</tbody></table></div>${T.note ? '<p class="cap">' + T.note + '</p>' : ''}`; }
+      if (b.fig) { nF++; const F = b.fig; if (!F.ref) h += F.html ? F.html : `<div class="chart ${F.cls || ''}"><canvas id="${F.id}"></canvas></div>`; h += `<p class="fcap"><b>Figure ${nF}${capSep(rep)}</b> ${F.caption}</p>`; } }); });
   return h + '</div>'; }
 const stripTags = s => String(s).replace(/<sup>(.*?)<\/sup>/g, '^$1').replace(/<sub>(.*?)<\/sub>/g, '$1').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 async function exportDocx(rep, fname, status) {
-  const say = m => { if (status) { status.className = 'status'; status.textContent = m; } };
+  const say = m => { if (status) { status.className = 'status'; status.textContent = m; } }; if (rep.academic && typeof acadRefresh === 'function') acadRefresh(rep);
   say(LANG === 'fr' ? 'Préparation du document Word…' : 'Preparing the Word document…'); await loadLib('docx');
   const d = window.docx, F = 'Times New Roman', run = (t, o = {}) => new d.TextRun(Object.assign({ text: t, font: F, size: 22 }, o));
   const para = (t, o = {}) => new d.Paragraph({ children: [run(stripTags(t), o.run || {})], spacing: { after: 120, line: 300 }, alignment: o.align || d.AlignmentType.JUSTIFIED });
   const kids = [new d.Paragraph({ children: [run(stripTags(rep.title), { bold: true, size: 28 })], alignment: d.AlignmentType.CENTER, spacing: { after: 120 } })];
   if (rep.subtitle) kids.push(new d.Paragraph({ children: [run(stripTags(rep.subtitle), { italics: true, size: 20 })], alignment: d.AlignmentType.CENTER, spacing: { after: 240 } }));
-  let nF = 0, nT = 0; const border = { style: d.BorderStyle.SINGLE, size: 4, color: '999999' }, none = { style: d.BorderStyle.NONE, size: 0, color: 'FFFFFF' };
+  let nF = (rep._f0 || 1) - 1, nT = (rep._t0 || 1) - 1; const border = { style: d.BorderStyle.SINGLE, size: 4, color: '999999' }, none = { style: d.BorderStyle.NONE, size: 0, color: 'FFFFFF' };
   for (const [i, s] of rep.sections.entries()) {
-    kids.push(new d.Paragraph({ heading: d.HeadingLevel.HEADING_1, children: [run(`${i + 1}. ${stripTags(s.title)}`, { bold: true, size: 24, color: '1F4E79' })], spacing: { before: 240, after: 120 }, keepNext: true }));
+    kids.push(new d.Paragraph({ heading: d.HeadingLevel.HEADING_1, children: [run(`${secNum(s, i)}${stripTags(s.title)}`, { bold: true, size: 24, color: '1F4E79' })], spacing: { before: 240, after: 120 }, keepNext: true }));
     for (const b of s.blocks) {
+      if (b.h !== undefined) kids.push(new d.Paragraph({ heading: b.level === 3 ? d.HeadingLevel.HEADING_3 : d.HeadingLevel.HEADING_2, children: [run(`${b.num ? b.num + ' ' : ''}${stripTags(b.h)}`, { bold: true, size: b.level === 3 ? 22 : 23, color: '1F4E79', italics: b.level === 3 })], spacing: { before: 180, after: 80 }, keepNext: true }));
       if (b.p) kids.push(para(b.p));
       if (b.ul) b.ul.forEach(x => kids.push(new d.Paragraph({ children: [run(stripTags(x))], bullet: { level: 0 }, spacing: { after: 60 } })));
       if (b.table) { nT++; const T = b.table, nc = T.head.length, tw = 9638, cw = Math.floor(tw / nc);
-        kids.push(new d.Paragraph({ children: [run(`${LANG === 'fr' ? 'Tableau' : 'Table'} ${nT}. `, { bold: true, size: 20 }), run(stripTags(T.caption), { size: 20 })], spacing: { before: 120, after: 60 }, keepNext: true }));
+        kids.push(new d.Paragraph({ children: [run(`${LANG === 'fr' ? 'Tableau' : 'Table'} ${nT}${capSep(rep)} `, { bold: true, size: 20 }), run(stripTags(T.caption), { size: 20 })], spacing: { before: 120, after: 60 }, keepNext: true }));
         const cell = (t, hdr, last) => new d.TableCell({ width: { size: cw, type: d.WidthType.DXA }, borders: { top: hdr ? border : none, bottom: hdr || last ? border : none, left: none, right: none },
           children: [new d.Paragraph({ children: [run(stripTags(t).replace(/^\s+/, '    '), { size: 18, bold: !!hdr || /<b>/.test(t) })], alignment: d.AlignmentType.LEFT })], margins: { top: 40, bottom: 40, left: 60, right: 60 } });
         kids.push(new d.Table({ width: { size: tw, type: d.WidthType.DXA }, columnWidths: new Array(nc).fill(cw), rows: [new d.TableRow({ tableHeader: true, children: T.head.map(x => cell(x, true)) })].concat(T.rows.map((r, ri) => new d.TableRow({ children: r.map(x => cell(x, false, ri === T.rows.length - 1)) }))) }));
@@ -67,7 +73,7 @@ async function exportDocx(rep, fname, status) {
       if (b.fig) { nF++; say((LANG === 'fr' ? 'Figure ' : 'Figure ') + nF + '…');
         try { const im = await figPNG(b.fig.id, 300, 16), bytes = pngWithDpi(im.url, 300);
           kids.push(new d.Paragraph({ children: [new d.ImageRun({ data: bytes, transformation: { width: im.w, height: im.h } })], alignment: d.AlignmentType.CENTER, keepNext: true, spacing: { before: 120 } })); } catch (e) { kids.push(para('[Figure ' + nF + ' : ' + e.message + ']')); }
-        kids.push(new d.Paragraph({ children: [run(`Figure ${nF}. `, { bold: true, size: 20 }), run(stripTags(b.fig.caption), { size: 20 })], spacing: { after: 200 } })); }
+        kids.push(new d.Paragraph({ children: [run(`Figure ${nF}${capSep(rep)} `, { bold: true, size: 20 }), run(stripTags(b.fig.caption), { size: 20 })], spacing: { after: 200 } })); }
     }
   }
   kids.push(new d.Paragraph({ children: [run(stripTags(`${LANG === 'fr' ? 'Rapport produit avec' : 'Report produced with'} PaluAlerte ${CONFIG.version} (${CONFIG.auteur}, ${CONFIG.institution}), ${new Date().toLocaleDateString(LANG === 'fr' ? 'fr-FR' : 'en-GB')}. ${LANG === 'fr' ? 'Les interprétations automatiques sont à relire et à adapter par l\'auteur.' : 'Automatic interpretations must be reviewed and adapted by the author.'}`), { size: 18, italics: true, color: '555555' })], spacing: { before: 360 } }));
@@ -76,10 +82,10 @@ async function exportDocx(rep, fname, status) {
   const blob = await d.Packer.toBlob(doc); saveBlob(fname + '.docx', blob); say(LANG === 'fr' ? 'Document Word téléchargé.' : 'Word document downloaded.');
 }
 async function exportFigsZip(rep, fname, status) { const say = m => { if (status) { status.className = 'status'; status.textContent = m; } };
-  await loadLib('jszip'); const z = new JSZip(); let n = 0;
+  if (rep.academic && typeof acadRefresh === 'function') acadRefresh(rep); await loadLib('jszip'); const z = new JSZip(); let n = (rep._f0 || 1) - 1;
   for (const s of rep.sections) for (const b of s.blocks) if (b.fig) { n++; say('Figure ' + n + '…'); try { const im = await figPNG(b.fig.id, 300, 16); z.file(`Figure_${String(n).padStart(2, '0')}_${norm(stripTags(b.fig.caption)).slice(0, 40)}.png`, pngWithDpi(im.url, 300)); } catch (e) { } }
-  let nT = 0; for (const s of rep.sections) for (const b of s.blocks) if (b.table) { nT++; z.file(`Tableau_${String(nT).padStart(2, '0')}.csv`, '﻿' + [b.table.head].concat(b.table.rows).map(r => r.map(c => '"' + stripTags(c).replace(/"/g, '""') + '"').join(';')).join('\n')); }
-  saveBlob(fname + '_figures_300dpi.zip', await z.generateAsync({ type: 'blob' })); say((LANG === 'fr' ? `${n} figures (300 dpi) et ${nT} tableaux téléchargés.` : `${n} figures (300 dpi) and ${nT} tables downloaded.`)); }
+  let nT = (rep._t0 || 1) - 1; for (const s of rep.sections) for (const b of s.blocks) if (b.table) { nT++; z.file(`Tableau_${String(nT).padStart(2, '0')}.csv`, '﻿' + [b.table.head].concat(b.table.rows).map(r => r.map(c => '"' + stripTags(c).replace(/"/g, '""') + '"').join(';')).join('\n')); }
+  saveBlob(fname + '_figures_300dpi.zip', await z.generateAsync({ type: 'blob' })); const nf = n - (rep._f0 || 1) + 1, nt = nT - (rep._t0 || 1) + 1; say((LANG === 'fr' ? `${nf} figures (300 dpi) et ${nt} tableaux téléchargés.` : `${nf} figures (300 dpi) and ${nt} tables downloaded.`)); }
 function printReport(containerId) { document.body.classList.add('print-report'); document.querySelectorAll('.print-target').forEach(e => e.classList.remove('print-target')); $(containerId).classList.add('print-target');
   const done = () => { document.body.classList.remove('print-report'); window.removeEventListener('afterprint', done); }; window.addEventListener('afterprint', done); setTimeout(() => window.print(), 100); }
 function exportBar(prefix, rep, fname, containerId) {

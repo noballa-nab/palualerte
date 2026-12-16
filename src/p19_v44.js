@@ -58,7 +58,7 @@ function ethicsHTML() { const fr = LANG === 'fr'; return `<h3>${fr ? 'Éthique e
   <li>${fr ? 'Une erreur, une valeur douteuse ? ' : 'An error or a doubtful value? '}<a href="${reportMail(L('page À propos', 'About page'))}">${fr ? 'Signaler une anomalie' : 'Report an issue'}</a>${fr ? ' : chaque correction est inscrite dans le journal des versions.' : ': every correction is recorded in the change log.'}</li></ul>`; }
 // Masquage des effectifs de 1 à 4 dans les tableaux d'un rapport
 // Seuls les effectifs sont masqués : cellules « n (x %) », ou nombres entiers dans une colonne d'effectifs (n, effectif, cas, nombre)
-function maskSmall(rep) { let n = 0; const cnt = h => /^\s*n\s*$|effectif|count|^\s*cas|cases|nombre|number/i.test(stripTags(h || ''));
+function maskSmall(rep) { let n = 0; rep._masked = true; /* rappel pour le rapport académique, redéplié à chaque affichage */ const cnt = h => /^\s*n\s*$|effectif|count|^\s*cas|cases|nombre|number/i.test(stripTags(h || ''));
   rep.sections.forEach(s => s.blocks.forEach(b => { if (!b.table) return; const H = b.table.head || [];
     b.table.rows = b.table.rows.map(r => r.map((x, j) => { const t = String(x); if (/^\s*[1-4]\s*\(.*%.*\)\s*$/.test(t) || (cnt(H[j]) && /^\s*[1-4]\s*$/.test(t))) { n++; return '&lt; 5'; } return x; })); })); return n; }
 

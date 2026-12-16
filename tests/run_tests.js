@@ -58,4 +58,12 @@ const I = A.ineq([40, 33, 27, 20, 12].map((v, k) => ({ Value: v, CharacteristicO
   const rg = rd('donnees_regression_fictives.csv').map(r => r.map(Number)), X = rg.map(r => [1, r[0], r[1], r[2]]), y = rg.map(r => r[3]), { e } = E.olsFit(X, y); R.mdiag = { bp: E.bpTest(X, e), cook: E.cooks(X, e), vif: E.vifs(rg.map(r => r.slice(0, 3))) };
   const M = rd('donnees_typologie_2024.csv').map(r => r.map(Number)), P = E.pcaAnalysis(M), W = E.wardHC(P.Z); R.typo = { eig: P.eig, h: W.heights, g3: W.cut(3) };
   const dd = rd('donnees_did_fictives.csv'), units = [...new Set(dd.map(r => r[0]))], U = units.map(u => ({ u, rows: dd.filter(r => r[0] === u).map(r => ({ y: +r[1], m: +r[2], adj: +r[3] })) })), S = E.didFit(U, new Set(['CS Daka']), 2025 * 12 + 6, false); R.did = { beta: S.f.beta[S.j], se: S.f.se[S.j] }; }
+// 9. Rapport académique (étape A1) : IC de Wilson, test de Shapiro-Wilk, classes de Freedman-Diaconis, coefficient d'asymétrie
+{ const ces = fs.readFileSync(D('donnees_cesarienne_fictives.csv'), 'utf8').trim().split(/\r?\n/).map(l => l.split(';')), hd = ces[0], colC = k => ces.slice(1).map(r => r[hd.indexOf(k)]).filter(v => v !== '' && v !== undefined).map(Number).filter(Number.isFinite);
+  const sets = { n3: [2.1, 3.7, 3.2], n5: [1, 2, 4, 7, 11], n8: Array.from({ length: 8 }, nrm), n11: Array.from({ length: 11 }, nrm), n12: Array.from({ length: 12 }, nrm), n30: Array.from({ length: 30 }, () => 50 + 10 * nrm()), n200: Array.from({ length: 200 }, nrm),
+    exp484: Array.from({ length: 484 }, () => -Math.log(1 - rnd())), age: colC('age'), cout: colC('cout_gnf'), poids: colC('poids_naissance_g'), parite: colC('parite'), apgar: colC('apgar_5') };
+  fs.writeFileSync(D('donnees_normalite.csv'), 'serie;v\n' + Object.entries(sets).flatMap(([k, v]) => v.map(x => `${k};${x}`)).join('\n'));
+  const iag = [7, 65, 81, 14], nI = iag.reduce((s, v) => s + v, 0);
+  R.acad = { names: Object.keys(sets), sw: Object.values(sets).map(v => { const s = ctx.shapiroWilk(v); return s ? [s.W, s.p] : [NaN, NaN]; }), fd: Object.values(sets).map(v => ctx.nclassFD(v)), skew: Object.values(sets).map(v => ctx.describe(v).skew),
+    wilson: iag.map(x => A.wilson(x, nI)), wilsonRound: iag.flatMap(x => A.wilson(x, nI).map(v => +(100 * v).toFixed(1))) }; }
 fs.writeFileSync(D('resultats_js.json'), JSON.stringify(R, null, 1)); console.log('Calculs JavaScript terminés : resultats_js.json. Lancez maintenant : Rscript verifier_contre_R.R');

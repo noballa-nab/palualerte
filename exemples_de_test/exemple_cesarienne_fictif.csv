@@ -1,0 +1,485 @@
+id;age;parite;uterus_cicatriciel;moment_intervention;type_cesarienne;provenance;niveau_instruction;indication_documentee;motif_declare;indication_dossier;poids_naissance_g;duree_sejour_j;cout_gnf;apgar_5
+C001;;0;Non;;En urgence;Urbain;Aucun;Oui;Dystocie;Utérus cicatriciel;3450;3;1240000;9
+C002;34;0;Non;Jour;En urgence;Urbain;Aucun;Non;Dystocie;Utérus cicatriciel;2720;3;325000;10
+C003;25;3;Non;Nuit;En urgence;Urbain;Primaire;Oui;Souffrance fœtale;Souffrance fœtale;3450;3;440000;9
+C004;23;3;Non;Nuit;En urgence;Urbain;Secondaire;Oui;Utérus cicatriciel;Dystocie;3960;3;420000;8
+C005;38;5;Non;Jour;En urgence;Rural;Aucun;Oui;Dystocie;Dystocie;3440;10;155000;9
+C006;31;2;Non;Jour;En urgence;Urbain;Secondaire;Non;Autre;Autre;2180;4;730000;9
+C007;;3;Oui;Nuit;Programmée;Urbain;Aucun;Non;Souffrance fœtale;Souffrance fœtale;3330;4;1050000;10
+C008;34;1;Non;Nuit;Programmée;Urbain;Primaire;Oui;Utérus cicatriciel;Utérus cicatriciel;3330;3;645000;9
+C009;29;1;Oui;Jour;En urgence;Rural;Aucun;Oui;Utérus cicatriciel;Utérus cicatriciel;2610;5;550000;10
+C010;26;0;Oui;Jour;En urgence;Rural;Aucun;Oui;Utérus cicatriciel;Souffrance fœtale;2970;4;;8
+C011;17;5;Oui;Nuit;En urgence;Urbain;Secondaire;Non;Utérus cicatriciel;Utérus cicatriciel;3160;3;785000;9
+C012;18;4;Non;Jour;En urgence;Rural;Aucun;Oui;Souffrance fœtale;Non précisé;2430;6;345000;8
+C013;25;2;Non;Nuit;En urgence;Urbain;Aucun;Oui;Pré-éclampsie;Pré-éclampsie;2990;7;565000;10
+C014;27;1;Oui;Jour;En urgence;Urbain;Aucun;Oui;Utérus cicatriciel;Utérus cicatriciel;2500;4;285000;9
+C015;30;0;Non;Jour;En urgence;Rural;Primaire;Oui;Souffrance fœtale;Souffrance fœtale;2910;6;565000;9
+C016;20;1;Non;Jour;En urgence;Rural;Aucun;Oui;Dystocie;Dystocie;;5;225000;9
+C017;27;4;Non;Nuit;En urgence;Urbain;Primaire;Oui;Autre;Autre;3180;3;215000;10
+C018;23;2;Non;Jour;En urgence;Urbain;Supérieur;Oui;Non précisé;Non précisé;3300;5;510000;8
+C019;27;0;Non;Nuit;En urgence;Rural;Aucun;Oui;Utérus cicatriciel;Utérus cicatriciel;3180;4;310000;6
+C020;36;3;Oui;Nuit;En urgence;Rural;Supérieur;Non;Utérus cicatriciel;Utérus cicatriciel;4160;3;660000;6
+C021;27;2;Non;Jour;Programmée;Urbain;Primaire;Oui;Dystocie;Dystocie;3640;3;;9
+C022;32;3;Oui;Jour;Programmée;Rural;Primaire;Oui;Utérus cicatriciel;Utérus cicatriciel;3190;5;675000;9
+C023;25;0;Non;;Programmée;Urbain;Supérieur;Non;Présentation anormale;Présentation anormale;2970;3;565000;10
+C024;30;3;Non;Jour;Programmée;Urbain;Primaire;Oui;Présentation anormale;Présentation anormale;;3;675000;9
+C025;32;2;Non;Nuit;En urgence;Urbain;Secondaire;Oui;Non précisé;Non précisé;3090;3;885000;9
+C026;31;1;Non;Jour;Programmée;Urbain;Primaire;Non;Dystocie;Dystocie;3880;5;;10
+C027;30;3;Non;Nuit;En urgence;Urbain;Secondaire;Oui;Autre;Souffrance fœtale;3720;3;665000;8
+C028;26;0;Oui;Nuit;Programmée;Urbain;Primaire;Oui;Utérus cicatriciel;Dystocie;3160;4;205000;10
+C029;28;0;Non;Jour;En urgence;Urbain;Secondaire;Oui;Autre;Autre;3340;5;715000;9
+C030;23;5;Oui;Jour;Programmée;Urbain;Aucun;Oui;Dystocie;Utérus cicatriciel;2850;7;290000;8
+C031;25;1;Non;Jour;En urgence;Rural;Aucun;Oui;Dystocie;Dystocie;2110;4;;9
+C032;26;1;Non;Nuit;Programmée;Rural;Aucun;Non;Souffrance fœtale;;2650;7;325000;10
+C033;15;2;Non;Jour;En urgence;Urbain;Aucun;Oui;Souffrance fœtale;Souffrance fœtale;3000;5;1235000;9
+C034;28;2;Non;Jour;En urgence;Urbain;Primaire;Non;Présentation anormale;Dystocie;2530;4;475000;10
+C035;22;4;Non;Jour;Programmée;Rural;Secondaire;Non;Utérus cicatriciel;Dystocie;2600;3;645000;10
+C036;24;1;Non;Jour;Programmée;Urbain;Supérieur;Oui;Souffrance fœtale;Souffrance fœtale;1310;4;430000;10
+C037;23;1;Non;Jour;En urgence;Rural;Primaire;Non;Autre;Autre;2830;3;315000;8
+C038;24;0;Non;Jour;En urgence;Urbain;Secondaire;Oui;Dystocie;Dystocie;3710;3;460000;6
+C039;20;2;Non;Jour;En urgence;Urbain;Supérieur;Oui;Souffrance fœtale;Souffrance fœtale;;4;525000;7
+C040;15;1;Non;;En urgence;Urbain;Aucun;Non;Non précisé;Souffrance fœtale;3520;6;3435000;10
+C041;28;2;Non;Jour;Programmée;Urbain;Supérieur;Oui;Utérus cicatriciel;Utérus cicatriciel;3290;5;545000;9
+C042;36;0;Oui;Jour;Programmée;Urbain;Secondaire;Oui;Utérus cicatriciel;Utérus cicatriciel;2850;4;700000;8
+C043;21;1;Oui;Jour;En urgence;Urbain;Secondaire;Non;Utérus cicatriciel;Utérus cicatriciel;3410;4;500000;6
+C044;22;4;Oui;Jour;En urgence;Urbain;Supérieur;Oui;Dystocie;Dystocie;2760;3;;9
+C045;22;2;Non;;Programmée;Urbain;Primaire;Oui;Utérus cicatriciel;Utérus cicatriciel;2960;14;330000;10
+C046;18;2;Non;Jour;En urgence;Urbain;Supérieur;Oui;Dystocie;Dystocie;2750;5;1200000;9
+C047;37;5;Non;Jour;En urgence;Rural;Aucun;Oui;Pré-éclampsie;Pré-éclampsie;2760;3;175000;8
+C048;19;2;Non;Jour;En urgence;Rural;Secondaire;Oui;Dystocie;Dystocie;3840;7;220000;10
+C049;30;1;Non;Jour;En urgence;Rural;Primaire;Oui;Dystocie;Dystocie;1890;4;455000;10
+C050;23;3;Oui;Nuit;Programmée;Rural;Secondaire;Oui;Présentation anormale;Présentation anormale;3550;5;200000;9
+C051;36;2;Non;Jour;En urgence;Urbain;Primaire;Oui;Dystocie;;2360;4;680000;8
+C052;33;1;Non;Nuit;En urgence;Urbain;Aucun;Non;Dystocie;Dystocie;2780;4;;8
+C053;22;2;Non;Jour;En urgence;Rural;Aucun;Oui;Souffrance fœtale;Souffrance fœtale;3040;12;1055000;9
+C054;32;2;Oui;Jour;En urgence;Rural;Aucun;Oui;Dystocie;Dystocie;2460;4;165000;9
+C055;27;1;Non;Nuit;En urgence;Rural;Secondaire;Oui;Pré-éclampsie;Pré-éclampsie;3050;4;445000;9
+C056;20;2;Non;Jour;Programmée;Rural;Aucun;Oui;Dystocie;Dystocie;2940;4;845000;9
+C057;26;1;Oui;Nuit;Programmée;Urbain;Primaire;Oui;Utérus cicatriciel;Utérus cicatriciel;3170;4;675000;10
+C058;15;4;Oui;Jour;En urgence;Urbain;Aucun;Oui;Utérus cicatriciel;Utérus cicatriciel;2910;8;640000;7
+C059;34;3;Non;Jour;En urgence;Urbain;Secondaire;Oui;Présentation anormale;Présentation anormale;;3;195000;7
+C060;28;2;Non;Jour;En urgence;Urbain;Secondaire;Oui;Pré-éclampsie;Pré-éclampsie;2700;5;505000;8
+C061;35;2;Non;Jour;Programmée;Rural;Primaire;Oui;Pré-éclampsie;Souffrance fœtale;2900;4;315000;8
+C062;21;1;Non;Jour;Programmée;Urbain;Primaire;Oui;Dystocie;Dystocie;2750;5;1140000;9
+C063;15;0;Oui;;Programmée;Urbain;Aucun;Oui;Souffrance fœtale;Souffrance fœtale;2410;8;675000;9
+C064;30;3;Non;Jour;Programmée;Rural;Aucun;Oui;Pré-éclampsie;;2870;9;685000;10
+C065;35;2;Non;Jour;Programmée;Rural;Supérieur;Non;Utérus cicatriciel;Utérus cicatriciel;;4;740000;7
+C066;25;0;Non;Jour;En urgence;Urbain;Primaire;Oui;Autre;Utérus cicatriciel;2840;3;485000;6
+C067;33;2;Non;Jour;Programmée;Urbain;Secondaire;Non;Pré-éclampsie;Pré-éclampsie;2700;6;700000;9
+C068;40;7;Non;Nuit;Programmée;Rural;Supérieur;Non;Utérus cicatriciel;Utérus cicatriciel;3070;3;145000;9
+C069;;2;Non;Jour;Programmée;Urbain;Aucun;Oui;Présentation anormale;Présentation anormale;3530;4;480000;10
+C070;33;4;Oui;Nuit;En urgence;Rural;Primaire;Oui;Dystocie;Dystocie;2750;4;280000;8
+C071;27;5;Non;Jour;En urgence;Urbain;Aucun;Oui;Souffrance fœtale;Présentation anormale;2970;3;305000;8
+C072;25;2;Non;Nuit;En urgence;Urbain;Supérieur;Non;Dystocie;Dystocie;2940;7;485000;5
+C073;23;4;Non;Jour;Programmée;Rural;Aucun;Oui;Souffrance fœtale;Souffrance fœtale;3560;5;1425000;9
+C074;18;0;Oui;Jour;Programmée;Urbain;Supérieur;Non;Utérus cicatriciel;Utérus cicatriciel;2800;4;925000;10
+C075;27;2;Non;Jour;Programmée;Urbain;Primaire;Oui;Autre;Autre;3180;4;1255000;10
+C076;30;3;Oui;Jour;Programmée;Urbain;Secondaire;Oui;Utérus cicatriciel;Dystocie;2950;10;1515000;9
+C077;28;4;Non;Nuit;En urgence;Rural;Supérieur;Non;Dystocie;Dystocie;3020;8;490000;9
+C078;31;3;Non;Jour;En urgence;Urbain;Primaire;Oui;Dystocie;Pré-éclampsie;3540;3;705000;10
+C079;34;2;Non;Nuit;En urgence;Rural;Aucun;Non;Dystocie;Dystocie;2630;3;255000;7
+C080;28;2;Non;Jour;Programmée;Rural;Aucun;Oui;Dystocie;Dystocie;2910;3;630000;9
+C081;30;0;Non;Jour;En urgence;Rural;Primaire;Oui;Présentation anormale;Présentation anormale;3320;10;420000;7
+C082;33;3;Non;Nuit;En urgence;Urbain;Secondaire;Oui;Dystocie;Dystocie;1560;4;260000;9
+C083;24;2;Non;Jour;En urgence;Urbain;Supérieur;Oui;Dystocie;Dystocie;2910;6;335000;7
+C084;26;1;Non;Nuit;En urgence;Urbain;Secondaire;Oui;Souffrance fœtale;Souffrance fœtale;3200;7;495000;10
+C085;24;2;Non;Nuit;En urgence;Rural;Aucun;Oui;Utérus cicatriciel;Utérus cicatriciel;2450;3;680000;10
+C086;24;0;Non;Jour;En urgence;Urbain;Primaire;Oui;Dystocie;Dystocie;2250;3;;8
+C087;20;2;Oui;Jour;Programmée;Rural;Aucun;Oui;Présentation anormale;Présentation anormale;3280;5;245000;8
+C088;17;3;Non;Jour;En urgence;Rural;Aucun;Oui;Autre;Autre;2920;6;305000;10
+C089;19;5;Non;Jour;En urgence;Urbain;Primaire;Non;Dystocie;Non précisé;2850;3;290000;8
+C090;25;1;Non;Jour;En urgence;Rural;Aucun;Oui;Utérus cicatriciel;Utérus cicatriciel;3930;4;580000;7
+C091;31;2;Non;Jour;Programmée;Urbain;Primaire;Non;Souffrance fœtale;Dystocie;2720;4;205000;9
+C092;22;2;Oui;Jour;Programmée;Urbain;Secondaire;Non;Utérus cicatriciel;Utérus cicatriciel;3970;3;390000;10
+C093;16;0;Oui;Jour;En urgence;Urbain;Primaire;Oui;Dystocie;Dystocie;2860;4;450000;9
+C094;22;3;Non;Jour;En urgence;Rural;Primaire;Oui;Utérus cicatriciel;Utérus cicatriciel;3280;3;565000;8
+C095;24;1;Non;Jour;En urgence;Rural;Primaire;Non;Utérus cicatriciel;Utérus cicatriciel;2710;3;350000;7
+C096;;3;Oui;Jour;En urgence;Urbain;Primaire;Non;Souffrance fœtale;Non précisé;3230;6;710000;5
+C097;33;2;Non;Jour;Programmée;Rural;Aucun;Oui;Utérus cicatriciel;Utérus cicatriciel;3270;4;760000;10
+C098;32;4;Non;Jour;En urgence;Rural;Primaire;Oui;Autre;Autre;3340;4;175000;8
+C099;27;3;Non;Jour;En urgence;Rural;Secondaire;Oui;Pré-éclampsie;Présentation anormale;3620;8;;8
+C100;36;2;Non;Jour;En urgence;Urbain;Aucun;Oui;Dystocie;Souffrance fœtale;2750;6;195000;5
+C101;28;1;Non;Nuit;Programmée;Urbain;Primaire;Oui;Souffrance fœtale;Souffrance fœtale;2570;4;545000;7
+C102;31;1;Oui;Nuit;En urgence;Urbain;Secondaire;Oui;Utérus cicatriciel;Utérus cicatriciel;3080;6;495000;9
+C103;22;2;Non;Jour;Programmée;Rural;Primaire;Oui;Présentation anormale;Souffrance fœtale;2950;4;325000;8
+C104;24;0;Oui;Nuit;Programmée;Urbain;Secondaire;Non;Utérus cicatriciel;Utérus cicatriciel;3080;4;380000;7
+C105;28;1;Non;;En urgence;Rural;Aucun;Non;Souffrance fœtale;Utérus cicatriciel;2000;4;445000;8
+C106;28;0;Non;Jour;En urgence;Urbain;Secondaire;Oui;Non précisé;Présentation anormale;3330;4;390000;10
+C107;21;3;Non;Nuit;En urgence;Rural;Aucun;Oui;Utérus cicatriciel;Utérus cicatriciel;3100;3;180000;8
+C108;30;5;Oui;Jour;Programmée;Urbain;Secondaire;Non;Utérus cicatriciel;Dystocie;3410;10;815000;10
+C109;39;5;Non;;En urgence;Urbain;Primaire;Non;Utérus cicatriciel;Utérus cicatriciel;2990;3;250000;9
+C110;29;2;Non;Jour;En urgence;Urbain;Secondaire;Oui;Dystocie;Dystocie;3110;5;;9
+C111;21;1;Non;Jour;Programmée;Urbain;Secondaire;Oui;Souffrance fœtale;Souffrance fœtale;2940;4;325000;8
+C112;31;1;Non;Jour;En urgence;Urbain;Supérieur;Oui;Dystocie;Souffrance fœtale;3240;6;440000;6
+C113;20;1;Non;Jour;Programmée;Rural;Aucun;Oui;Présentation anormale;Présentation anormale;3330;3;370000;9
+C114;32;3;Non;Jour;En urgence;Urbain;Primaire;Oui;Souffrance fœtale;Dystocie;2140;7;625000;8
+C115;26;1;Non;Jour;En urgence;Rural;Secondaire;Oui;Utérus cicatriciel;Utérus cicatriciel;3620;3;360000;10
+C116;22;1;Non;Jour;En urgence;Urbain;Secondaire;Non;Souffrance fœtale;Souffrance fœtale;2930;3;815000;5
+C117;36;1;Non;Nuit;En urgence;Rural;Primaire;Oui;Utérus cicatriciel;Utérus cicatriciel;2450;5;290000;8
+C118;22;0;Non;Jour;En urgence;Urbain;Secondaire;Oui;Dystocie;Dystocie;;4;160000;8
+C119;27;1;Non;Nuit;Programmée;Rural;Aucun;Oui;Souffrance fœtale;Souffrance fœtale;;3;1090000;8
+C120;31;3;Non;Nuit;En urgence;Rural;Aucun;Non;Non précisé;Non précisé;3580;5;;9
+C121;27;6;Non;Jour;Programmée;Urbain;Secondaire;Oui;Souffrance fœtale;Dystocie;3050;4;3480000;10
+C122;28;1;Oui;Nuit;Programmée;Urbain;Aucun;Non;Utérus cicatriciel;Autre;3400;5;340000;9
+C123;24;2;Non;Jour;Programmée;Urbain;Secondaire;Oui;Utérus cicatriciel;Utérus cicatriciel;3480;6;670000;9
+C124;30;1;Oui;Nuit;En urgence;Urbain;Secondaire;Non;Utérus cicatriciel;Utérus cicatriciel;2890;8;820000;9
+C125;30;1;Non;Jour;En urgence;Rural;Aucun;Oui;Pré-éclampsie;Souffrance fœtale;2880;5;760000;8
+C126;27;;Oui;Nuit;Programmée;Urbain;Aucun;Non;Utérus cicatriciel;Dystocie;2860;5;265000;10
+C127;15;0;Oui;Nuit;Programmée;Urbain;Aucun;Oui;Utérus cicatriciel;Utérus cicatriciel;3600;3;370000;9
+C128;30;3;Oui;Jour;Programmée;Rural;Aucun;Oui;Utérus cicatriciel;Utérus cicatriciel;4290;3;750000;8
+C129;31;2;Non;Jour;Programmée;Urbain;Supérieur;Oui;Dystocie;Dystocie;3290;5;560000;8
+C130;25;1;Non;Jour;En urgence;Urbain;Secondaire;Non;Pré-éclampsie;Pré-éclampsie;3460;5;560000;9
+C131;20;0;Non;Jour;En urgence;Rural;Primaire;Oui;Présentation anormale;Dystocie;2440;5;710000;8
+C132;26;0;Oui;Jour;Programmée;Rural;Primaire;Non;Utérus cicatriciel;Utérus cicatriciel;2550;6;275000;9
+C133;28;1;Non;Nuit;En urgence;Rural;Aucun;Oui;Dystocie;Dystocie;4130;4;245000;6
+C134;22;3;Oui;Jour;En urgence;Rural;Aucun;Non;Utérus cicatriciel;Utérus cicatriciel;3480;5;290000;9
+C135;20;1;Non;Jour;Programmée;Urbain;Aucun;Non;Utérus cicatriciel;Utérus cicatriciel;2460;4;820000;10
+C136;21;3;Non;Nuit;Programmée;Urbain;Secondaire;Oui;Présentation anormale;Présentation anormale;2970;4;560000;6
+C137;33;4;Non;Jour;Programmée;Rural;Primaire;Oui;Utérus cicatriciel;Utérus cicatriciel;;3;345000;8
+C138;35;5;Non;Jour;En urgence;Urbain;Primaire;Oui;Utérus cicatriciel;Utérus cicatriciel;2580;4;790000;9
+C139;25;1;Non;Nuit;En urgence;Rural;Aucun;Oui;Dystocie;Dystocie;2570;3;540000;9
+C140;37;2;Non;Jour;En urgence;Rural;Secondaire;Non;Souffrance fœtale;Souffrance fœtale;3290;3;460000;10
+C141;28;0;Non;Nuit;En urgence;Rural;Supérieur;Oui;Dystocie;Dystocie;2650;3;500000;9
+C142;21;2;Oui;Jour;Programmée;Rural;Secondaire;Oui;Utérus cicatriciel;Utérus cicatriciel;3490;5;440000;9
+C143;37;3;Non;Jour;Programmée;Urbain;Aucun;Oui;Présentation anormale;Souffrance fœtale;2680;4;380000;8
+C144;26;1;Non;Nuit;Programmée;Rural;Primaire;Oui;Dystocie;Dystocie;2760;11;200000;10
+C145;38;1;Non;Jour;En urgence;Urbain;Supérieur;Oui;Utérus cicatriciel;Utérus cicatriciel;3470;5;445000;9
+C146;24;1;Non;Jour;En urgence;Urbain;Secondaire;Oui;Souffrance fœtale;Souffrance fœtale;3430;5;575000;8
+C147;27;1;Non;Jour;Programmée;Urbain;Supérieur;Oui;Utérus cicatriciel;Utérus cicatriciel;2470;4;195000;9
+C148;31;6;Non;Nuit;Programmée;Urbain;Primaire;Non;Dystocie;Utérus cicatriciel;3330;5;730000;10
+C149;24;1;Oui;Jour;Programmée;Urbain;Supérieur;Non;Utérus cicatriciel;Souffrance fœtale;3130;3;205000;9
+C150;36;5;Oui;;Programmée;Urbain;Secondaire;Oui;Souffrance fœtale;Souffrance fœtale;2880;5;905000;9
+C151;29;1;Oui;Jour;Programmée;Urbain;Secondaire;Non;Souffrance fœtale;Souffrance fœtale;2700;3;690000;9
+C152;32;0;Non;Jour;Programmée;Rural;Aucun;Oui;Présentation anormale;Présentation anormale;3550;4;575000;10
+C153;31;1;Non;Jour;Programmée;Rural;Aucun;Non;Utérus cicatriciel;Utérus cicatriciel;2480;3;285000;10
+C154;29;3;Non;Jour;En urgence;Urbain;Aucun;Oui;Dystocie;Dystocie;;3;;6
+C155;23;1;Non;Jour;Programmée;Rural;Aucun;Oui;Dystocie;Dystocie;2520;4;595000;10
+C156;25;3;Non;Nuit;En urgence;Urbain;Aucun;Non;Souffrance fœtale;Souffrance fœtale;2580;3;915000;9
+C157;20;2;Non;Jour;En urgence;Urbain;Aucun;Non;Autre;Autre;3150;13;1050000;6
+C158;32;2;Non;Jour;En urgence;Urbain;Primaire;Oui;Dystocie;Dystocie;3240;7;410000;9
+C159;29;0;Oui;Jour;Programmée;Rural;Aucun;Oui;Utérus cicatriciel;Dystocie;3140;4;110000;9
+C160;33;4;Non;Nuit;Programmée;Urbain;Secondaire;Oui;Pré-éclampsie;Pré-éclampsie;3650;4;165000;10
+C161;36;1;Non;Nuit;En urgence;Urbain;Primaire;Oui;Souffrance fœtale;Souffrance fœtale;3500;6;1040000;7
+C162;34;2;Non;Nuit;En urgence;Rural;Aucun;Oui;Autre;Non précisé;3050;4;;9
+C163;33;4;Oui;Nuit;Programmée;Rural;Aucun;Non;Utérus cicatriciel;Utérus cicatriciel;2570;5;315000;9
+C164;27;2;Oui;Jour;En urgence;Rural;Primaire;Non;Utérus cicatriciel;Utérus cicatriciel;2720;9;720000;10
+C165;38;4;Oui;Jour;En urgence;Urbain;Secondaire;Non;Dystocie;Présentation anormale;2920;9;470000;6
+C166;33;1;Oui;Nuit;En urgence;Rural;Secondaire;Oui;Utérus cicatriciel;Utérus cicatriciel;2670;5;1110000;8
+C167;19;1;Non;Jour;En urgence;Urbain;Supérieur;Oui;Dystocie;Dystocie;2480;4;350000;9
+C168;33;1;Non;Nuit;En urgence;Urbain;Primaire;Oui;Utérus cicatriciel;Utérus cicatriciel;3190;3;245000;6
+C169;28;0;Non;Jour;Programmée;Urbain;Secondaire;Non;Dystocie;Dystocie;3440;5;;9
+C170;40;3;Non;Jour;En urgence;Rural;Primaire;Oui;Souffrance fœtale;Souffrance fœtale;3030;5;840000;8
+C171;24;;Non;Jour;En urgence;Urbain;Secondaire;Oui;Présentation anormale;Présentation anormale;2320;4;;9
+C172;26;1;Non;Nuit;En urgence;Urbain;Secondaire;Oui;Présentation anormale;Présentation anormale;3590;4;340000;7
+C173;29;2;Oui;Nuit;En urgence;Rural;Primaire;Non;Dystocie;Souffrance fœtale;2720;4;445000;10
+C174;26;1;Non;Nuit;En urgence;Rural;Aucun;Oui;Dystocie;Dystocie;2350;3;925000;8
+C175;29;6;Non;Nuit;En urgence;Rural;Secondaire;Oui;Utérus cicatriciel;Dystocie;2340;3;535000;8
+C176;30;2;Non;Nuit;En urgence;Urbain;Secondaire;Non;Non précisé;Dystocie;;3;675000;9
+C177;30;3;Non;;En urgence;Rural;Supérieur;Non;Dystocie;Dystocie;3340;3;550000;8
+C178;26;2;Non;Jour;En urgence;Urbain;Secondaire;Oui;Autre;Autre;3210;5;380000;6
+C179;20;4;Non;Jour;En urgence;Urbain;Primaire;Oui;Dystocie;Dystocie;4280;4;485000;7
+C180;28;2;Non;Nuit;En urgence;Rural;Secondaire;Non;Utérus cicatriciel;Dystocie;;6;815000;10
+C181;29;1;Non;Jour;En urgence;Rural;Aucun;Oui;Pré-éclampsie;Souffrance fœtale;3850;11;665000;8
+C182;30;0;Non;Jour;En urgence;Rural;Aucun;Oui;Dystocie;;2840;4;185000;8
+C183;23;3;Non;Jour;En urgence;Rural;Aucun;Oui;Dystocie;Dystocie;3080;9;250000;7
+C184;16;2;Non;Jour;Programmée;Rural;Secondaire;Oui;Dystocie;Dystocie;3120;5;540000;8
+C185;21;1;Non;Nuit;En urgence;Urbain;Supérieur;Oui;Utérus cicatriciel;Utérus cicatriciel;3680;7;930000;9
+C186;20;3;Non;Nuit;En urgence;Urbain;Secondaire;Oui;Dystocie;Dystocie;;11;270000;9
+C187;;0;Oui;Jour;Programmée;Urbain;Aucun;Non;Utérus cicatriciel;Souffrance fœtale;3230;7;900000;7
+C188;32;3;Oui;Nuit;En urgence;Urbain;Primaire;Non;Présentation anormale;Présentation anormale;3020;5;470000;10
+C189;25;5;Non;Jour;En urgence;Urbain;Primaire;Oui;Dystocie;Dystocie;3600;3;630000;9
+C190;26;2;Non;Nuit;En urgence;Urbain;Aucun;Oui;Souffrance fœtale;Souffrance fœtale;2990;3;900000;9
+C191;26;4;Oui;Nuit;En urgence;Urbain;Secondaire;Non;Présentation anormale;Présentation anormale;3010;3;210000;9
+C192;22;2;Oui;Jour;Programmée;Rural;Primaire;Non;Utérus cicatriciel;Utérus cicatriciel;3680;4;570000;10
+C193;15;1;Non;Jour;En urgence;Rural;Primaire;Oui;Non précisé;Non précisé;2810;3;;7
+C194;24;4;Non;Nuit;Programmée;Rural;Primaire;Oui;Souffrance fœtale;Souffrance fœtale;1950;4;365000;8
+C195;43;1;Non;Jour;Programmée;Urbain;Secondaire;Non;Présentation anormale;Présentation anormale;;3;520000;9
+C196;18;3;Non;Nuit;En urgence;Rural;Secondaire;Non;Dystocie;Dystocie;2240;3;390000;10
+C197;24;4;Non;Jour;Programmée;Urbain;Secondaire;Oui;Souffrance fœtale;Souffrance fœtale;3480;5;540000;9
+C198;28;1;Non;Nuit;En urgence;Rural;Aucun;Oui;Souffrance fœtale;Souffrance fœtale;3410;3;400000;7
+C199;38;4;Oui;Nuit;Programmée;Urbain;Supérieur;Non;Utérus cicatriciel;Utérus cicatriciel;2800;5;615000;10
+C200;;;Non;Jour;En urgence;Rural;Secondaire;Oui;Non précisé;Non précisé;3880;4;520000;10
+C201;20;1;Oui;Jour;En urgence;Rural;Aucun;Non;Souffrance fœtale;Utérus cicatriciel;3680;9;610000;7
+C202;18;3;Non;Jour;En urgence;Urbain;Secondaire;Oui;Souffrance fœtale;Pré-éclampsie;3530;4;865000;9
+C203;25;1;Non;Jour;En urgence;Urbain;Aucun;Non;Autre;Autre;2220;5;530000;10
+C204;21;1;Non;Nuit;Programmée;Urbain;Secondaire;Oui;Souffrance fœtale;Souffrance fœtale;2280;4;295000;9
+C205;29;2;Non;Nuit;En urgence;Rural;Secondaire;Non;Pré-éclampsie;Pré-éclampsie;2630;4;685000;7
+C206;33;5;Non;Jour;En urgence;Rural;Primaire;Oui;Souffrance fœtale;Dystocie;3160;6;270000;7
+C207;23;1;Non;Jour;En urgence;Rural;Supérieur;Oui;Autre;Utérus cicatriciel;3110;5;1040000;7
+C208;16;0;Non;Jour;En urgence;Urbain;Primaire;Non;Non précisé;Non précisé;3760;5;405000;7
+C209;20;0;Oui;;Programmée;Urbain;Primaire;Oui;Utérus cicatriciel;Souffrance fœtale;3440;5;175000;10
+C210;30;2;Non;Nuit;En urgence;Urbain;Supérieur;Oui;Souffrance fœtale;Dystocie;2570;4;175000;9
+C211;31;4;Oui;Jour;Programmée;Rural;Aucun;Oui;Utérus cicatriciel;Présentation anormale;3300;3;645000;10
+C212;26;2;Non;Jour;En urgence;Urbain;Supérieur;Oui;Autre;Dystocie;2430;4;365000;7
+C213;16;3;Non;Jour;En urgence;Urbain;Aucun;Oui;Souffrance fœtale;Souffrance fœtale;3250;4;310000;7
+C214;28;3;Non;Jour;Programmée;Urbain;Primaire;Oui;Dystocie;Dystocie;3170;5;395000;10
+C215;23;5;Non;Nuit;En urgence;Rural;Secondaire;Oui;Autre;Autre;3080;4;470000;9
+C216;34;3;Non;Jour;En urgence;Urbain;Aucun;Non;Utérus cicatriciel;Utérus cicatriciel;3250;4;355000;8
+C217;31;1;Non;Jour;En urgence;Urbain;Aucun;Non;Dystocie;Dystocie;3070;7;755000;6
+C218;25;0;Non;Jour;Programmée;Urbain;Supérieur;Oui;Souffrance fœtale;Utérus cicatriciel;3200;3;285000;9
+C219;15;1;Non;Jour;Programmée;Urbain;Aucun;Oui;Dystocie;Dystocie;3840;3;395000;9
+C220;32;5;Non;Jour;En urgence;Urbain;Secondaire;Oui;Dystocie;Dystocie;3360;5;730000;9
+C221;24;0;Oui;Nuit;En urgence;Urbain;Supérieur;Oui;Utérus cicatriciel;Utérus cicatriciel;;3;230000;9
+C222;23;2;Non;Jour;En urgence;Urbain;Secondaire;Non;Dystocie;Dystocie;2410;5;350000;9
+C223;27;1;Non;Jour;Programmée;Rural;Aucun;Non;Dystocie;Dystocie;3390;3;1635000;9
+C224;35;1;Oui;Jour;Programmée;Urbain;Primaire;Oui;Souffrance fœtale;Souffrance fœtale;3520;4;495000;8
+C225;22;2;Non;Jour;En urgence;Urbain;Primaire;Oui;Dystocie;Dystocie;;6;645000;8
+C226;37;3;Non;Jour;En urgence;Urbain;Secondaire;Oui;Présentation anormale;Présentation anormale;3140;4;565000;8
+C227;28;0;Non;Nuit;En urgence;Rural;Aucun;Oui;Souffrance fœtale;Dystocie;2530;4;870000;7
+C228;26;0;Non;Nuit;Programmée;Urbain;Secondaire;Non;Dystocie;Dystocie;2870;4;675000;8
+C229;27;0;Non;Jour;En urgence;Rural;Aucun;Non;Souffrance fœtale;Souffrance fœtale;2770;4;;8
+C230;29;1;Non;Jour;En urgence;Urbain;Supérieur;Oui;Non précisé;Pré-éclampsie;3220;4;685000;9
+C231;25;3;Non;;Programmée;Urbain;Aucun;Oui;Dystocie;Dystocie;2700;5;485000;9
+C232;32;4;Non;Nuit;En urgence;Urbain;Secondaire;Oui;Dystocie;Dystocie;2810;3;875000;10
+C233;34;1;Non;Nuit;En urgence;Urbain;Secondaire;Oui;Utérus cicatriciel;Utérus cicatriciel;;4;675000;9
+C234;34;2;Oui;Nuit;Programmée;Urbain;Primaire;Non;Utérus cicatriciel;Utérus cicatriciel;3070;5;535000;10
+C235;18;3;Non;Jour;Programmée;Rural;Secondaire;Oui;Présentation anormale;Souffrance fœtale;3210;4;;10
+C236;27;0;Oui;Jour;En urgence;Urbain;Secondaire;Oui;Dystocie;Souffrance fœtale;4120;3;140000;9
+C237;31;2;Non;Jour;Programmée;Urbain;Secondaire;Oui;Autre;Autre;3760;4;1900000;9
+C238;25;3;Oui;Jour;Programmée;Rural;Primaire;Non;Dystocie;Dystocie;4030;5;755000;9
+C239;15;1;Non;Nuit;Programmée;Rural;Primaire;Oui;Présentation anormale;;3500;14;150000;8
+C240;24;1;Non;Jour;En urgence;Rural;Primaire;Oui;Pré-éclampsie;Dystocie;2810;4;980000;7
+C241;37;1;Oui;Nuit;Programmée;Urbain;Secondaire;Oui;Utérus cicatriciel;Utérus cicatriciel;3840;4;580000;8
+C242;25;1;Non;Jour;En urgence;Urbain;Primaire;Oui;Dystocie;Autre;3060;4;425000;8
+C243;32;2;Oui;Nuit;En urgence;Rural;Aucun;Non;Utérus cicatriciel;Utérus cicatriciel;3910;9;455000;10
+C244;34;4;Non;Nuit;Programmée;Rural;Aucun;Oui;Présentation anormale;Présentation anormale;3140;3;170000;9
+C245;25;3;Oui;Jour;En urgence;Rural;Aucun;Oui;Souffrance fœtale;Souffrance fœtale;3160;4;850000;4
+C246;33;3;Non;Nuit;En urgence;Urbain;Primaire;Oui;Dystocie;;3140;5;1005000;9
+C247;24;1;Non;Nuit;En urgence;Rural;Aucun;Non;Souffrance fœtale;Souffrance fœtale;3960;5;240000;10
+C248;24;1;Non;Nuit;En urgence;Urbain;Secondaire;Non;Dystocie;Dystocie;3140;7;590000;6
+C249;29;0;Non;Nuit;Programmée;Rural;Primaire;Oui;Présentation anormale;Présentation anormale;3840;4;770000;9
+C250;33;2;Non;Nuit;En urgence;Rural;Primaire;Oui;Pré-éclampsie;Pré-éclampsie;3480;6;1935000;9
+C251;25;1;Non;Nuit;En urgence;Urbain;Aucun;Oui;Dystocie;Dystocie;3470;5;1415000;8
+C252;31;8;Oui;Jour;En urgence;Rural;Primaire;Non;Utérus cicatriciel;Utérus cicatriciel;2550;8;840000;9
+C253;20;0;Non;Jour;En urgence;Rural;Aucun;Oui;Dystocie;Dystocie;2750;4;770000;8
+C254;22;3;Oui;Nuit;En urgence;Rural;Aucun;Oui;Pré-éclampsie;Pré-éclampsie;2170;5;340000;9
+C255;33;2;Non;Jour;En urgence;Urbain;Secondaire;Oui;Pré-éclampsie;Pré-éclampsie;3420;3;345000;8
+C256;19;1;Non;Jour;Programmée;Urbain;Supérieur;Oui;Utérus cicatriciel;Utérus cicatriciel;3260;7;995000;7
+C257;18;1;Non;Nuit;En urgence;Rural;Aucun;Oui;Dystocie;Dystocie;;4;390000;10
+C258;19;2;Non;Jour;En urgence;Urbain;Supérieur;Oui;Utérus cicatriciel;Présentation anormale;;3;290000;8
+C259;24;1;Non;Jour;En urgence;Rural;Aucun;Non;Non précisé;Non précisé;2660;6;1130000;8
+C260;21;1;Non;Nuit;En urgence;Urbain;Aucun;Oui;Pré-éclampsie;Pré-éclampsie;2920;4;575000;8
+C261;29;4;Non;Jour;Programmée;Rural;Primaire;Oui;Dystocie;Dystocie;3030;6;860000;9
+C262;24;1;Non;Jour;En urgence;Urbain;Aucun;Non;Autre;Autre;3660;3;475000;9
+C263;27;1;Non;Jour;En urgence;Urbain;Primaire;Non;Souffrance fœtale;Souffrance fœtale;2660;4;530000;8
+C264;20;3;Non;;En urgence;Urbain;Primaire;Oui;Dystocie;Dystocie;3110;5;450000;6
+C265;28;1;Non;Nuit;En urgence;Urbain;Primaire;Oui;Souffrance fœtale;Dystocie;2310;3;375000;10
+C266;23;1;Non;Jour;En urgence;Rural;Aucun;Oui;Dystocie;Dystocie;3380;4;405000;10
+C267;;2;Non;Jour;En urgence;Rural;Primaire;Oui;Présentation anormale;Présentation anormale;3370;7;655000;9
+C268;15;2;Non;Nuit;En urgence;Urbain;Primaire;Non;Dystocie;Dystocie;2440;12;390000;9
+C269;27;1;Non;Jour;En urgence;Urbain;Primaire;Oui;Pré-éclampsie;Pré-éclampsie;3120;3;240000;9
+C270;21;2;Non;Nuit;En urgence;Urbain;Secondaire;Oui;Autre;Autre;3530;5;280000;9
+C271;30;1;Non;Nuit;En urgence;Urbain;Secondaire;Oui;Présentation anormale;Présentation anormale;3380;4;305000;8
+C272;32;2;Non;Jour;Programmée;Urbain;Secondaire;Oui;Présentation anormale;Autre;2640;4;340000;8
+C273;25;2;Non;Jour;Programmée;Urbain;Supérieur;Oui;Présentation anormale;Présentation anormale;2480;4;875000;9
+C274;34;7;Oui;Nuit;En urgence;Rural;Aucun;Non;Dystocie;Dystocie;3580;4;970000;8
+C275;27;2;Non;Nuit;En urgence;Rural;Aucun;Non;Présentation anormale;Présentation anormale;3200;5;205000;9
+C276;25;4;Non;Nuit;En urgence;Rural;Primaire;Oui;Dystocie;Dystocie;3700;4;705000;10
+C277;28;;Non;Jour;En urgence;Urbain;Primaire;Non;Utérus cicatriciel;Utérus cicatriciel;3190;5;450000;7
+C278;38;7;Oui;Jour;En urgence;Urbain;Aucun;Oui;Dystocie;Dystocie;2230;3;765000;7
+C279;30;1;Non;Jour;Programmée;Rural;;Oui;Pré-éclampsie;Dystocie;2490;4;125000;9
+C280;36;3;Non;Jour;En urgence;Rural;Aucun;Oui;Dystocie;Dystocie;2920;5;470000;6
+C281;21;2;Non;Nuit;Programmée;Urbain;Aucun;Oui;Utérus cicatriciel;Utérus cicatriciel;2210;9;215000;8
+C282;30;3;Oui;Jour;Programmée;Urbain;Primaire;Oui;Utérus cicatriciel;Utérus cicatriciel;2170;5;;10
+C283;35;4;Non;Jour;Programmée;Rural;Aucun;Non;Utérus cicatriciel;Utérus cicatriciel;2380;5;1125000;8
+C284;31;3;Non;Nuit;En urgence;Rural;Aucun;Oui;Dystocie;Dystocie;2780;3;490000;8
+C285;28;3;Non;Jour;En urgence;Urbain;Secondaire;Oui;Utérus cicatriciel;Souffrance fœtale;2680;5;520000;9
+C286;27;2;Non;Jour;En urgence;Urbain;Supérieur;Oui;Pré-éclampsie;Non précisé;2630;4;810000;9
+C287;29;0;Oui;Jour;En urgence;Rural;Aucun;Oui;Pré-éclampsie;Pré-éclampsie;3210;12;325000;8
+C288;21;3;Non;Nuit;En urgence;Urbain;Primaire;Non;Dystocie;Dystocie;3830;3;640000;5
+C289;24;1;Oui;Nuit;En urgence;Urbain;Aucun;Non;Utérus cicatriciel;Utérus cicatriciel;3230;5;1070000;7
+C290;23;4;Non;Jour;En urgence;Rural;Aucun;Oui;Présentation anormale;Présentation anormale;3660;4;190000;9
+C291;26;0;Non;Nuit;Programmée;Urbain;Secondaire;Non;Souffrance fœtale;Pré-éclampsie;1910;4;685000;9
+C292;34;2;Non;Jour;En urgence;Rural;Secondaire;Oui;Utérus cicatriciel;Utérus cicatriciel;;3;870000;9
+C293;;4;Non;Nuit;Programmée;Urbain;Primaire;Oui;Présentation anormale;Présentation anormale;2900;4;410000;8
+C294;17;1;Non;Jour;Programmée;Urbain;Supérieur;Non;Souffrance fœtale;Utérus cicatriciel;3850;10;590000;7
+C295;25;0;Oui;Jour;En urgence;Urbain;Supérieur;Non;Présentation anormale;Dystocie;;4;290000;7
+C296;35;3;Oui;Nuit;Programmée;Rural;Aucun;Non;Utérus cicatriciel;Pré-éclampsie;3340;4;260000;9
+C297;24;0;Non;Jour;En urgence;Urbain;Primaire;Oui;Souffrance fœtale;Utérus cicatriciel;2710;6;875000;7
+C298;22;0;Oui;Jour;En urgence;Rural;;Oui;Présentation anormale;Présentation anormale;3800;8;335000;6
+C299;34;3;Non;Nuit;Programmée;Urbain;Secondaire;Non;Présentation anormale;Présentation anormale;3610;3;385000;9
+C300;21;1;Non;Jour;En urgence;Urbain;Secondaire;Oui;Dystocie;Dystocie;3220;3;685000;9
+C301;15;2;Non;Jour;En urgence;Rural;Aucun;Non;Non précisé;Non précisé;3430;4;490000;9
+C302;25;2;Non;Jour;Programmée;Urbain;Aucun;Oui;Dystocie;Dystocie;2700;10;345000;10
+C303;31;3;Non;Jour;En urgence;Urbain;Secondaire;Oui;Non précisé;Dystocie;3240;5;800000;8
+C304;42;5;Non;Jour;En urgence;Urbain;Supérieur;Oui;Utérus cicatriciel;;2560;4;680000;6
+C305;21;3;Non;Nuit;Programmée;Urbain;Primaire;Oui;Dystocie;Dystocie;3450;5;1065000;10
+C306;29;0;Oui;Jour;Programmée;Urbain;Primaire;Non;Utérus cicatriciel;Utérus cicatriciel;;5;370000;9
+C307;37;3;Non;Nuit;Programmée;Rural;Aucun;Oui;Pré-éclampsie;Pré-éclampsie;3780;4;925000;8
+C308;24;0;Non;Nuit;En urgence;Urbain;Secondaire;Oui;Présentation anormale;Présentation anormale;2650;6;;10
+C309;36;1;Non;Nuit;En urgence;Rural;Secondaire;Non;Souffrance fœtale;Dystocie;2890;13;975000;9
+C310;24;3;Oui;Jour;Programmée;Urbain;Primaire;Oui;Utérus cicatriciel;Utérus cicatriciel;3190;3;420000;9
+C311;19;0;Non;Nuit;En urgence;Urbain;Secondaire;Oui;Présentation anormale;Présentation anormale;3220;4;;7
+C312;31;4;Non;Jour;En urgence;Urbain;Aucun;Oui;Souffrance fœtale;Souffrance fœtale;3150;10;;9
+C313;21;1;Non;Nuit;En urgence;Rural;Primaire;Non;Souffrance fœtale;Souffrance fœtale;3370;4;550000;6
+C314;23;5;Non;Jour;Programmée;Urbain;Primaire;Oui;Souffrance fœtale;Utérus cicatriciel;2270;13;480000;10
+C315;;4;Non;Nuit;En urgence;Urbain;Secondaire;Oui;Pré-éclampsie;Dystocie;3530;3;345000;8
+C316;31;1;Non;Jour;Programmée;Urbain;Primaire;Non;Non précisé;;3550;4;1095000;10
+C317;32;4;Non;Nuit;En urgence;Urbain;Secondaire;Non;Dystocie;Souffrance fœtale;2560;5;610000;7
+C318;15;2;Non;Jour;En urgence;Urbain;Supérieur;Oui;Utérus cicatriciel;Utérus cicatriciel;2650;5;875000;10
+C319;24;3;Non;Jour;En urgence;Rural;Aucun;Oui;Dystocie;Dystocie;2380;4;430000;10
+C320;18;2;Oui;Jour;En urgence;Urbain;Secondaire;Non;Souffrance fœtale;Souffrance fœtale;2270;4;820000;6
+C321;36;3;Non;Jour;En urgence;Rural;Secondaire;Non;Utérus cicatriciel;Utérus cicatriciel;2790;12;375000;5
+C322;29;1;Non;Jour;En urgence;Urbain;Aucun;Oui;Autre;Autre;3620;3;640000;3
+C323;18;0;Non;Jour;En urgence;Rural;Aucun;Oui;Pré-éclampsie;Utérus cicatriciel;2340;3;395000;8
+C324;28;4;Non;Nuit;Programmée;Urbain;Primaire;Oui;Utérus cicatriciel;Utérus cicatriciel;2500;4;735000;8
+C325;16;1;Non;Jour;En urgence;Rural;Primaire;Non;Dystocie;Dystocie;3450;5;435000;9
+C326;30;1;Non;Jour;En urgence;Urbain;Aucun;Oui;Souffrance fœtale;Dystocie;2380;4;880000;5
+C327;26;0;Oui;Jour;Programmée;Rural;Primaire;Non;Utérus cicatriciel;Utérus cicatriciel;3280;5;535000;9
+C328;29;0;Oui;Jour;En urgence;Urbain;Primaire;Non;Utérus cicatriciel;Utérus cicatriciel;3430;5;220000;6
+C329;37;6;Non;Jour;En urgence;Rural;Primaire;Oui;Souffrance fœtale;Souffrance fœtale;3330;4;935000;6
+C330;22;3;Non;Jour;En urgence;Rural;Aucun;Oui;Présentation anormale;Présentation anormale;2950;3;340000;9
+C331;20;0;Non;Nuit;En urgence;Urbain;Supérieur;Oui;Dystocie;Dystocie;3450;4;635000;8
+C332;21;0;Non;Jour;En urgence;Urbain;Aucun;Oui;Pré-éclampsie;Pré-éclampsie;3280;3;770000;6
+C333;20;1;Non;Jour;En urgence;Urbain;;Oui;Non précisé;Non précisé;3040;4;420000;9
+C334;31;3;Non;Nuit;Programmée;Urbain;Secondaire;Non;Dystocie;Utérus cicatriciel;2600;4;855000;8
+C335;33;2;Oui;Jour;Programmée;Rural;Secondaire;Non;Dystocie;Dystocie;;3;605000;10
+C336;21;3;Non;Jour;Programmée;Urbain;Primaire;Non;Utérus cicatriciel;Utérus cicatriciel;2780;3;915000;8
+C337;27;1;Oui;Nuit;Programmée;Urbain;Aucun;Non;Utérus cicatriciel;Utérus cicatriciel;2410;3;1560000;9
+C338;24;5;Non;Jour;En urgence;Rural;Aucun;Oui;Pré-éclampsie;Pré-éclampsie;2740;5;510000;9
+C339;28;1;Non;Nuit;En urgence;Urbain;Supérieur;Non;Souffrance fœtale;Souffrance fœtale;;3;320000;9
+C340;26;5;Non;Jour;En urgence;Urbain;Primaire;Oui;Utérus cicatriciel;Utérus cicatriciel;2620;5;680000;9
+C341;29;0;Non;Nuit;En urgence;Urbain;Secondaire;Oui;Pré-éclampsie;Pré-éclampsie;2000;7;;8
+C342;31;3;Non;Nuit;Programmée;Urbain;Secondaire;Oui;Autre;Autre;3640;4;360000;9
+C343;38;3;Oui;Nuit;Programmée;Rural;Aucun;Oui;Utérus cicatriciel;Pré-éclampsie;2840;3;650000;9
+C344;23;3;Non;Jour;Programmée;Rural;Aucun;Oui;Autre;Autre;2860;3;940000;10
+C345;45;6;Oui;Jour;En urgence;Rural;Aucun;Non;Utérus cicatriciel;Dystocie;3310;5;195000;8
+C346;26;0;Oui;Nuit;En urgence;Urbain;Aucun;Non;Utérus cicatriciel;Utérus cicatriciel;2980;3;855000;8
+C347;20;4;Non;Jour;Programmée;Urbain;Secondaire;Oui;Souffrance fœtale;Souffrance fœtale;3900;4;285000;9
+C348;30;3;Non;Jour;Programmée;Rural;Aucun;Oui;Dystocie;Dystocie;3680;5;485000;9
+C349;32;3;Non;Jour;Programmée;Urbain;Supérieur;Oui;Autre;Pré-éclampsie;3150;4;260000;10
+C350;22;2;Oui;Nuit;En urgence;Urbain;Secondaire;Oui;Utérus cicatriciel;Utérus cicatriciel;1850;6;1720000;9
+C351;26;1;Non;Jour;En urgence;Rural;Aucun;Oui;Souffrance fœtale;Souffrance fœtale;3030;4;375000;8
+C352;38;2;Non;Nuit;En urgence;Rural;Aucun;Oui;Pré-éclampsie;Dystocie;3740;5;810000;10
+C353;34;2;Non;Nuit;En urgence;Urbain;Aucun;Oui;Autre;Dystocie;3600;4;300000;8
+C354;29;1;Non;Nuit;Programmée;Urbain;Primaire;Oui;Souffrance fœtale;Souffrance fœtale;2920;3;435000;10
+C355;19;0;Non;Nuit;En urgence;Rural;Aucun;Oui;Autre;Autre;3460;3;1030000;9
+C356;;0;Non;Nuit;En urgence;Urbain;;Oui;Autre;Pré-éclampsie;2420;6;455000;10
+C357;31;4;Non;Jour;En urgence;Rural;Primaire;Non;Souffrance fœtale;Souffrance fœtale;2970;3;365000;8
+C358;15;2;Non;Jour;En urgence;Urbain;Supérieur;Oui;Utérus cicatriciel;Utérus cicatriciel;2340;5;915000;7
+C359;35;;Non;Nuit;En urgence;Urbain;Supérieur;Oui;Pré-éclampsie;Dystocie;;5;190000;8
+C360;25;4;Non;Nuit;Programmée;Rural;Supérieur;Oui;Dystocie;Dystocie;3230;4;240000;9
+C361;22;0;Non;Nuit;En urgence;Rural;Aucun;Non;Dystocie;Dystocie;2930;4;395000;9
+C362;25;1;Non;Nuit;Programmée;Urbain;Primaire;Oui;Souffrance fœtale;Souffrance fœtale;3780;4;600000;9
+C363;28;3;Oui;Jour;En urgence;Urbain;Secondaire;Oui;Utérus cicatriciel;Utérus cicatriciel;2840;5;545000;7
+C364;26;2;Oui;Jour;Programmée;Urbain;Primaire;Oui;Utérus cicatriciel;Utérus cicatriciel;2760;3;;9
+C365;19;1;Non;Jour;Programmée;Rural;Aucun;Oui;Dystocie;Dystocie;;3;375000;10
+C366;31;2;Oui;Jour;Programmée;Urbain;Supérieur;Non;Présentation anormale;Présentation anormale;3320;6;410000;10
+C367;18;0;Oui;Jour;Programmée;Rural;Primaire;Non;Utérus cicatriciel;Utérus cicatriciel;2000;4;385000;10
+C368;27;1;Oui;Nuit;Programmée;Urbain;Supérieur;Non;Utérus cicatriciel;Utérus cicatriciel;3500;4;355000;9
+C369;29;4;Non;Jour;En urgence;Rural;Primaire;Oui;Utérus cicatriciel;Utérus cicatriciel;3330;5;240000;9
+C370;29;1;Non;Jour;Programmée;Urbain;Secondaire;Oui;Souffrance fœtale;Souffrance fœtale;3190;4;710000;9
+C371;34;3;Oui;Jour;Programmée;Urbain;Secondaire;Non;Utérus cicatriciel;Dystocie;3150;5;675000;7
+C372;24;5;Non;Nuit;En urgence;Urbain;Primaire;Oui;Autre;Autre;3070;7;560000;9
+C373;32;2;Non;Jour;En urgence;Rural;Primaire;Oui;Utérus cicatriciel;Utérus cicatriciel;3250;4;350000;10
+C374;27;3;Oui;Nuit;Programmée;Urbain;Supérieur;Non;Utérus cicatriciel;Dystocie;3110;3;500000;10
+C375;18;0;Non;Jour;En urgence;Urbain;Aucun;Oui;Dystocie;Dystocie;2990;9;425000;7
+C376;29;2;Non;Nuit;Programmée;Rural;Primaire;Oui;Utérus cicatriciel;Utérus cicatriciel;3610;3;1090000;9
+C377;24;5;Non;Jour;En urgence;Urbain;Primaire;Oui;Dystocie;Utérus cicatriciel;2250;3;625000;7
+C378;31;3;Non;Jour;En urgence;Rural;Aucun;Oui;Souffrance fœtale;Présentation anormale;3660;6;560000;8
+C379;31;1;Non;Nuit;En urgence;Rural;Aucun;Oui;Non précisé;Utérus cicatriciel;3250;5;600000;9
+C380;;2;Non;Jour;En urgence;Urbain;Supérieur;Non;Dystocie;;3100;5;405000;9
+C381;26;3;Oui;Jour;En urgence;Rural;Aucun;Oui;Utérus cicatriciel;Pré-éclampsie;3340;6;205000;4
+C382;21;0;Non;Nuit;En urgence;Urbain;Secondaire;Oui;Pré-éclampsie;Pré-éclampsie;3480;3;145000;7
+C383;32;3;Oui;Nuit;En urgence;Urbain;Aucun;Non;Autre;Dystocie;3150;4;300000;8
+C384;30;0;Non;Jour;En urgence;Urbain;Secondaire;Non;Utérus cicatriciel;Souffrance fœtale;3460;4;1120000;10
+C385;30;1;Non;Jour;En urgence;Urbain;Secondaire;Oui;Souffrance fœtale;Souffrance fœtale;3660;6;435000;7
+C386;23;0;Non;Nuit;En urgence;Rural;Primaire;Oui;Utérus cicatriciel;Non précisé;2440;5;575000;9
+C387;36;2;Non;Jour;Programmée;Urbain;Aucun;Non;Souffrance fœtale;Souffrance fœtale;3690;10;435000;9
+C388;24;0;Oui;Jour;En urgence;Urbain;Supérieur;Non;Utérus cicatriciel;Autre;2710;4;425000;7
+C389;33;2;Non;Nuit;En urgence;Urbain;Primaire;Non;Non précisé;Non précisé;2440;5;770000;7
+C390;17;2;Non;Jour;En urgence;Urbain;Secondaire;Non;Dystocie;Souffrance fœtale;2980;8;480000;10
+C391;22;0;Non;Jour;En urgence;Urbain;Primaire;Non;Dystocie;Dystocie;2180;3;595000;10
+C392;26;1;Non;Jour;Programmée;Rural;Secondaire;Oui;Non précisé;Non précisé;2480;4;580000;8
+C393;31;2;Non;Nuit;Programmée;Urbain;Supérieur;Oui;Non précisé;Non précisé;;4;300000;10
+C394;28;0;Non;Nuit;En urgence;Urbain;Secondaire;Oui;Dystocie;Dystocie;3150;4;730000;8
+C395;24;3;Non;Nuit;En urgence;Urbain;Supérieur;Oui;Souffrance fœtale;Souffrance fœtale;3630;6;300000;8
+C396;28;1;Non;Nuit;En urgence;Urbain;Primaire;Oui;Dystocie;Dystocie;2780;5;420000;9
+C397;31;1;Non;Jour;En urgence;Urbain;Secondaire;Oui;Souffrance fœtale;Souffrance fœtale;3270;5;300000;8
+C398;29;0;Oui;Jour;En urgence;Rural;Primaire;Non;Utérus cicatriciel;Utérus cicatriciel;3190;4;385000;8
+C399;19;1;Non;Nuit;Programmée;Rural;Primaire;Oui;Dystocie;Dystocie;2650;4;825000;10
+C400;33;4;Non;Nuit;En urgence;Urbain;Primaire;Non;Dystocie;Dystocie;2680;3;290000;6
+C401;27;0;Non;;En urgence;Urbain;Aucun;Oui;Présentation anormale;Présentation anormale;2140;5;410000;9
+C402;33;4;Non;Jour;Programmée;Urbain;Supérieur;Oui;Utérus cicatriciel;Utérus cicatriciel;2770;4;350000;9
+C403;31;5;Oui;Jour;Programmée;Urbain;Secondaire;Non;Souffrance fœtale;Présentation anormale;3900;4;250000;10
+C404;30;2;Non;Nuit;En urgence;Rural;Aucun;Oui;Dystocie;Dystocie;2710;4;550000;10
+C405;22;1;Non;Nuit;Programmée;Urbain;Secondaire;Oui;Utérus cicatriciel;Utérus cicatriciel;2850;4;540000;10
+C406;26;0;Non;Jour;En urgence;Urbain;Secondaire;Oui;Présentation anormale;Présentation anormale;2970;3;575000;9
+C407;28;1;Non;Jour;Programmée;Urbain;Primaire;Oui;Utérus cicatriciel;Dystocie;3770;3;235000;10
+C408;22;4;Non;Jour;En urgence;Urbain;Primaire;Oui;Dystocie;Utérus cicatriciel;3640;6;;7
+C409;27;0;Oui;Jour;Programmée;Rural;Secondaire;Non;Utérus cicatriciel;Souffrance fœtale;;3;205000;10
+C410;32;4;Non;Jour;Programmée;Urbain;Secondaire;Non;Présentation anormale;Présentation anormale;2940;5;325000;9
+C411;35;2;Non;Nuit;En urgence;Urbain;Primaire;Oui;Présentation anormale;Autre;3740;8;590000;6
+C412;30;2;Oui;;En urgence;Urbain;Aucun;Oui;Utérus cicatriciel;Pré-éclampsie;2990;3;290000;6
+C413;27;0;Non;Jour;Programmée;Urbain;Supérieur;Oui;Souffrance fœtale;Souffrance fœtale;2470;4;180000;9
+C414;22;0;Non;Jour;En urgence;Urbain;Aucun;Oui;Présentation anormale;Présentation anormale;3560;5;300000;7
+C415;26;4;Non;Jour;Programmée;Rural;;Non;Souffrance fœtale;Souffrance fœtale;2350;5;585000;10
+C416;27;1;Non;Jour;En urgence;Rural;Primaire;Oui;Souffrance fœtale;Souffrance fœtale;4060;10;775000;9
+C417;35;0;Non;Nuit;En urgence;Urbain;Primaire;Oui;Souffrance fœtale;Souffrance fœtale;2160;4;320000;7
+C418;28;1;Oui;Jour;En urgence;Rural;Primaire;Non;Utérus cicatriciel;Utérus cicatriciel;3530;5;215000;9
+C419;16;2;Non;Nuit;Programmée;Urbain;Secondaire;Non;Dystocie;Dystocie;3340;5;1530000;9
+C420;24;3;Non;Jour;En urgence;Rural;Aucun;Non;Dystocie;Dystocie;2690;9;405000;4
+C421;34;1;Oui;Jour;Programmée;Urbain;Aucun;Oui;Utérus cicatriciel;Utérus cicatriciel;3810;6;295000;9
+C422;27;2;Oui;Nuit;En urgence;Urbain;Supérieur;Oui;Autre;Autre;3340;4;560000;9
+C423;25;2;Oui;Jour;Programmée;Urbain;Secondaire;Non;Utérus cicatriciel;Utérus cicatriciel;2990;3;340000;10
+C424;29;1;Non;Nuit;Programmée;Rural;Aucun;Oui;Autre;Autre;3500;4;685000;9
+C425;31;1;Non;Nuit;Programmée;Urbain;Aucun;Oui;Dystocie;Dystocie;2540;4;855000;9
+C426;26;0;Non;Nuit;En urgence;Urbain;Aucun;Non;Souffrance fœtale;Souffrance fœtale;3550;5;370000;10
+C427;32;2;Non;Nuit;En urgence;Urbain;Secondaire;Oui;Souffrance fœtale;Souffrance fœtale;2670;6;295000;8
+C428;21;0;Non;Nuit;En urgence;Urbain;Secondaire;Oui;Non précisé;Non précisé;2740;4;385000;8
+C429;25;2;Oui;Nuit;En urgence;Rural;Aucun;Non;Utérus cicatriciel;Utérus cicatriciel;;3;;10
+C430;30;1;Non;Nuit;En urgence;Rural;Aucun;Non;Autre;Dystocie;3020;5;580000;9
+C431;22;0;Oui;Jour;Programmée;Rural;Primaire;Oui;Utérus cicatriciel;Pré-éclampsie;3050;4;255000;10
+C432;31;4;Non;Nuit;Programmée;Rural;Secondaire;Oui;Non précisé;Non précisé;3830;4;425000;9
+C433;18;1;Oui;Jour;En urgence;Urbain;Primaire;Oui;Utérus cicatriciel;Utérus cicatriciel;3100;4;685000;10
+C434;24;3;Oui;;Programmée;Urbain;Secondaire;Oui;Non précisé;Non précisé;2820;4;420000;10
+C435;27;0;Non;Jour;En urgence;Rural;Aucun;Oui;Autre;Autre;3340;3;390000;10
+C436;34;4;Oui;;En urgence;Rural;Aucun;Oui;Utérus cicatriciel;Utérus cicatriciel;2280;6;;8
+C437;25;0;Non;Nuit;En urgence;Urbain;Secondaire;Oui;Dystocie;Dystocie;3030;4;460000;8
+C438;32;2;Oui;Nuit;Programmée;Urbain;Secondaire;Non;Utérus cicatriciel;Utérus cicatriciel;2900;6;835000;9
+C439;23;1;Non;Jour;En urgence;Urbain;Primaire;Oui;Souffrance fœtale;Souffrance fœtale;2720;4;390000;8
+C440;25;1;Non;Jour;En urgence;Urbain;Primaire;Oui;Dystocie;Dystocie;3220;3;650000;8
+C441;32;3;Oui;Nuit;En urgence;Urbain;Primaire;Oui;Pré-éclampsie;Pré-éclampsie;2970;3;1125000;8
+C442;15;0;Oui;Nuit;En urgence;Urbain;Secondaire;Non;Souffrance fœtale;Souffrance fœtale;2880;11;240000;6
+C443;21;1;Non;Jour;Programmée;Rural;Aucun;Oui;Souffrance fœtale;Souffrance fœtale;3170;3;375000;9
+C444;18;2;Non;Jour;En urgence;Urbain;Secondaire;Non;Souffrance fœtale;Souffrance fœtale;3580;4;970000;9
+C445;29;3;Oui;Jour;Programmée;Rural;Primaire;Non;Utérus cicatriciel;Utérus cicatriciel;2770;4;245000;9
+C446;;2;Oui;Jour;Programmée;Urbain;Secondaire;Non;Utérus cicatriciel;Présentation anormale;1840;4;1035000;9
+C447;22;1;Non;Nuit;Programmée;Urbain;Secondaire;Oui;Utérus cicatriciel;Utérus cicatriciel;2730;11;730000;10
+C448;32;4;Non;Nuit;Programmée;Rural;Primaire;Oui;Utérus cicatriciel;Utérus cicatriciel;2380;4;1045000;7
+C449;23;1;Oui;Jour;Programmée;Urbain;Supérieur;Oui;Utérus cicatriciel;Souffrance fœtale;3350;3;;10
+C450;24;3;Non;Jour;En urgence;Urbain;Secondaire;Non;Dystocie;Dystocie;2080;4;470000;8
+C451;15;5;Non;Jour;En urgence;Urbain;Aucun;Oui;Non précisé;Utérus cicatriciel;2770;9;560000;7
+C452;26;2;Non;Jour;En urgence;Rural;;Non;Autre;Autre;3050;3;325000;8
+C453;20;1;Non;Jour;En urgence;Rural;Primaire;Oui;Non précisé;Non précisé;2770;7;205000;9
+C454;34;3;Non;Jour;En urgence;Urbain;Secondaire;Oui;Utérus cicatriciel;Utérus cicatriciel;2740;3;870000;7
+C455;28;1;Non;Nuit;En urgence;Rural;Secondaire;Oui;Dystocie;Dystocie;3140;3;575000;6
+C456;28;2;Oui;Jour;En urgence;Rural;Primaire;Oui;Dystocie;Dystocie;3300;7;1365000;9
+C457;38;3;Oui;Jour;En urgence;Urbain;Supérieur;Oui;Utérus cicatriciel;Utérus cicatriciel;2520;7;745000;5
+C458;25;2;Non;Jour;En urgence;Urbain;Secondaire;Oui;Dystocie;Dystocie;2440;4;290000;9
+C459;36;3;Non;Jour;En urgence;Rural;Aucun;Oui;Présentation anormale;Présentation anormale;3630;3;335000;9
+C460;44;0;Oui;Jour;En urgence;Rural;Aucun;Oui;Souffrance fœtale;Souffrance fœtale;3440;4;155000;9
+C461;27;6;Non;Jour;Programmée;Rural;Secondaire;Oui;Souffrance fœtale;Souffrance fœtale;3090;4;180000;10
+C462;23;1;Non;Jour;En urgence;Rural;Aucun;Oui;Présentation anormale;Présentation anormale;1900;4;300000;5
+C463;44;5;Non;Jour;Programmée;Rural;Aucun;Oui;Souffrance fœtale;Autre;3230;5;200000;10
+C464;;2;Non;Nuit;Programmée;Urbain;Supérieur;Non;Dystocie;Souffrance fœtale;2680;5;235000;9
+C465;23;2;Non;Jour;En urgence;Urbain;Aucun;Oui;Souffrance fœtale;Souffrance fœtale;1840;3;575000;6
+C466;19;2;Non;Nuit;En urgence;Urbain;Supérieur;Oui;Dystocie;Dystocie;3940;5;405000;9
+C467;35;3;Oui;Jour;En urgence;Urbain;Aucun;Oui;Utérus cicatriciel;Souffrance fœtale;3150;4;330000;9
+C468;33;4;Non;Jour;En urgence;Urbain;Primaire;Non;Dystocie;Dystocie;;4;620000;9
+C469;17;2;Non;Jour;Programmée;Urbain;Secondaire;Oui;Présentation anormale;Présentation anormale;3230;4;495000;8
+C470;33;1;Non;Nuit;Programmée;Urbain;Primaire;Oui;Dystocie;Dystocie;2810;5;945000;10
+C471;24;1;Non;Jour;En urgence;Rural;Primaire;Oui;Souffrance fœtale;Souffrance fœtale;;3;240000;9
+C472;32;3;Non;Nuit;En urgence;Urbain;Aucun;Non;Dystocie;Dystocie;2930;3;1495000;10
+C473;26;1;Non;Nuit;Programmée;Rural;Aucun;Oui;Utérus cicatriciel;Utérus cicatriciel;2320;5;600000;7
+C474;22;1;Non;Jour;En urgence;Rural;Aucun;Oui;Utérus cicatriciel;Utérus cicatriciel;2990;4;1395000;10
+C475;38;4;Non;Jour;En urgence;Rural;Primaire;Oui;Utérus cicatriciel;Utérus cicatriciel;2930;6;;7
+C476;23;1;Non;Nuit;En urgence;Urbain;Primaire;Non;Présentation anormale;Présentation anormale;3340;5;605000;8
+C477;28;2;Oui;Jour;Programmée;Rural;Aucun;Oui;Utérus cicatriciel;;4060;4;320000;8
+C478;15;2;Non;Jour;En urgence;Rural;Aucun;Oui;Dystocie;Souffrance fœtale;3480;9;1220000;9
+C479;33;0;Non;Nuit;En urgence;Urbain;Primaire;Oui;Présentation anormale;Présentation anormale;3180;5;460000;7
+C480;24;1;Non;Jour;Programmée;Rural;Aucun;Oui;Présentation anormale;Dystocie;2690;5;505000;9
+C481;33;1;Non;Nuit;En urgence;Rural;Aucun;Non;Dystocie;;2390;6;425000;8
+C482;39;3;Oui;Nuit;En urgence;Rural;Aucun;Oui;Non précisé;Non précisé;2840;3;710000;6
+C483;27;1;Non;Jour;Programmée;Rural;;Oui;Présentation anormale;Présentation anormale;2140;4;260000;9
+C484;25;;Oui;Jour;En urgence;Urbain;Supérieur;Oui;Utérus cicatriciel;Utérus cicatriciel;2740;4;745000;9

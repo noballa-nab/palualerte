@@ -29,7 +29,31 @@ function tInv975(df) { let lo = 0, hi = 50; for (let i = 0; i < 100; i++) { cons
 function describe(a) { const v = a.filter(Number.isFinite); const n = v.length; if (!n) return { n: 0 };
   const m = mean(v), s = sd(v), sk = n > 2 ? v.reduce((q, x) => q + ((x - m) / s) ** 3, 0) / n : 0;
   return { n, mean: m, sd: s, median: quantile(v, .5), q1: quantile(v, .25), q3: quantile(v, .75), min: Math.min(...v), max: Math.max(...v), skew: sk }; }
-function wilson(x, n, z = 1.96) { if (!n) return [NaN, NaN]; const p = x / n, d = 1 + z * z / n, c = p + z * z / (2 * n), w = z * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)); return [(c - w) / d, (c + w) / d]; }
+// Test de Shapiro-Wilk : algorithme AS R94 (Royston, 1995), celui de shapiro.test dans R ; 3 ≤ n ≤ 5000
+function shapiroWilk(a) { const x = a.filter(Number.isFinite).sort((p, q) => p - q), n = x.length; if (n < 3 || n > 5000 || x[n - 1] - x[0] < 1e-10) return null;
+  const poly = (c, z) => { let r = c[0]; if (c.length > 1) { let p = z * c[c.length - 1]; for (let j = c.length - 2; j > 0; j--) p = (p + c[j]) * z; r += p; } return r; };
+  const nn2 = Math.floor(n / 2), aa = new Array(nn2 + 1).fill(0);
+  if (n === 3) aa[1] = Math.SQRT1_2;
+  else { const m = [0], an25 = n + 0.25; let summ2 = 0; for (let i = 1; i <= nn2; i++) { m[i] = normInv((i - 0.375) / an25); summ2 += m[i] * m[i]; }
+    summ2 *= 2; const ssumm2 = Math.sqrt(summ2), rsn = 1 / Math.sqrt(n), a1 = poly([0, 0.221157, -0.147981, -2.07119, 4.434685, -2.706056], rsn) - m[1] / ssumm2; let i1, fac;
+    if (n > 5) { i1 = 3; const a2 = -m[2] / ssumm2 + poly([0, 0.042981, -0.293762, -1.752461, 5.682633, -3.582633], rsn); fac = Math.sqrt((summ2 - 2 * m[1] * m[1] - 2 * m[2] * m[2]) / (1 - 2 * a1 * a1 - 2 * a2 * a2)); aa[2] = a2; }
+    else { i1 = 2; fac = Math.sqrt((summ2 - 2 * m[1] * m[1]) / (1 - 2 * a1 * a1)); }
+    aa[1] = a1; for (let i = i1; i <= nn2; i++) aa[i] = -m[i] / fac; }
+  // W = carré de la corrélation entre les coefficients et les valeurs ordonnées (calcul de 1 − W pour la précision)
+  const rg = x[n - 1] - x[0], xs = x.map(v => v / rg), co = x.map((_, i) => i < nn2 ? -aa[i + 1] : i >= n - nn2 ? aa[n - i] : 0), sa = mean(co), sx = mean(xs);
+  let ssa = 0, ssx = 0, sax = 0; for (let i = 0; i < n; i++) { const u = co[i] - sa, v = xs[i] - sx; ssa += u * u; ssx += v * v; sax += u * v; }
+  const r = Math.sqrt(ssa * ssx), w1 = (r - sax) * (r + sax) / (ssa * ssx), W = 1 - w1; let p;
+  if (n === 3) p = Math.max(0, 6 / Math.PI * (Math.asin(Math.sqrt(W)) - Math.PI / 3));
+  else { let y = Math.log(w1), mu, s; const ln = Math.log(n);
+    if (n <= 11) { const g = poly([-2.273, 0.459], n); if (y >= g) return { W, p: 1e-99, n }; y = -Math.log(g - y); mu = poly([0.544, -0.39978, 0.025054, -6.714e-4], n); s = Math.exp(poly([1.3822, -0.77857, 0.062767, -0.0020322], n)); }
+    else { mu = poly([-1.5861, -0.31082, -0.083751, 0.0038915], ln); s = Math.exp(poly([-0.4803, -0.082676, 0.0030302], ln)); }
+    p = normCdf(-(y - mu) / s); }
+  return { W, p, n }; }
+// Nombre de classes d'un histogramme selon la règle de Freedman et Diaconis (1981), comme nclass.FD dans R
+function nclassFD(a) { const x = a.filter(Number.isFinite).map(v => +v.toPrecision(5)), n = x.length; if (!n) return 1; let h = 2 * (quantile(x, .75) - quantile(x, .25));
+  if (h === 0) { let al = 1 / 4; while (h === 0 && (al /= 2) >= 1 / 512) h = (quantile(x, 1 - al) - quantile(x, al)) / (1 - 2 * al); }
+  return h > 0 ? Math.max(1, Math.ceil((Math.max(...x) - Math.min(...x)) / (h * Math.pow(n, -1 / 3)))) : 1; }
+function wilson(x, n, z = 1.959963984540054) { /* z = qnorm(0,975) exact, comme prop.test de R */ if (!n) return [NaN, NaN]; const p = x / n, d = 1 + z * z / n, c = p + z * z / (2 * n), w = z * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)); return [(c - w) / d, (c + w) / d]; }
 
 // Tests
 function chi2Test(tab) { // tab : tableau de lignes de comptages
