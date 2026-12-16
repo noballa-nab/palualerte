@@ -13,6 +13,7 @@
 - Import direct des exports bruts de DHIS2 (format long ou tableau croisé), avec affichage de la correspondance entre éléments de données et variables.
 - Bulletin épidémiologique mensuel automatique (2 pages) : chiffres clés, seuil d'alerte OMS, courbe de 24 mois, situation par unité d'organisation, qualité des données, actions à valider ; export Word, PDF et WhatsApp.
 - Mention vérifiée de la souveraineté des données sur l'accueil, le module district et l'analyse.
+- Corrections après essai sur l'export DHIS2 fictif : étiquette du seuil OMS du bulletin (moyenne + 2 écarts-types, et non 3e quartile) ; titre « Méthodes d'alerte sur la période de validation » et page Méthodes (validation sur 36 mois au plus) ; prévision du mois suivant (médiane, IC 95 %, probabilité de dépasser le seuil, niveau proposé) et actions associées dans le bulletin ; série interrompue : mois proposé au milieu de la série quand aucun mois MILDA n'est indiqué.
 
 ### Priorité 2 des propositions d'amélioration
 - Calculateurs épidémiologiques : tableau 2 × 2 (RR, OR, différence de risques, fractions attribuables, khi-deux, Fisher), test diagnostique (sensibilité, spécificité, valeurs prédictives, rapports de vraisemblance, IC exacts) et courbe ROC (AUC, IC de DeLong, seuil de Youden), méta-analyse (effet fixe, DerSimonian-Laird, I², intervalle de prédiction, test d'Egger, forêt).

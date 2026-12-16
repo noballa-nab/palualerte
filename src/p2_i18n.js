@@ -64,7 +64,7 @@ fr: {
  rLead: "Selon l'architecture retenue, les analyses de référence (SARIMA, algorithme de Farrington flexible, étude de simulation) sont exécutées dans R avec le script analyse_v21.R. Importez ici les fichiers CSV qu'il produit pour les afficher à côté des calculs du navigateur.",
  tabMethodes2: "Méthodes",
  // résultats district
- rDesc: "Description de la série", rQual: "Qualité des données", rFc: "Prévision des trois prochains mois", rAlert: "Niveau d'alerte", rVal: "Validation glissante des prévisions", rMeth: "Méthodes d'alerte sur les 24 derniers mois", rRoc: "Calibration des seuils de décision",
+ rDesc: "Description de la série", rQual: "Qualité des données", rFc: "Prévision des trois prochains mois", rAlert: "Niveau d'alerte", rVal: "Validation glissante des prévisions", rMeth: "Méthodes d'alerte sur la période de validation", rRoc: "Calibration des seuils de décision",
  kNext: "Prévision médiane", kLevel: "Niveau d'alerte proposé", kProb: "Probabilité de dépasser le seuil épidémique", kInc: "Incidence des 12 derniers mois",
  perK: "pour 1 000 habitants", cases: "cas", months: "mois",
  lvNormal: "Normal", lvVigilance: "Vigilance", lvAlerte: "Alerte", lvEpidemie: "Épidémie",
@@ -153,7 +153,7 @@ en: {
  rTitle: "Show results produced by the R script",
  rLead: "Under the chosen architecture, reference analyses (SARIMA, flexible Farrington algorithm, simulation study) run in R with the script analyse_v21.R. Import the CSV files it produces to display them alongside the browser computations.",
  tabMethodes2: "Methods",
- rDesc: "Description of the series", rQual: "Data quality", rFc: "Forecast for the next three months", rAlert: "Alert level", rVal: "Rolling-origin validation of forecasts", rMeth: "Alert methods over the last 24 months", rRoc: "Calibration of decision thresholds",
+ rDesc: "Description of the series", rQual: "Data quality", rFc: "Forecast for the next three months", rAlert: "Alert level", rVal: "Rolling-origin validation of forecasts", rMeth: "Alert methods over the validation period", rRoc: "Calibration of decision thresholds",
  kNext: "Median forecast", kLevel: "Proposed alert level", kProb: "Probability of exceeding the epidemic threshold", kInc: "Incidence over the last 12 months",
  perK: "per 1,000 population", cases: "cases", months: "months",
  lvNormal: "Normal", lvVigilance: "Watch", lvAlerte: "Alert", lvEpidemie: "Epidemic",
