@@ -6,6 +6,7 @@
 - Taille d'échantillon et puissance : proportion, moyenne, deux proportions, deux moyennes (Student non centrale), effet de plan, population finie, non-réponse.
 - Adéquation des modèles dans le rapport du projet : surdispersion, résidus de Pearson, Hosmer-Lemeshow, AUC, événements par variable, Breusch-Pagan, distance de Cook, VIF.
 - Typologie : ACP et classification de Ward, carte des groupes pour les préfectures.
+- Typologie, corrections : axes du plan factoriel élargis (marge de 10 %) pour ne couper ni point ni nom ; couleurs de la légende des cartes imprimées (print-color-adjust) ; corrélations de tous les axes de valeur propre ≥ 1 (critère de Kaiser) ; groupe d'une seule unité signalé comme valeur atypique à vérifier.
 - Différence de différences sur les unités d'un export DHIS2 (binomiale négative à effets fixes, test des tendances avant, script R avec erreurs types par grappes).
 - 18 contrôles supplémentaires contre R (power.prop.test, power.t.test, lmtest, car, prcomp, hclust, glm.nb).
 
