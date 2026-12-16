@@ -63,11 +63,18 @@ function withMethods0(rep, kind, extra) { const fr = LANG === 'fr', keys = { enq
   rep.sections.unshift({ title: L('Méthodes', 'Methods'), blocks: [{ p: txt + (extra ? ' ' + extra : '') }, { p: sw }] });
   const refs = [...new Set(keys.map(k => REFS.find(r => r.startsWith(REFKEY[k]))).filter(Boolean))].sort();
   rep.sections.push({ title: L('Références', 'References'), blocks: [{ ul: refs }] });
-  rep.sections.push(traceSection(kind)); return rep; }
-// Traçabilité : tout ce qu'il faut pour refaire exactement les calculs
-function traceSection(kind) { const fr = LANG === 'fr', rows = [];
-  Object.keys(SRC).filter(k => SRC[k] && SRC[k].ok).forEach(k => rows.push([(fr ? SRC_LABEL : SRC_LABEL_EN)[k] || k, SRC[k].stale ? L('copie de secours', 'backup copy') : L('en direct', 'live'), new Date(SRC[k].date).toISOString().slice(0, 16).replace('T', ' ') + ' UTC', `<span style="word-break:break-all">${String(SRC[k].url || '').replace(/&/g, '&amp;').slice(0, 220)}</span>`]));
-  const par = [[L('Version de l\'outil', 'Tool version'), `PaluAlerte ${CONFIG.version}`], [L('Date du calcul', 'Computation date'), new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC'], [L('Normales climatiques', 'Climate normals'), NORMALS.join('–')], [L('Années de température exclues (Guinée)', 'Excluded temperature years (Guinea)'), TQC_YEARS.join(', ')], [L('Seuils de mois favorables', 'Suitability thresholds'), L('pluie ≥ 80 mm ; 22–32 °C et 18–32 °C', 'rain ≥ 80 mm; 22–32 °C and 18–32 °C')], [L('Graine aléatoire (simulations)', 'Random seed'), '2026'], [L('Pays sélectionné', 'Selected country'), iso3Name(CUR) + ' (' + CUR + ')']];
+  rep.sections.push(traceSection(kind, rep)); return rep; }
+// Traçabilité : tout ce qu'il faut pour refaire exactement les calculs, et seulement ce que l'analyse a réellement utilisé.
+// Sources en ligne, normales climatiques, seuils climatiques et pays : seulement pour les analyses qui interrogent ces sources ;
+// pour un fichier importé : le fichier et les paramètres de l'analyse (rep.traceExtra).
+const TRACE_EXT = ['district', 'note', 'dash', 'tri', 'sp'];
+function traceSection(kind, rep) { const fr = LANG === 'fr', rows = [], ext = TRACE_EXT.includes(kind);
+  if (ext) Object.keys(SRC).filter(k => SRC[k] && SRC[k].ok).forEach(k => rows.push([(fr ? SRC_LABEL : SRC_LABEL_EN)[k] || k, SRC[k].stale ? L('copie de secours', 'backup copy') : L('en direct', 'live'), new Date(SRC[k].date).toISOString().slice(0, 16).replace('T', ' ') + ' UTC', `<span style="word-break:break-all">${String(SRC[k].url || '').replace(/&/g, '&amp;').slice(0, 220)}</span>`]));
+  const par = [[L('Version de l\'outil', 'Tool version'), `PaluAlerte ${CONFIG.version}`], [L('Date du calcul', 'Computation date'), new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC']], clim = [[L('Normales climatiques', 'Climate normals'), NORMALS.join('–')], [L('Années de température exclues (Guinée)', 'Excluded temperature years (Guinea)'), TQC_YEARS.join(', ')], [L('Seuils de mois favorables', 'Suitability thresholds'), L('pluie ≥ 80 mm ; 22–32 °C et 18–32 °C', 'rain ≥ 80 mm; 22–32 °C and 18–32 °C')], [L('Pays sélectionné', 'Selected country'), iso3Name(CUR) + ' (' + CUR + ')']];
+  const F = ['enquete', 'serie', 'zone'].includes(kind) && typeof DS !== 'undefined' && DS ? DS : kind === 'projet' && typeof PRJ !== 'undefined' && PRJ.data ? PRJ.data : null;
+  if (F) par.push([L('Fichier analysé', 'File analysed'), `${esc(F.name)} (${fmt(F.n, 0)} ${L('lignes ; ', 'rows; ')}${F.cols.length} ${L('colonnes', 'columns')})`]);
+  if (rep && rep.traceExtra) par.push(...rep.traceExtra); if (ext) par.push(...clim);
+  if (ext || ['zone', 'projet'].includes(kind)) par.push([L('Graine aléatoire (simulations)', 'Random seed'), '2026']);
   if (kind === 'district' && typeof D !== 'undefined' && D) par.push([L('Seuils de vigilance et d\'alerte', 'Watch and alert cut-offs'), `${fmt(D.cutV, 2)} ; ${fmt(D.cutA, 2)}${D.calib ? L(' (calibrés)', ' (calibrated)') : ''}`]);
   const blocks = [{ table: { caption: L('Paramètres du calcul', 'Computation parameters'), head: [L('Paramètre', 'Parameter'), L('Valeur', 'Value')], rows: par } }];
   if (rows.length) blocks.push({ table: { caption: L('Sources interrogées', 'Sources queried'), head: [L('Source', 'Source'), L('Mode', 'Mode'), L('Récupérée le', 'Retrieved'), L('Adresse exacte', 'Exact address')], rows, note: L('Le code source de PaluAlerte et ses tests de validation contre R sont publiés (voir À propos) : ces informations suffisent à reproduire les résultats.', 'The PaluAlerte source code and its validation tests against R are published (see About): this information is enough to reproduce the results.') } });

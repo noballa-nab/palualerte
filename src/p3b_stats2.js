@@ -27,6 +27,8 @@ const fSf = (f, d1, d2) => f <= 0 ? 1 : ibeta(d2 / (d2 + d1 * f), d2 / 2, d1 / 2
 function fQuant(p, d1, d2) { if (!(p > 0 && p < 1)) return NaN; let lo = 0, hi = 1; while (1 - fSf(hi, d1, d2) < p && hi < 1e8) { lo = hi; hi *= 2; }
   for (let i = 0; i < 200; i++) { const m = (lo + hi) / 2; if (1 - fSf(m, d1, d2) < p) lo = m; else hi = m; if (hi - lo < 1e-13 * Math.max(1, hi)) break; } return (lo + hi) / 2; }
 // IC 95 % de l'alpha de Cronbach (Feldt, Woodruff et Salih, 1987) : (1 − α) / (1 − a) suit une loi F(n − 1, (n − 1)(k − 1))
+// Montants (valeurs entières, au moins 1 000 en valeur absolue : francs, grammes…) : sans décimales dans les tableaux ; sinon d décimales
+function amtDec(x, d) { const v = (x || []).filter(Number.isFinite); if (!v.length || !v.every(Number.isInteger)) return d; let m = 0; for (const a of v) m = Math.max(m, Math.abs(a)); return m >= 1000 ? 0 : d; }
 function alphaFeldt(a, n, k, conf = 0.95) { const d1 = n - 1, d2 = (n - 1) * (k - 1), q = (1 - conf) / 2; if (!(d1 > 0 && d2 > 0) || !Number.isFinite(a)) return [NaN, NaN];
   return [1 - (1 - a) * fQuant(1 - q, d1, d2), 1 - (1 - a) * fQuant(q, d1, d2)]; }
 function tInv975(df) { let lo = 0, hi = 50; for (let i = 0; i < 100; i++) { const m = (lo + hi) / 2; if (tSf2(m, df) > 0.05) lo = m; else hi = m; } return (lo + hi) / 2; }

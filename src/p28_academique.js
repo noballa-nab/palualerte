@@ -18,7 +18,7 @@ Object.assign(REFKEY, { shapiro: 'Shapiro SS', royston: 'Royston P', freedman: '
 /* ===== Réglages (mémorisés dans le navigateur) ===== */
 const ACAD_KEY = 'palu_acad';
 const ACAD = (() => { let s = {}; try { s = JSON.parse(localStorage.getItem(ACAD_KEY) || '{}'); } catch (e) { } const A = Object.assign({ mode: 'article', chap: '', t0: 1, f0: 1, src: '' }, s);
-  ['pt', 'lab', 'ord', 'multi', 'titles'].forEach(k => { if (!A[k] || typeof A[k] !== 'object') A[k] = {}; }); return A; })();
+  ['pt', 'lab', 'ord', 'multi', 'titles', 'vlab', 'xls'].forEach(k => { if (!A[k] || typeof A[k] !== 'object') A[k] = {}; }); return A; })();
 const acadSave = () => { try { localStorage.setItem(ACAD_KEY, JSON.stringify(ACAD)); } catch (e) { } };
 let ACAD_GEN = 0; const ACAD_OPEN = new Set();
 
@@ -39,6 +39,11 @@ const aFilled = v => !isMiss(v) && String(v).trim() !== '';
 
 /* ===== Libellés des variables (modifiables ; repris du dictionnaire s'il existe) ===== */
 const acadLab = c => (ACAD.lab[norm(c.key)] || '').trim() || c._defLab || c.name;
+// Libellés des modalités (modifiables ; repris de la feuille « choices » d'un formulaire XLSForm Kobo s'il est importé)
+const acadVal = (c, v) => { const m = c && ACAD.vlab[norm(c.key)], s = String(v); return (m && String(m[s] || '').trim()) || s; };
+// Choix multiple : libellé de la question et de chacune de ses options
+const acadMQ = g => g.col ? acadLab(g.col) : (ACAD.lab[norm(g.key)] || '').trim() || g.name;
+const acadMOpt = (g, opt) => g.kind === 'b' ? ((g.optCol && g.optCol[opt] && (ACAD.lab[norm(g.optCol[opt].key)] || '').trim()) || acadVal({ key: g.key }, opt)) : acadVal(g.col, opt);
 
 /* ===== Graphiques des points ===== */
 const acadFigBox = (id, h) => `<div class="chart" style="height:${h}px"><canvas id="${id}"></canvas></div>`;
@@ -83,10 +88,10 @@ function ptDescQual(c, o = {}) { const fr = aFr(), S = o.svy || null, raw = c.ra
   let mods = Object.keys(cnt).sort((a, b) => (aIsOther(a) - aIsOther(b)) || (cnt[b] - cnt[a]) || a.localeCompare(b, LANG)); const all = mods.slice(), OTH = L('Autres modalités', 'Other categories'); let keep = null;
   if (mods.length > 16) { keep = new Set(mods.filter(m => !aIsOther(m)).slice(0, 15)); mods = [...keep, OTH]; }
   const inM = (i, m) => { const k = String(raw[i]).trim(); return m === OTH ? !keep.has(k) : k === m; };
-  const st = mods.map(m => Object.assign({ m }, acadProp(ids, i => inM(i, m), S)));
-  const name = esc(acadLab(c)), rows = st.map(q => [esc(q.m), fmt(q.n, 0), fmt(100 * q.p, 1), aCI(q.lo, q.hi, 1, ' – ')]).concat([[`<b>${L('Total', 'Total')}</b>`, `<b>${fmt(N, 0)}</b>`, `<b>${fmt(100, 1)}</b>`, '']]);
+  const st = mods.map(m => Object.assign({ m, raw: m }, acadProp(ids, i => inM(i, m), S))); st.forEach(q => { if (q.m !== OTH) q.m = acadVal(c, q.m); });
+  const name = esc(o.nm || acadLab(c)), rows = st.map(q => [esc(q.m), fmt(q.n, 0), fmt(100 * q.p, 1), aCI(q.lo, q.hi, 1, ' – ')]).concat([[`<b>${L('Total', 'Total')}</b>`, `<b>${fmt(N, 0)}</b>`, `<b>${fmt(100, 1)}</b>`, '']]);
   const note = [acadPctNote(S), L('Les pourcentages peuvent ne pas totaliser 100 en raison des arrondis.', 'Percentages may not total 100 because of rounding.'), acadMissNote(nMiss), keep ? L(`${Object.keys(cnt).length - keep.size} modalités peu fréquentes regroupées.`, `${Object.keys(cnt).length - keep.size} infrequent categories grouped.`) : ''].filter(Boolean).join(' ');
-  const top = st.filter(q => q.m !== OTH && !aIsOther(q.m)).sort((a, b) => b.p - a.p), t1 = top[0], t2 = top[1]; let r1;
+  const top = st.filter(q => q.raw !== OTH && !aIsOther(q.raw)).sort((a, b) => b.p - a.p), t1 = top[0], t2 = top[1]; let r1;
   if (!t1) r1 = L(`Aucune modalité informative n'a été relevée pour ${aQ(name)}.`, `No informative category was recorded for ${aQ(name)}.`);
   else if (st.length === 1) r1 = L(`Toutes les observations renseignées (n = ${fmt(N, 0)}) présentaient la modalité ${aQ(esc(t1.m))} pour ${aQ(name)}.`, `All observations with data (n = ${fmt(N, 0)}) had the category ${aQ(esc(t1.m))} for ${aQ(name)}.`);
   else if (t2 && Math.abs(t1.p - t2.p) < 1e-12) r1 = L(`Pour ${aQ(name)}, les modalités ${aQ(esc(t1.m))} et ${aQ(esc(t2.m))} étaient les plus fréquentes (${aPc(t1.p)} chacune).`, `For ${aQ(name)}, the categories ${aQ(esc(t1.m))} and ${aQ(esc(t2.m))} were the most frequent (${aPc(t1.p)} each).`);
@@ -94,7 +99,7 @@ function ptDescQual(c, o = {}) { const fr = aFr(), S = o.svy || null, raw = c.ra
   const id = (o.pre || 'ac') + '_q_' + norm(c.key), cap = `${L('Répartition selon', 'Distribution by')} ${aQ(name)} (n = ${fmt(N, 0)})`;
   return acadPoint({ id: (o.pre || 'ac') + ':' + c.key, titre: o.titre || name, level: o.level || 3, resultats: [r1], def: mods.length <= 6 ? 'table' : 'fig',
     table: { caption: cap, head: [name, 'n', '%', L('IC 95 %', '95% CI')], rows, note },
-    fig: { id, caption: cap, html: acadFigBox(id, Math.max(150, 30 * st.length + 70)), make: () => acadBarH(id, st, acadLab(c)) },
+    fig: { id, caption: cap, html: acadFigBox(id, Math.max(150, 30 * st.length + 70)), make: () => acadBarH(id, st, o.nm || acadLab(c)) },
     ord: all.length >= 2 && all.length <= 15 ? { k: norm(c.key), levels: all, on: false } : null,
     procs: [S ? 'freqSvy' : 'freq'], refs: [S ? 'lumley' : 'wilson'] }); }
 
@@ -111,7 +116,7 @@ function acadOrd(c) { const k = norm(c.key), ov = ACAD.ord[k]; if (ov && ov.on =
   return { levels, lab, k }; }
 function ptDescOrd(c, info, o = {}) { const fr = aFr(), S = o.svy || null, { levels, lab } = info, ids = acadIds(lab.map(v => v === null ? '' : v), S).filter(i => levels.includes(lab[i])), N = ids.length; if (!N) return null;
   const nMiss = lab.length - N, k = levels.length, st = levels.map(m => Object.assign({ m }, acadProp(ids, i => lab[i] === m, S)));
-  let cum = 0; st.forEach(q => { cum += q.p; q.cum = cum; });
+  let cum = 0; st.forEach(q => { cum += q.p; q.cum = cum; q.m = acadVal(c, q.m); });
   const name = esc(acadLab(c)), rows = st.map(q => [esc(q.m), fmt(q.n, 0), fmt(100 * q.p, 1), aCI(q.lo, q.hi, 1, ' – '), fmt(100 * Math.min(q.cum, 1), 1)]).concat([[`<b>${L('Total', 'Total')}</b>`, `<b>${fmt(N, 0)}</b>`, `<b>${fmt(100, 1)}</b>`, '', '']]);
   const mode = st.reduce((b, q) => q.p > b.p ? q : b, st[0]), med = st.find(q => q.cum >= 0.5 - 1e-12) || st[k - 1], topL = k >= 4 ? st.slice(-2) : st.slice(-1), pTop = topL.reduce((s, q) => s + q.p, 0);
   const topTxt = topL.length === 2 ? aOr(esc(topL[0].m), esc(topL[1].m)) : aQ(esc(topL[0].m));
@@ -132,15 +137,15 @@ function acadIsMultiAuto(raw) { const v = raw.filter(aFilled).map(x => String(x)
   return multi >= 2 && toks.size >= 2 && toks.size <= 40 && alone.size >= 2 && !(typeof likertOf === 'function' && likertOf(raw)); }
 function acadMultiGroups(cols) { const used = new Set(), byKey = {}, G = {};
   cols.forEach(c => { const m = String(c.name).match(/^(.+?)\s*\/\s*([^\/]+)$/); if (m && c.raw.every(v => !aFilled(v) || MC_BOOL.test(String(v).trim()))) (G[m[1]] = G[m[1]] || []).push({ c, opt: m[2].trim() }); });
-  Object.entries(G).forEach(([q, mem]) => { if (mem.length < 2) return; const g = { key: 'mc_' + norm(q), name: q, kind: 'b', n: mem[0].c.raw.length, opts: mem.map(x => x.opt),
+  Object.entries(G).forEach(([q, mem]) => { if (mem.length < 2) return; const g = { key: 'mc_' + norm(q), name: q, kind: 'b', n: mem[0].c.raw.length, opts: mem.map(x => x.opt), optCol: Object.fromEntries(mem.map(x => [x.opt, x.c])),
       sets: mem[0].c.raw.map((_, i) => mem.some(x => aFilled(x.c.raw[i])) ? new Set(mem.filter(x => MC_TRUE.test(String(x.c.raw[i]).trim())).map(x => x.opt)) : null) };
     mem.forEach(x => { used.add(x.c.key); byKey[x.c.key] = g; }); cols.filter(c => String(c.name).trim() === q).forEach(c => { used.add(c.key); byKey[c.key] = g; }); });
   cols.forEach(c => { if (used.has(c.key) || !['cat', 'text'].includes(c.type)) return; const dec = ACAD.multi[norm(c.key)]; if (dec === false || !(dec === true || acadIsMultiAuto(c.raw))) return;
     const sets = c.raw.map(v => aFilled(v) ? new Set(String(v).trim().split(/[\s,;]+/).filter(Boolean)) : null), opts = [...new Set(sets.filter(Boolean).flatMap(s => [...s]))];
     const g = { key: c.key, col: c, name: null, kind: dec === true ? 'c' : 'a', n: c.raw.length, opts, sets }; used.add(c.key); byKey[c.key] = g; });
   return { used, byKey }; }
-function ptDescMulti(g, o = {}) { const fr = aFr(), name = esc(g.col ? acadLab(g.col) : g.name), ids = g.sets.map((s, i) => s ? i : -1).filter(i => i >= 0), N = ids.length; if (!N) return null;
-  const st = g.opts.map(m => { const n = ids.filter(i => g.sets[i].has(m)).length, [lo, hi] = wilson(n, N); return { m, n, p: n / N, lo, hi }; }).sort((a, b) => b.n - a.n || a.m.localeCompare(b.m)), C = st.reduce((s, q) => s + q.n, 0);
+function ptDescMulti(g, o = {}) { const fr = aFr(), name = esc(acadMQ(g)), ids = g.sets.map((s, i) => s ? i : -1).filter(i => i >= 0), N = ids.length; if (!N) return null;
+  const st = g.opts.map(m => { const n = ids.filter(i => g.sets[i].has(m)).length, [lo, hi] = wilson(n, N); return { m: acadMOpt(g, m), n, p: n / N, lo, hi }; }).sort((a, b) => b.n - a.n || a.m.localeCompare(b.m)), C = st.reduce((s, q) => s + q.n, 0);
   const rows = st.map(q => [esc(q.m), fmt(q.n, 0), fmt(100 * q.p, 1), aCI(q.lo, q.hi, 1, ' – ')]).concat([[`<b>${L('Total des citations', 'Total mentions')}</b>`, `<b>${fmt(C, 0)}</b>`, '', '']]);
   const t1 = st[0], r1 = fr ? `Pour ${aQ(name)}, les ${fmt(N, 0)} répondants ont donné ${fmt(C, 0)} réponses ; l'option la plus citée était ${aQ(esc(t1.m))} (${aPc(t1.p)} des répondants ; IC 95 % : ${aCI(t1.lo, t1.hi)})${st[1] ? `, suivie de ${aQ(esc(st[1].m))} (${aPc(st[1].p)})` : ''}.`
     : `For ${aQ(name)}, the ${fmt(N, 0)} respondents gave ${fmt(C, 0)} answers; the most cited option was ${aQ(esc(t1.m))} (${aPc(t1.p)} of respondents; 95% CI: ${aCI(t1.lo, t1.hi)})${st[1] ? `, followed by ${aQ(esc(st[1].m))} (${aPc(st[1].p)})` : ''}.`;
@@ -148,7 +153,7 @@ function ptDescMulti(g, o = {}) { const fr = aFr(), name = esc(g.col ? acadLab(g
   const id = (o.pre || 'ac') + '_m_' + norm(g.key), cap = `${L('Réponses à la question à choix multiple', 'Answers to the multiple-choice question')} ${aQ(name)} (n = ${fmt(N, 0)} ${L('répondants', 'respondents')})`;
   return acadPoint({ id: (o.pre || 'ac') + ':' + g.key, titre: o.titre || name, level: o.level || 3, resultats: [r1], def: st.length <= 6 ? 'table' : 'fig',
     table: { caption: cap, head: [L('Option', 'Option'), 'n', L('% des répondants', '% of respondents'), L('IC 95 %', '95% CI')], rows, note },
-    fig: { id, caption: cap, html: acadFigBox(id, Math.max(150, 30 * st.length + 70)), make: () => acadBarH(id, st, g.col ? acadLab(g.col) : g.name) },
+    fig: { id, caption: cap, html: acadFigBox(id, Math.max(150, 30 * st.length + 70)), make: () => acadBarH(id, st, acadMQ(g)) },
     procs: ['multi'], refs: ['wilson'] }); }
 
 // § 5.4 Variable quantitative : moyenne ± ET si |asymétrie| ≤ 1, sinon médiane [EIQ] ; Shapiro-Wilk si n ≤ 5 000 ;
@@ -156,7 +161,7 @@ function ptDescMulti(g, o = {}) { const fr = aFr(), name = esc(g.col ? acadLab(g
 function ptDescQuant(c, o = {}) { const fr = aFr(), x = c.raw.map(numv).filter(Number.isFinite), N = x.length, nMiss = c.raw.length - N; if (N < 3) return null;
   const d = describe(x), dd = aDec(x), sym = Math.abs(d.skew) <= 1, sw = N <= 5000 ? shapiroWilk(x) : null, k = Math.min(60, nclassFD(x)), rawName = acadLab(c), name = esc(rawName);
   const isInt = x.every(Number.isInteger) && d.max - d.min <= 20 && d.max > d.min;
-  const fq = v => fmt(v, Math.abs(v * Math.pow(10, dd) - Math.round(v * Math.pow(10, dd))) < 1e-9 ? dd : dd + 1), fm = v => fmt(v, dd + 1), sk = fmt(d.skew, 2);
+  const amt = amtDec(x, 1) === 0, fq = v => fmt(v, amt ? 0 : Math.abs(v * Math.pow(10, dd) - Math.round(v * Math.pow(10, dd))) < 1e-9 ? dd : dd + 1), fm = v => fmt(v, amt ? 0 : dd + 1), sk = fmt(d.skew, 2);
   const swTxt = sw ? (fr ? `test de Shapiro-Wilk : W = ${fmt(sw.W, 3)} ; ${aP(sw.p)}` : `Shapiro-Wilk test: W = ${fmt(sw.W, 3)}; ${aP(sw.p)}`) : '';
   const r1 = sym ? (fr ? `Pour ${aQ(name)}, la moyenne était de ${fm(d.mean)} (écart-type : ${fm(d.sd)} ; étendue : ${fq(d.min)}–${fq(d.max)} ; n = ${fmt(N, 0)}).` : `For ${aQ(name)}, the mean was ${fm(d.mean)} (standard deviation: ${fm(d.sd)}; range: ${fq(d.min)}–${fq(d.max)}; n = ${fmt(N, 0)}).`)
     : (fr ? `Pour ${aQ(name)}, la médiane était de ${fq(d.median)} (EIQ : ${fq(d.q1)}–${fq(d.q3)} ; étendue : ${fq(d.min)}–${fq(d.max)} ; n = ${fmt(N, 0)}).` : `For ${aQ(name)}, the median was ${fq(d.median)} (IQR: ${fq(d.q1)}–${fq(d.q3)}; range: ${fq(d.min)}–${fq(d.max)}; n = ${fmt(N, 0)}).`);
@@ -165,7 +170,7 @@ function ptDescQuant(c, o = {}) { const fr = aFr(), x = c.raw.map(numv).filter(N
   else r2 = sw.p < 0.05 ? L(`La distribution était asymétrique (coefficient d'asymétrie : ${sk}) et s'écartait de la loi normale (${swTxt}).`, `The distribution was skewed (skewness: ${sk}) and departed from normality (${swTxt}).`) : L(`La distribution était asymétrique (coefficient d'asymétrie : ${sk}) ; le test de Shapiro-Wilk, peu puissant sur de petits effectifs, ne mettait pas en évidence d'écart à la loi normale (${swTxt}).`, `The distribution was skewed (skewness: ${sk}); the Shapiro-Wilk test, which has little power in small samples, did not detect a departure from normality (${swTxt}).`);
   const id = (o.pre || 'ac') + '_n_' + norm(c.key), cap = `${L('Description de', 'Description of')} ${aQ(name)} (n = ${fmt(N, 0)})`;
   const fcap = isInt ? `${L('Répartition de', 'Distribution of')} ${aQ(name)} ${L('par valeur', 'by value')} (n = ${fmt(N, 0)}) ; ${L('en foncé : médiane', 'dark bar: median')} (${fq(d.median)})` : `${L('Distribution de', 'Distribution of')} ${aQ(name)} (n = ${fmt(N, 0)})${L(' ; classes de Freedman-Diaconis', '; Freedman-Diaconis bins')}`;
-  const note = [L('ET : écart-type ; EIQ : écart interquartile.', 'SD: standard deviation; IQR: interquartile range.'), sw ? L('Normalité : test de Shapiro-Wilk (W et valeur p).', 'Normality: Shapiro-Wilk test (W and p value).') : '', acadMissNote(nMiss), o.svy ? L('Description non pondérée.', 'Unweighted description.') : ''].filter(Boolean).join(' ');
+  const note = [L('ET : écart-type ; EIQ : écart interquartile.', 'SD: standard deviation; IQR: interquartile range.'), amt ? L('Montants arrondis à l\'unité.', 'Amounts rounded to the unit.') : '', sw ? L('Normalité : test de Shapiro-Wilk (W et valeur p).', 'Normality: Shapiro-Wilk test (W and p value).') : '', acadMissNote(nMiss), o.svy ? L('Description non pondérée.', 'Unweighted description.') : ''].filter(Boolean).join(' ');
   return acadPoint({ id: (o.pre || 'ac') + ':' + c.key, titre: o.titre || name, level: o.level || 3, resultats: [r1, r2], def: 'fig',
     table: { caption: cap, head: [L('Variable', 'Variable'), 'n', L('Moyenne (ET)', 'Mean (SD)'), L('Médiane [EIQ]', 'Median [IQR]'), L('Min–max', 'Min–max'), L('Asymétrie', 'Skewness'), 'Shapiro-Wilk'],
       rows: [[name, fmt(N, 0), `${fm(d.mean)} (${fm(d.sd)})`, `${fq(d.median)} [${fq(d.q1)}–${fq(d.q3)}]`, `${fq(d.min)}–${fq(d.max)}`, sk, sw ? `W = ${fmt(sw.W, 3)}${aSemi()}${aP(sw.p)}` : '–']], note },
@@ -193,8 +198,12 @@ function ptScale(e, D, o = {}) { const cr = e.cr; if (!cr) return null; const fr
 
 /* ===== Points descriptifs d'une liste de colonnes ===== */
 function acadDescPoints(cols, o = {}) { const MG = acadMultiGroups(cols), pts = [], done = new Set();
+  const YS = L(' (variable dépendante)', ' (outcome)');
   cols.forEach(c => { let p = null;
-    if (MG.used.has(c.key)) { const g = MG.byKey[c.key]; if (!g || done.has(g.key)) return; done.add(g.key); p = ptDescMulti(g, o); }
+    if (MG.used.has(c.key)) { const g = MG.byKey[c.key];
+      if (g && g.kind === 'b' && o.yKey === c.key) { const opt = Object.keys(g.optCol).find(k => g.optCol[k] === c), nm = acadMQ(g) + ' : ' + acadMOpt(g, opt), py = ptDescQual(c, Object.assign({}, o, { nm, titre: esc(nm) + YS }));
+        if (py) pts.push(py); }
+      if (!g || done.has(g.key)) return; done.add(g.key); const pm = ptDescMulti(g, o); if (pm) pts.push(pm); return; }
     else if (['num', 'count', 'pop', 'year'].includes(c.type)) p = ptDescQuant(c, o);
     else { const oi = acadOrd(c); p = oi ? ptDescOrd(c, oi, o) : ptDescQual(c, o); }
     if (p) { if (o.yKey && c.key === o.yKey) p.titre += L(' (variable dépendante)', ' (outcome)'); pts.push(p); } });
@@ -235,10 +244,10 @@ function acadDict(cols, typeLab, n) { const MG = acadMultiGroups(cols);
   return { caption: L('Dictionnaire des variables analysées', 'Dictionary of the variables analysed'), head: [L('Variable', 'Variable'), L('Libellé', 'Label'), L('Type', 'Type'), L('Modalités ou étendue', 'Categories or range'), L('Manquants', 'Missing')],
     rows: cols.map(c => { const raw = c.raw.filter(aFilled), g = MG.byKey[c.key], oi = !g && !['num', 'count', 'pop', 'year'].includes(c.type) ? acadOrd(c) : null; let mod, ty = typeLab(c);
       const list = u => u.length > 6 ? u.slice(0, 6).map(esc).join(', ') + L(`… (${u.length} modalités)`, `… (${u.length} categories)`) : u.map(esc).join(', ');
-      if (g && g.kind !== 'b') { mod = list(g.opts); ty = L('Choix multiple', 'Multiple choice'); }
-      else if (oi) { mod = oi.levels.map(esc).join(' < '); ty = L('Ordinale', 'Ordinal'); }
+      if (g && g.kind !== 'b') { mod = list(g.opts.map(v => acadMOpt(g, v))); ty = L('Choix multiple', 'Multiple choice'); }
+      else if (oi) { mod = oi.levels.map(v => esc(acadVal(c, v))).join(' < '); ty = L('Ordinale', 'Ordinal'); }
       else if (['num', 'count', 'pop', 'year'].includes(c.type)) { const x = raw.map(numv).filter(Number.isFinite); mod = x.length ? `${fmt(Math.min(...x), aDec(x))} – ${fmt(Math.max(...x), aDec(x))}` : '–'; }
-      else mod = list([...new Set(raw.map(v => String(v).trim()))]);
+      else mod = list([...new Set(raw.map(v => String(v).trim()))].map(v => acadVal(c, v)));
       if (g && g.kind === 'b') ty += L(' (option d\'un choix multiple)', ' (option of a multiple choice)');
       const lb = acadLab(c); return [esc(c.name), lb === c.name ? '–' : esc(lb), ty, mod, aPc((c.raw.length - raw.length) / (n || c.raw.length || 1))]; }),
     note: L('Manquants : part des observations sans valeur pour la variable. Libellés modifiables dans la barre « Format académique ».', 'Missing: share of observations without a value. Labels can be edited in the "Academic format" bar.') }; }
@@ -273,16 +282,39 @@ function acadRefresh(rep, early) { if (!rep || !rep.academic) return rep; ACAD_G
 const ACAD_REPS = {}; let ACAD_RID = 0;
 const acadReg = rep => { const id = ++ACAD_RID; ACAD_REPS[id] = rep; return id; };
 const acadDet = (key, sum, body, cls = '') => `<details class="acDet noprint ${cls}" data-open="${esc(key)}"${ACAD_OPEN.has(key) ? ' open' : ''}><summary>${sum}</summary>${body}</details>`;
-// Libellés des variables et déclaration des questions à choix multiple
+// Libellés des variables et des modalités, déclaration des questions à choix multiple, import d'un formulaire XLSForm (Kobo)
+function acadValsOf(c, MG) { const g = MG.byKey[c.key]; if (g && g.kind !== 'b') return g.opts; if (g || !['bin', 'cat', 'ord', 'text'].includes(c.type)) return null;
+  const u = [...new Set(c.raw.filter(aFilled).map(v => String(v).trim()))]; return u.length >= 2 && u.length <= 30 ? u : null; }
 function acadVarsHTML(rep) { const V = rep.acadVars || []; if (!V.length) return ''; const MG = acadMultiGroups(V);
-  const rows = V.map(c => { const k = norm(c.key), canM = ['cat', 'text'].includes(c.type), isM = MG.byKey[c.key] && MG.byKey[c.key].kind !== 'b';
-    return `<tr><td>${esc(c.name)}</td><td><input class="acLab" data-k="${esc(k)}" type="text" style="width:100%;min-width:220px" value="${esc((ACAD.lab[k] || '').trim() || c._defLab || '')}" placeholder="${esc(c.name)}"></td><td style="text-align:center">${canM ? `<input class="acMulti" data-k="${esc(k)}" type="checkbox"${isM ? ' checked' : ''}>` : (MG.byKey[c.key] ? '✓' : '')}</td></tr>`; }).join('');
-  return acadDet('vars', `${L('Variables : libellés et choix multiples', 'Variables: labels and multiple choice')} (${V.length})`,
-    `<p class="cap">${L('Le libellé remplace le nom de la variable dans les titres, les phrases, les tableaux et les figures. Cochez « choix multiple » pour une colonne dont les réponses sont plusieurs codes séparés par des espaces (Kobo select_multiple) ; les colonnes « question/option » sont regroupées automatiquement.', 'The label replaces the variable name in titles, sentences, tables and figures. Tick "multiple choice" for a column whose answers are several space-separated codes (Kobo select_multiple); "question/option" columns are grouped automatically.')}</p>
+  const rows = V.map(c => { const k = norm(c.key), canM = ['cat', 'text'].includes(c.type), isM = MG.byKey[c.key] && MG.byKey[c.key].kind !== 'b', vals = acadValsOf(c, MG), m = ACAD.vlab[k] || {};
+    const sub = vals ? `<tr class="acValRow"><td></td><td colspan="2">${acadDet('vl:' + k, `${L('Libellés des modalités', 'Category labels')} (${vals.length})`,
+      `<div class="acValGrid">${vals.map(v => `<label><span>${esc(v)}</span><input class="acVal" data-k="${esc(k)}" data-v="${esc(v)}" type="text" value="${esc(m[v] || '')}" placeholder="${esc(v)}"></label>`).join('')}</div>`)}</td></tr>` : '';
+    return `<tr><td>${esc(c.name)}</td><td><input class="acLab" data-k="${esc(k)}" type="text" style="width:100%;min-width:220px" value="${esc((ACAD.lab[k] || '').trim() || c._defLab || '')}" placeholder="${esc(c.name)}"></td><td style="text-align:center">${canM ? `<input class="acMulti" data-k="${esc(k)}" type="checkbox"${isM ? ' checked' : ''}>` : (MG.byKey[c.key] ? '✓' : '')}</td></tr>${sub}`; }).join('');
+  const X = ACAD.xls && ACAD.xls.name ? `<span class="cap" style="margin:0">${L('Formulaire importé', 'Form imported')} : ${esc(ACAD.xls.name)} (${fmt(ACAD.xls.nv || 0, 0)} ${L('libellés de variables', 'variable labels')}, ${fmt(ACAD.xls.nm || 0, 0)} ${L('libellés de modalités', 'category labels')})</span>` : '';
+  return acadDet('vars', `${L('Variables : libellés, modalités et choix multiples', 'Variables: labels, categories and multiple choice')} (${V.length})`,
+    `<p class="cap">${L('Le libellé remplace le nom de la variable, et le libellé d\'une modalité remplace son code, dans les titres, les phrases, les tableaux et les figures. Cochez « choix multiple » pour une colonne dont les réponses sont plusieurs codes séparés par des espaces (Kobo select_multiple) ; les colonnes « question/option » sont regroupées automatiquement.', 'The label replaces the variable name, and a category label replaces its code, in titles, sentences, tables and figures. Tick "multiple choice" for a column whose answers are several space-separated codes (Kobo select_multiple); "question/option" columns are grouped automatically.')}</p>
+     <div class="row" style="gap:8px;margin:4px 0 8px"><label class="b">${L('Importer un formulaire XLSForm (Kobo)…', 'Import an XLSForm (Kobo)…')}<input class="acXls" type="file" accept=".xlsx,.xls" style="display:none"></label><span class="status acXlsSt"></span>${X}</div>
+     <p class="cap" style="margin-top:0">${L('Les feuilles « survey » et « choices » du formulaire donnent les libellés des questions et des modalités (colonne label en français ou en anglais selon la langue choisie). Le fichier est lu dans votre navigateur ; rien n\'est envoyé.', 'The "survey" and "choices" sheets give the question and category labels (label column in French or English according to the chosen language). The file is read in your browser; nothing is uploaded.')}</p>
      <div class="tw"><table><thead><tr><th>${L('Variable', 'Variable')}</th><th>${L('Libellé', 'Label')}</th><th>${L('Choix multiple', 'Multiple choice')}</th></tr></thead><tbody>${rows}</tbody></table></div>`); }
+// Lecture d'un formulaire XLSForm : feuille survey (type « select_one liste », name, label) et feuille choices (list_name, name, label)
+async function acadImportXLSForm(file, V) { await loadLib('xlsx'); const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+  const sheet = n => { const s = wb.SheetNames.find(x => x.trim().toLowerCase() === n); return s ? XLSX.utils.sheet_to_json(wb.Sheets[s], { defval: '' }) : null; };
+  const S = sheet('survey'), C = sheet('choices'); if (!S || !S.length) throw new Error(L('Feuille « survey » introuvable : ce fichier n\'est pas un formulaire XLSForm.', 'No "survey" sheet: this file is not an XLSForm.'));
+  const keyOf = (rows, re) => Object.keys((rows && rows[0]) || {}).find(k => re.test(k.trim()));
+  const labKey = rows => { const ks = Object.keys((rows && rows[0]) || {}).filter(k => /^label(\s*::.*)?$/i.test(k.trim())), want = aFr() ? /fran|french|\(fr\)|::\s*fr\b/i : /engl|\(en\)|::\s*en\b/i; return ks.find(k => want.test(k)) || ks.find(k => k.trim().toLowerCase() === 'label') || ks[0]; };
+  const clean = s => String(s || '').replace(/<[^>]*>/g, '').replace(/[*_#`]/g, '').replace(/\$\{[^}]*\}/g, '…').replace(/\s+/g, ' ').trim();
+  const lists = {}; if (C && C.length) { const ln = keyOf(C, /^list[ _]?name$/i), nm = keyOf(C, /^name$/i), lb = labKey(C);
+    C.forEach(r => { const l = String(r[ln] || '').trim(), n = String(r[nm] || '').trim(); if (l && n) (lists[l] = lists[l] || {})[n] = clean(r[lb]); }); }
+  const tK = keyOf(S, /^type$/i), nK = keyOf(S, /^name$/i), lK = labKey(S), segs = c => String(c.name).split('/').map(s => norm(s.trim())); let nv = 0, nm = 0;
+  S.forEach(r => { const q = String(r[nK] || '').trim(); if (!q) return; const qn = norm(q), lab = clean(r[lK]), ty = String(r[tK] || '').trim().split(/\s+/), lst = /^select_(one|multiple)$/i.test(ty[0]) ? lists[ty[1]] : null;
+    V.forEach(c => { const s = segs(c), k = norm(c.key);
+      if (s[s.length - 1] === qn) { if (lab) { ACAD.lab[k] = lab; nv++; } if (lst) { ACAD.vlab[k] = Object.assign(ACAD.vlab[k] || {}, lst); nm += Object.keys(lst).length; } }
+      else if (lst && /multiple/i.test(ty[0]) && s.length >= 2 && s[s.length - 2] === qn) { const opt = String(c.name).split('/').pop().trim(), gk = norm('mc_' + norm(String(c.name).split('/').slice(0, -1).join('/').trim()));
+        if (lst[opt]) { ACAD.lab[k] = lst[opt]; nm++; } if (lab) ACAD.lab[gk] = lab; ACAD.vlab[gk] = Object.assign(ACAD.vlab[gk] || {}, lst); } }); });
+  ACAD.xls = { name: file.name, nv, nm }; acadSave(); return ACAD.xls; }
 // Ordre des modalités d'une variable qualitative (mémorisé par colonne)
 function acadOrdHTML(pt) { const o = pt.ord, key = 'ord:' + o.k;
-  const items = o.levels.map((l, i) => `<li class="acOrdItem" data-v="${esc(l)}"><button class="b acOrdMv" data-k="${esc(o.k)}" data-i="${i}" data-d="-1"${i ? '' : ' disabled'} title="${L('Monter', 'Move up')}">↑</button><button class="b acOrdMv" data-k="${esc(o.k)}" data-i="${i}" data-d="1"${i < o.levels.length - 1 ? '' : ' disabled'} title="${L('Descendre', 'Move down')}">↓</button> ${esc(l)}</li>`).join('');
+  const items = o.levels.map((l, i) => `<li class="acOrdItem" data-v="${esc(l)}"><button class="b acOrdMv" data-k="${esc(o.k)}" data-i="${i}" data-d="-1"${i ? '' : ' disabled'} title="${L('Monter', 'Move up')}">↑</button><button class="b acOrdMv" data-k="${esc(o.k)}" data-i="${i}" data-d="1"${i < o.levels.length - 1 ? '' : ' disabled'} title="${L('Descendre', 'Move down')}">↓</button> ${esc(acadVal({ key: o.k }, l))}</li>`).join('');
   return acadDet(key, L('Ordre des modalités', 'Order of categories'), `<label class="cap"><input class="acOrdOn" data-k="${esc(o.k)}" type="checkbox"${o.on ? ' checked' : ''}> ${L('Variable ordonnée (échelle) : tableau dans cet ordre, % cumulé, médiane, couleurs du clair au foncé', 'Ordered variable (scale): table in this order, cumulative %, median, light-to-dark colours')}</label><ol class="acOrdList">${items}</ol>`, 'acOrd'); }
 function acadBarHTML(rep) { const sel = (k, opts) => `<select class="acSet" data-k="${k}">${opts.map(([v, t]) => `<option value="${v}"${String(ACAD[k]) === v ? ' selected' : ''}>${t}</option>`).join('')}</select>`;
   return `<div class="noprint acBar"><div class="row" style="gap:10px;flex-wrap:wrap"><b>${L('Format académique', 'Academic format')}</b>
@@ -307,6 +339,9 @@ if (typeof document !== 'undefined' && document.addEventListener) {
     else if (t.classList.contains('acShow')) { (ACAD.pt[t.dataset.pid] = ACAD.pt[t.dataset.pid] || {}).show = t.value; acadSave(); acadRerender(t); }
     else if (t.classList.contains('acLab')) { ACAD.lab[k] = t.value.trim(); acadSave(); acadRerender(t); }
     else if (t.classList.contains('acMulti')) { ACAD.multi[k] = t.checked; acadSave(); acadRerender(t); }
+    else if (t.classList.contains('acVal')) { const m = ACAD.vlab[k] = ACAD.vlab[k] || {}, v = t.value.trim(); if (v) m[t.dataset.v] = v; else delete m[t.dataset.v]; ACAD_OPEN.add('vl:' + k); acadSave(); acadRerender(t); }
+    else if (t.classList.contains('acXls') && t.files && t.files[0]) { const rep = acadRepOf(t), st = t.closest('.row').querySelector('.acXlsSt'); st.className = 'status acXlsSt'; st.textContent = L('Lecture du formulaire…', 'Reading the form…');
+      acadImportXLSForm(t.files[0], (rep && rep.acadVars) || []).then(() => acadRerender(t)).catch(err => { st.className = 'status err acXlsSt'; st.textContent = err.message; }); }
     else if (t.classList.contains('acOrdOn')) { ACAD.ord[k] = { on: t.checked, levels: acadOrdList(t) }; ACAD_OPEN.add('ord:' + k); acadSave(); acadRerender(t); } });
   document.addEventListener('click', e => { const t = e.target && e.target.closest && e.target.closest('.acOrdMv'); if (!t) return; e.preventDefault();
     const L0 = acadOrdList(t), i = +t.dataset.i, j = i + (+t.dataset.d); if (j < 0 || j >= L0.length) return; [L0[i], L0[j]] = [L0[j], L0[i]];
@@ -316,17 +351,17 @@ if (typeof document !== 'undefined' && document.addEventListener) {
     if (t.classList.contains('acTitle')) { (ACAD.pt[t.dataset.pid] = ACAD.pt[t.dataset.pid] || {}).title = t.innerText.replace(/\s+/g, ' ').trim(); acadSave(); }
     else if (t.classList.contains('acRepTitle')) { const rep = acadRepOf(t); if (rep) { const v = t.innerText.replace(/\s+/g, ' ').trim(); if (rep._tkey === undefined) acadTitle(rep); ACAD.titles[rep._tkey] = v; rep.title = v ? esc(v) : rep._title0; acadSave(); } } });
   document.addEventListener('keydown', e => { const t = e.target; if (t && t.classList && (t.classList.contains('acTitle') || t.classList.contains('acRepTitle')) && e.key === 'Enter') { e.preventDefault(); t.blur(); } });
-  if (document.head) document.head.insertAdjacentHTML('beforeend', '<style>.acBar{background:#f7f9fb;border:1px solid var(--line);border-radius:4px;padding:6px 10px;margin:8px 0;font-size:.85rem}.report h3.acH{font-size:1.05rem;margin:18px 0 6px}.report h4.acH{font-size:.98rem;margin:14px 0 4px}.acNum{color:var(--accent)}.acTitle,.acRepTitle{border-bottom:1px dashed transparent;outline:none}.acTitle:hover,.acTitle:focus,.acRepTitle:hover,.acRepTitle:focus{border-bottom-color:#9ab}.acShow{font-size:.75rem;margin-left:8px;vertical-align:middle}.acTodo{background:#fff4d6;padding:0 3px}.acDet{margin:4px 0;font-size:.85rem}.acDet summary{cursor:pointer;color:var(--accent)}.acOrdList{margin:4px 0 4px 18px;padding:0}.acOrdItem{margin:2px 0}.acOrdMv{padding:0 6px;margin-right:2px;font-size:.75rem}@media print{.acTodo{background:none}}</style>'); }
+  if (document.head) document.head.insertAdjacentHTML('beforeend', '<style>.acBar{background:#f7f9fb;border:1px solid var(--line);border-radius:4px;padding:6px 10px;margin:8px 0;font-size:.85rem}.report h3.acH{font-size:1.05rem;margin:18px 0 6px}.report h4.acH{font-size:.98rem;margin:14px 0 4px}.acNum{color:var(--accent)}.acTitle,.acRepTitle{border-bottom:1px dashed transparent;outline:none}.acTitle:hover,.acTitle:focus,.acRepTitle:hover,.acRepTitle:focus{border-bottom-color:#9ab}.acShow{font-size:.75rem;margin-left:8px;vertical-align:middle}.acTodo{background:#fff4d6;padding:0 3px}.acDet{margin:4px 0;font-size:.85rem}.acDet summary{cursor:pointer;color:var(--accent)}.acOrdList{margin:4px 0 4px 18px;padding:0}.acOrdItem{margin:2px 0}.acOrdMv{padding:0 6px;margin-right:2px;font-size:.75rem}.acValGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:4px 12px;margin:4px 0}.acValGrid label{display:flex;gap:6px;align-items:center}.acValGrid span{min-width:90px;color:#555;font-family:var(--mono,monospace);font-size:.8rem}.acValGrid input{flex:1}@media print{.acTodo{background:none}}</style>'); }
 
 /* ===== Références et méthodes d'un rapport académique ===== */
 // Le rapport académique porte sa propre section Méthodes : on n'ajoute que les références réellement citées et la traçabilité
 const withMethods0_std = withMethods0;
 const acadStdMethodsTxt = kind => { const t = withMethods0_std({ sections: [] }, kind); return (t.sections[0] && t.sections[0].blocks[0].p) || ''; };
 withMethods0 = function (rep, kind, extra) { if (!rep || !rep.academic) return withMethods0_std(rep, kind, extra);
-  const tmp = withMethods0_std({ sections: [] }, kind, extra), stdRefs = (tmp.sections[1] && tmp.sections[1].blocks[0].ul) || [], trace = tmp.sections[2];
+  const tmp = withMethods0_std({ sections: [] }, kind, extra), stdRefs = (tmp.sections[1] && tmp.sections[1].blocks[0].ul) || [];
   const mine = (rep.refKeys || []).map(k => REFKEY[k] && REFS.find(r => r.startsWith(REFKEY[k]))).filter(Boolean);
   rep.sections.push({ title: L('Références', 'References'), blocks: [{ ul: [...new Set(mine.concat(rep.refMerge ? stdRefs : []))].sort((a, b) => a.localeCompare(b)) }] });
-  if (trace) rep.sections.push(trace); acadRefresh(rep, true); return rep; };
+  rep.sections.push(traceSection(kind, rep)); acadRefresh(rep, true); return rep; };
 
 /* ===== Analyse libre (« Analyse statistique et rapport », enquête) : Méthodes et description de l'échantillon ===== */
 function acadSurvey(o) { // o : { DS, Y, yType, ev, Xs, Wc, Kc, Sc, pw, clu, stv, tests, fam, nModel, nat }
