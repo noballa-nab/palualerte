@@ -20,7 +20,15 @@ for (let i = 1; i <= 484; i++) {
   const cout = Math.round(Math.exp(Math.log(450000) + 0.55 * nrm() + (prov === 'Urbain' ? 0.15 : 0)) / 5000) * 5000, apgar = Math.max(0, Math.min(10, 10 - pois(urg === 'En urgence' ? 1.8 : 0.9)));
   rows.push([`C${String(i).padStart(3, '0')}`, miss(age, 0.02), miss(parite, 0.01), cic, miss(nuit, 0.03), urg, prov, miss(instr, 0.02), sansInd ? 'Non' : 'Oui', motif, miss(dossier, 0.02), miss(poids, 0.04), sejour, miss(cout, 0.06), apgar]);
 }
-const head = ['id', 'age', 'parite', 'uterus_cicatriciel', 'moment_intervention', 'type_cesarienne', 'provenance', 'niveau_instruction', 'indication_documentee', 'motif_declare', 'indication_dossier', 'poids_naissance_g', 'duree_sejour_j', 'cout_gnf', 'apgar_5'];
+// Colonnes ajoutées pour l'étape A2 (seconde graine : les colonnes précédentes restent identiques) :
+// satisfaction (échelle ordonnée, formes féminines), moyens de paiement (choix multiple Kobo, codes séparés par des espaces),
+// difficultés (choix multiple Kobo exporté en colonnes « question/option » valant 0 ou 1)
+s = 20261217;
+const SATIS = ['Pas du tout satisfaite', 'Peu satisfaite', 'Moyennement satisfaite', 'Satisfaite', 'Très satisfaite'], PAY = [['especes', 0.8], ['mobile_money', 0.35], ['assurance', 0.1], ['tiers', 0.2]];
+rows.forEach(r => { const sat = pick(SATIS, [6, 14, 25, 35, 20]); let pay = PAY.filter(([, p]) => rnd() < p).map(([c]) => c); if (!pay.length) pay = ['especes'];
+  const dm = rnd() < 0.03, dif = [0.4, 0.55, 0.3].map(p => dm ? '' : (rnd() < p ? 1 : 0)); r.push(miss(sat, 0.03), miss(pay.join(' '), 0.02), ...dif); });
+const head = ['id', 'age', 'parite', 'uterus_cicatriciel', 'moment_intervention', 'type_cesarienne', 'provenance', 'niveau_instruction', 'indication_documentee', 'motif_declare', 'indication_dossier', 'poids_naissance_g', 'duree_sejour_j', 'cout_gnf', 'apgar_5',
+  'satisfaction', 'moyens_paiement', 'difficultes/transport', 'difficultes/cout', 'difficultes/attente'];
 const csv = [head.join(';')].concat(rows.map(r => r.join(';'))).join('\n') + '\n';
 fs.writeFileSync(path.join(ROOT, 'tests', 'donnees_cesarienne_fictives.csv'), csv);
 fs.writeFileSync(path.join(ROOT, 'exemples_de_test', 'exemple_cesarienne_fictif.csv'), csv);

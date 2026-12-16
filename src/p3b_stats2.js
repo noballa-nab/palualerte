@@ -23,6 +23,12 @@ function ibeta(x, a, b) { if (x <= 0) return 0; if (x >= 1) return 1; const bt =
   return x < (a + 1) / (a + b + 2) ? bt * betacf(a, b, x) / a : 1 - bt * betacf(b, a, 1 - x) / b; }
 const tSf2 = (t, df) => ibeta(df / (df + t * t), df / 2, 0.5); // P(|T| > |t|)
 const fSf = (f, d1, d2) => f <= 0 ? 1 : ibeta(d2 / (d2 + d1 * f), d2 / 2, d1 / 2);
+// Quantile de la loi F (comme qf dans R), par dichotomie sur la fonction de survie
+function fQuant(p, d1, d2) { if (!(p > 0 && p < 1)) return NaN; let lo = 0, hi = 1; while (1 - fSf(hi, d1, d2) < p && hi < 1e8) { lo = hi; hi *= 2; }
+  for (let i = 0; i < 200; i++) { const m = (lo + hi) / 2; if (1 - fSf(m, d1, d2) < p) lo = m; else hi = m; if (hi - lo < 1e-13 * Math.max(1, hi)) break; } return (lo + hi) / 2; }
+// IC 95 % de l'alpha de Cronbach (Feldt, Woodruff et Salih, 1987) : (1 − α) / (1 − a) suit une loi F(n − 1, (n − 1)(k − 1))
+function alphaFeldt(a, n, k, conf = 0.95) { const d1 = n - 1, d2 = (n - 1) * (k - 1), q = (1 - conf) / 2; if (!(d1 > 0 && d2 > 0) || !Number.isFinite(a)) return [NaN, NaN];
+  return [1 - (1 - a) * fQuant(1 - q, d1, d2), 1 - (1 - a) * fQuant(q, d1, d2)]; }
 function tInv975(df) { let lo = 0, hi = 50; for (let i = 0; i < 100; i++) { const m = (lo + hi) / 2; if (tSf2(m, df) > 0.05) lo = m; else hi = m; } return (lo + hi) / 2; }
 
 // Descriptifs

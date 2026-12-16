@@ -36,7 +36,7 @@ const I = A.ineq([40, 33, 27, 20, 12].map((v, k) => ({ Value: v, CharacteristicO
 { vm.runInContext(cut(fs.readFileSync(path.join(SRC, 'p22_disciplines.js'), 'utf8'), 'function cronbach', 'function applyScales') + ';this.B={cronbach}', ctx);
   const t = fs.readFileSync(D('donnees_education_fictives.csv'), 'utf8').trim().split(/\r?\n/), h = t[0].split(';'), rows = t.slice(1).map(l => l.split(';')), c = k => h.indexOf(k);
   const LK = ['Pas du tout d\'accord', 'Pas d\'accord', 'Ni d\'accord ni pas d\'accord', 'D\'accord', 'Tout à fait d\'accord'], it = ['meta1', 'meta2', 'meta3', 'meta4', 'meta5', 'meta6'];
-  const M = rows.map(r => it.map(k => { const v = LK.indexOf(r[c(k)]) + 1; return k === 'meta4' ? 6 - v : v; })), cr = ctx.B.cronbach(M); R.alpha = { alpha: cr.alpha, rdrop: cr.items.map(x => x.r), adrop: cr.items.map(x => x.alphaDel) };
+  const M = rows.map(r => it.map(k => { const v = LK.indexOf(r[c(k)]) + 1; return k === 'meta4' ? 6 - v : v; })), cr = ctx.B.cronbach(M); R.alpha = { alpha: cr.alpha, rdrop: cr.items.map(x => x.r), adrop: cr.items.map(x => x.alphaDel), feldt: ctx.alphaFeldt(cr.alpha, cr.n, cr.k), n: cr.n, k: cr.k };
   const fl = ['Droit', 'Lettres', 'Médecine', 'Sciences'], tb = fl.map(f => ['Non', 'Oui'].map(o => rows.filter(r => r[c('filiere')] === f && r[c('reussite')] === o).length)), ch = A.chi2Test(tb);
   const X2 = rows.map(r => [1, ...fl.slice(1).map(f => r[c('filiere')] === f ? 1 : 0)]), y2 = rows.map(r => r[c('reussite')] === 'Oui' ? 1 : 0), g2 = A.glm(X2, y2, 'binomial');
   R.edu = { chi2: ch.stat, p: ch.p, V: Math.sqrt(ch.stat / (rows.length * 1)), or: g2.beta.map(Math.exp), se: g2.se, kw: A.kruskal(['L1', 'L2', 'L3', 'M1', 'M2'].map(n => rows.filter(r => r[c('niveau')] === n).map(r => +r[c('heures_etude')].replace(',', '.')))).stat }; }
@@ -65,5 +65,7 @@ const I = A.ineq([40, 33, 27, 20, 12].map((v, k) => ({ Value: v, CharacteristicO
   fs.writeFileSync(D('donnees_normalite.csv'), 'serie;v\n' + Object.entries(sets).flatMap(([k, v]) => v.map(x => `${k};${x}`)).join('\n'));
   const iag = [7, 65, 81, 14], nI = iag.reduce((s, v) => s + v, 0);
   R.acad = { names: Object.keys(sets), sw: Object.values(sets).map(v => { const s = ctx.shapiroWilk(v); return s ? [s.W, s.p] : [NaN, NaN]; }), fd: Object.values(sets).map(v => ctx.nclassFD(v)), skew: Object.values(sets).map(v => ctx.describe(v).skew),
-    wilson: iag.map(x => A.wilson(x, nI)), wilsonRound: iag.flatMap(x => A.wilson(x, nI).map(v => +(100 * v).toFixed(1))) }; }
+    wilson: iag.map(x => A.wilson(x, nI)), wilsonRound: iag.flatMap(x => A.wilson(x, nI).map(v => +(100 * v).toFixed(1))) };
+  // Étape A2 : quantiles de la loi F (IC de Feldt de l'alpha de Cronbach)
+  R.acad.fq = [[0.975, 4, 20], [0.025, 4, 20], [0.95, 1, 10], [0.5, 3, 7], [0.99, 10, 1000], [0.025, 483, 2415], [0.975, 149, 1043]].map(([p, a, b]) => ctx.fQuant(p, a, b)); }
 fs.writeFileSync(D('resultats_js.json'), JSON.stringify(R, null, 1)); console.log('Calculs JavaScript terminés : resultats_js.json. Lancez maintenant : Rscript verifier_contre_R.R');

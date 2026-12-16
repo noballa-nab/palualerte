@@ -1,6 +1,8 @@
 # PaluAlerte — comparaison des calculs de l'application avec R (packages stats, survey, lme4)
 # Usage : node run_tests.js ; Rscript verifier_contre_R.R
 suppressMessages({ library(jsonlite); library(survey); library(lme4) })
+# Se placer dans le dossier du script, d'où qu'on le lance (ex. : Rscript tests/verifier_contre_R.R depuis la racine du projet)
+local({ f <- sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE)); if (length(f)) setwd(dirname(normalizePath(f[1]))) })
 if (interactive() && requireNamespace("rstudioapi", quietly = TRUE)) try(setwd(dirname(rstudioapi::getSourceEditorContext()$path)), silent = TRUE)
 J <- fromJSON("resultats_js.json"); ok <- 0; ko <- 0
 test <- function(nom, r, js, tol = 1e-6) { d <- max(abs(as.numeric(r) - as.numeric(js))); res <- if (is.finite(d) && d < tol) "RÉUSSI" else "ÉCHEC"
@@ -84,4 +86,11 @@ test("Coefficient d'asymétrie", sapply(S, function(x) mean(((x - mean(x)) / sd(
 iag <- c(7, 65, 81, 14); wl <- t(sapply(iag, function(x) prop.test(x, sum(iag), correct = FALSE)$conf.int))
 test("IC 95 % de Wilson (prop.test sans correction)", wl, J$acad$wilson, 1e-9)
 test("IC de Wilson arrondis = valeurs du cahier des charges", c(2.0, 8.4, 31.9, 46.5, 41.0, 56.0, 5.1, 13.6), J$acad$wilsonRound, 1e-9)
+# Étape A2 : loi F et IC de Feldt de l'alpha de Cronbach (même formule que psych::alpha.ci)
+fq <- rbind(c(.975, 4, 20), c(.025, 4, 20), c(.95, 1, 10), c(.5, 3, 7), c(.99, 10, 1000), c(.025, 483, 2415), c(.975, 149, 1043))
+test("Quantiles de la loi F (qf)", apply(fq, 1, function(r) qf(r[1], r[2], r[3])), J$acad$fq, 1e-8)
+itE <- sapply(paste0("meta", 1:6), function(k) match(ed[[k]], lk)); itE[, 4] <- 6 - itE[, 4]
+a <- alpha(itE); n <- nrow(itE); k <- ncol(itE)
+test("Alpha de Cronbach : IC 95 % de Feldt", c(1 - (1 - a) * qf(.975, n - 1, (n - 1) * (k - 1)), 1 - (1 - a) * qf(.025, n - 1, (n - 1) * (k - 1))), J$alpha$feldt, 1e-8)
+test("Alpha de Cronbach : n et nombre d'items", c(n, k), c(J$alpha$n, J$alpha$k), 0.5)
 cat(sprintf("\nBilan : %d test(s) réussi(s), %d échec(s).\n", ok, ko))

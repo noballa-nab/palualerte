@@ -13,16 +13,40 @@ const LIKERT_SETS = [
   ['strongly disagree', 'disagree', 'neither agree nor disagree', 'agree', 'strongly agree'],
   ['never', 'rarely', 'sometimes', 'often', 'always'],
   ['tres faible', 'faible', 'moyen', 'eleve', 'tres eleve'],
-  ['pas du tout', 'un peu', 'moyennement', 'beaucoup', 'enormement']];
-const LIK_ALIAS = { 'neutre': 'ni d accord ni pas d accord', 'sans avis': 'ni d accord ni pas d accord', 'indifferent': 'ni d accord ni pas d accord', 'plutot pas d accord': 'pas d accord', 'plutot d accord': 'd accord', 'totalement d accord': 'tout a fait d accord', 'neutral': 'neither agree nor disagree' };
+  ['pas du tout', 'un peu', 'moyennement', 'beaucoup', 'enormement'],
+  // 4.4 (rapport académique, § 5.2) : fréquences, satisfaction, qualité, importance, niveaux, instruction
+  ['rarement', 'parfois', 'souvent', 'tres souvent'],
+  ['jamais', 'rarement', 'parfois', 'souvent', 'tres souvent'],
+  ['pas du tout satisfait', 'peu satisfait', 'moyennement satisfait', 'satisfait', 'tres satisfait'],
+  ['tres mauvais', 'mauvais', 'moyen', 'bon', 'tres bon'],
+  ['pas important', 'peu important', 'important', 'tres important'],
+  ['niveau 0', 'niveau 1', 'niveau 2', 'niveau 3'],
+  ['aucun', 'primaire', 'secondaire', 'superieur'],
+  ['rarely', 'sometimes', 'often', 'very often'],
+  ['never', 'rarely', 'sometimes', 'often', 'very often'],
+  ['not at all satisfied', 'slightly satisfied', 'moderately satisfied', 'satisfied', 'very satisfied'],
+  ['very dissatisfied', 'dissatisfied', 'neutral', 'satisfied', 'very satisfied'],
+  ['very poor', 'poor', 'fair', 'good', 'very good'],
+  ['very bad', 'bad', 'average', 'good', 'very good'],
+  ['not important', 'slightly important', 'important', 'very important'],
+  ['level 0', 'level 1', 'level 2', 'level 3'],
+  ['none', 'primary', 'secondary', 'higher']];
+const LIK_ALIAS = { 'neutre': 'ni d accord ni pas d accord', 'sans avis': 'ni d accord ni pas d accord', 'indifferent': 'ni d accord ni pas d accord', 'plutot pas d accord': 'pas d accord', 'plutot d accord': 'd accord', 'totalement d accord': 'tout a fait d accord', 'neutral': 'neither agree nor disagree',
+  'non scolarise': 'aucun', 'sans instruction': 'aucun', 'aucune instruction': 'aucun', 'universitaire': 'superieur', 'no education': 'none', 'tertiary': 'higher', 'assez souvent': 'souvent', 'quelquefois': 'parfois' };
 const likRaw = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’'`]/g, ' ').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
 let LIK_CUR = null; // ensemble retenu pour la colonne en cours : un libellé n'est remplacé par son synonyme que s'il n'y figure pas déjà
-const likNorm = s => { const t = likRaw(s); return LIK_CUR && LIK_CUR.includes(t) ? t : (LIK_ALIAS[t] || t); };
-function likertOf(raw) { const u = [...new Set(raw.filter(v => !isMiss(v)).map(likRaw))]; LIK_CUR = null; if (u.length < 2) return null; for (const S of LIKERT_SETS) if (u.every(v => S.includes(v) || S.includes(LIK_ALIAS[v]))) { LIK_CUR = S; return S; } return null; }
+// Forme réduite de chaque mot : les formes féminines et plurielles (satisfaite, satisfaits, bonne, moyenne, élevée…) se confondent avec le masculin singulier
+const likStem = s => String(s).split(' ').map(w => w.replace(/es$/, '').replace(/e$/, '').replace(/e$/, '').replace(/s$/, '').replace(/nn$/, 'n')).join(' ');
+// Rang (0 à k − 1) d'une réponse dans l'échelle S, ou −1
+function likIndex(S, v) { const t = likRaw(v), St = S.map(likStem); let i = St.indexOf(likStem(t)); if (i < 0 && LIK_ALIAS[t]) i = St.indexOf(likStem(LIK_ALIAS[t])); return i; }
+const likNorm = s => { const t = likRaw(s); if (LIK_CUR) { const i = likIndex(LIK_CUR, s); if (i >= 0) return LIK_CUR[i]; } return LIK_ALIAS[t] || t; };
+// Échelle reconnue : la plus courte de celles qui contiennent toutes les réponses observées
+function likertOf(raw) { const u = [...new Set(raw.filter(v => !isMiss(v) && String(v).trim() !== '').map(likRaw))]; LIK_CUR = null; if (u.length < 2) return null; let best = null;
+  for (const S of LIKERT_SETS) if (u.every(v => likIndex(S, v) >= 0) && (!best || S.length < best.length)) best = S; LIK_CUR = best; return best; }
 // Après lecture : réponses Likert codées de 1 à k (étiquettes conservées) ; échelles déclarées dans la fiche
 const prjParseData0 = prjParseData;
 prjParseData = function (text, name) { const D = prjParseData0(text, name); Object.keys(FIGCHOICE).forEach(k => delete FIGCHOICE[k]);
-  D.cols.forEach(c => { const S = likertOf(c.raw); if (S) { const orig = {}; c.raw.forEach(v => { if (!isMiss(v)) orig[S.indexOf(likNorm(v))] = String(v).trim(); }); c.v = c.raw.map(v => isMiss(v) ? NaN : S.indexOf(likNorm(v)) + 1); c.type = 'ord'; c.likert = true; c.levels = S.map((s, i) => orig[i] || s); }
+  D.cols.forEach(c => { const S = likertOf(c.raw); if (S) { const orig = {}; c.raw.forEach(v => { if (!isMiss(v)) orig[likIndex(S, v)] = String(v).trim(); }); c.v = c.raw.map(v => isMiss(v) ? NaN : likIndex(S, v) + 1); c.type = 'ord'; c.likert = true; c.levels = S.map((s, i) => orig[i] || s); }
     else if (c.type === 'num' && /^(q|item|it|likert)\d|_q\d|^[a-z]+\d+$/.test(c.key) && c.v.every(v => !Number.isFinite(v) || (Number.isInteger(v) && v >= 0 && v <= 10)) && new Set(c.v.filter(Number.isFinite)).size >= 3) c.type = 'ord'; });
   return D; };
 // Score d'échelle : moyenne des items (items inversés : min + max − x), au moins la moitié des items renseignés

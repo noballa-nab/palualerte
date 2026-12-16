@@ -27,6 +27,7 @@ const REFS = [
  'Diouf I. Guinée : climat, paludisme, tuberculose et VIH dans les 34 préfectures, 1981-2025 [tableau de bord en ligne]. Université de Labé et LPAO-SF, UCAD ; 2026. https://idiouf-guinee-climat-paludisme-tb-vih.static.hf.space/',
  'Egger M, Davey Smith G, Schneider M, Minder C. Bias in meta-analysis detected by a simple, graphical test. BMJ. 1997;315(7109):629-634.',
  'Farrington CP, Andrews NJ, Beale AD, Catchpole MA. A statistical algorithm for the early detection of outbreaks of infectious disease. J R Stat Soc Ser A. 1996;159(3):547-563.',
+ 'Feldt LS, Woodruff DJ, Salih FA. Statistical inference for coefficient alpha. Appl Psychol Meas. 1987;11(1):93-103.',
  'Freedman D, Diaconis P. On the histogram as a density estimator: L2 theory. Z Wahrscheinlichkeitstheorie verw Gebiete. 1981;57(4):453-476.',
  'Funk C, Peterson P, Landsfeld M, et al. The climate hazards infrared precipitation with stations, a new environmental record for monitoring extremes. Sci Data. 2015;2:150066.',
  'Gasparrini A, Armstrong B, Kenward MG. Distributed lag non-linear models. Stat Med. 2010;29(21):2224-2234.',

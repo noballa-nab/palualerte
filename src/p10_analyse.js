@@ -180,7 +180,7 @@ function anaSurvey() { const fr = LANG === 'fr', Y = col($('xY').value), ev = $(
   if (SVY) sec[0].blocks[0].p += fr ? ` Analyse pondérée selon le plan de sondage${pw ? ` (poids : « ${Wc.name} »${/v005$/.test(Wc.key) ? ', divisé par 1 000 000' : ''})` : ''}${clu ? ` ; grappes : « ${Kc.name} »` : ''}${stv ? ` ; strates : « ${Sc.name} »` : ''}.` : ` Survey-weighted analysis.`;
   // Format académique (p28_academique.js) : Méthodes rédigées et description de l'échantillon remplacent les deux premières sections
   let acad = null; if (typeof acadSurvey === 'function') { acad = acadSurvey({ DS, Y, yType, ev, Xs, Wc, Kc, Sc, pw, clu, stv, tests: [...tests], fam: design.length && idx.length > 10 ? fam : null, nModel: idx.length }); sec.splice(0, 2, acad.methods, acad.results); }
-  return withMethods({ title: (fr ? 'Rapport d\'analyse : ' : 'Analysis report: ') + Y.name, subtitle: `${DS.name} · ${L('produit le', 'produced on')} ${new Date().toLocaleDateString(fr ? 'fr-FR' : 'en-GB')} · PaluAlerte ${CONFIG.version}`, sections: sec, academic: !!acad, refKeys: acad ? acad.refKeys : [] }, 'enquete');
+  return withMethods({ title: (fr ? 'Rapport d\'analyse : ' : 'Analysis report: ') + Y.name, subtitle: `${DS.name} · ${L('produit le', 'produced on')} ${new Date().toLocaleDateString(fr ? 'fr-FR' : 'en-GB')} · PaluAlerte ${CONFIG.version}`, sections: sec, academic: !!acad, refKeys: acad ? acad.refKeys : [], acadVars: acad ? acad.vars : null }, 'enquete');
 }
 function histChart(id, v, name) { const x = v.filter(Number.isFinite), d = describe(x), k = Math.min(30, Math.max(5, Math.ceil(Math.log2(x.length) + 1))), w = (d.max - d.min) / k || 1, cnt = new Array(k).fill(0);
   x.forEach(a => cnt[Math.min(k - 1, Math.floor((a - d.min) / w))]++);
