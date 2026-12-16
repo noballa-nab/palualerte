@@ -1,0 +1,65 @@
+{
+  "version": "PaluAlerte-projet-1",
+  "nature": "memoire",
+  "titre": "Incidence du paludisme selon le relief, la saisonnalité climatique et la pluviométrie en Guinée : analyse écologique des 34 préfectures en 2024",
+  "auteurs": "Moriba Maomou, Université La Source (Master en santé publique, biostatistique et épidémiologie)",
+  "problematique": "La Guinée reste l'un des pays les plus touchés par le paludisme, mais la charge varie fortement d'une préfecture à l'autre. Les zones de montagne du Fouta-Djallon, plus fraîches, pourraient connaître une transmission plus faible, tandis que la pluie et la longueur de la saison favorable pourraient l'augmenter. Ces facteurs expliquent-ils les écarts d'incidence observés entre préfectures ?",
+  "question": "L'incidence des cas confirmés de paludisme notifiés en 2024 varie-t-elle selon la zone de montagne, la pluviométrie, la température et la durée de la saison favorable à la transmission ?",
+  "objectif_general": "Analyser la variation de l'incidence du paludisme entre les préfectures de Guinée en 2024 selon le relief et le climat.",
+  "objectifs": [
+    "Décrire la répartition géographique de l'incidence et de la positivité en 2024.",
+    "Comparer l'incidence entre les préfectures de montagne (Moyenne-Guinée) et les autres.",
+    "Mesurer l'association entre l'incidence et la pluviométrie, la température et le nombre de mois favorables à la transmission."
+  ],
+  "hypotheses": [
+    {
+      "id": "H1",
+      "texte": "L'incidence est plus faible dans les préfectures de montagne (Moyenne-Guinée) que dans les autres.",
+      "y": "cas_confirmes_2024",
+      "x": "zone_montagne",
+      "offset": "population_2024",
+      "sens": "negatif"
+    },
+    {
+      "id": "H2",
+      "texte": "L'incidence augmente avec la pluviométrie annuelle normale.",
+      "y": "cas_confirmes_2024",
+      "x": "pluie_normale_mm",
+      "offset": "population_2024",
+      "sens": "positif"
+    },
+    {
+      "id": "H3",
+      "texte": "L'incidence est plus faible là où la température moyenne est plus basse.",
+      "y": "cas_confirmes_2024",
+      "x": "temp_moy_normale_c",
+      "offset": "population_2024",
+      "sens": "positif"
+    },
+    {
+      "id": "H4",
+      "texte": "L'incidence augmente avec le nombre de mois climatiquement favorables à la transmission.",
+      "y": "cas_confirmes_2024",
+      "x": "mois_favorables_normale",
+      "offset": "population_2024",
+      "sens": "positif"
+    }
+  ],
+  "type_etude": "Étude écologique transversale",
+  "unite": "Préfecture (34)",
+  "lieu": "Guinée",
+  "periode": "2024 (climat : normales 1991–2020)",
+  "donnees": "exemple_paludisme_prefectures_2024.csv",
+  "sources": [
+    "Ministère de la Santé et de l'Hygiène Publique (MSHP), Annuaire des statistiques sanitaires 2024, tableaux 5 et 26 (source DHIS2).",
+    "Diouf I. Guinée : climat, paludisme, tuberculose et VIH dans les 34 préfectures, 1981-2025. Université de Labé et LPAO-SF, UCAD ; 2026."
+  ],
+  "mots_cles": [
+    "paludisme",
+    "Guinée",
+    "incidence",
+    "climat",
+    "relief",
+    "étude écologique"
+  ]
+}

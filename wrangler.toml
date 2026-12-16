@@ -1,0 +1,13 @@
+# Déploiement du Worker de TEST uniquement (palualerte-test).
+# Ne pas changer "name" en "palualerte" avant la clôture de l'évaluation.
+name = "palualerte-test"
+main = "dist/worker.js"
+compatibility_date = "2025-01-01"
+
+# Base KV "DATA" : remplacez la valeur de id par l'identifiant de votre espace KV
+# (Cloudflare > Storage & Databases > Workers KV > DATA > copier l'ID).
+[[kv_namespaces]]
+binding = "DATA"
+id = "COLLER_ICI_L_ID_DU_KV_DATA"
+
+# Le secret ADMIN_KEY n'est jamais écrit ici. Il reste celui défini dans Cloudflare.

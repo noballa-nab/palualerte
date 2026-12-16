@@ -1,0 +1,15 @@
+variable;definition;type;source
+prefecture;Nom de la préfecture;texte;geoBoundaries / Diouf 2026
+region;Région administrative;texte;MSHP
+zone_montagne;"1 = régions de Labé et Mamou (Fouta-Djallon, Moyenne-Guinée) ; 0 = autres";binaire;construite à partir de la région
+population_2024;Population totale 2024;nombre;Annuaire 2024, tableau 5
+cas_confirmes_2024;Cas confirmés notifiés en 2024 (reconstitués : incidence × population / 1 000);nombre;Annuaire 2024, tableaux 5 et 26
+incidence_2024;Incidence des cas confirmés pour 1 000 habitants;taux;Annuaire 2024, tableau 26
+positivite_2024;Taux de positivité des tests (%);pourcentage;Annuaire 2024, tableau 26
+pct_suspects_testes_2024;Cas suspects testés (%);pourcentage;Annuaire 2024, tableau 26
+pluie_normale_mm;Pluie annuelle moyenne 1991–2020 (mm);mm;Diouf 2026 (CHIRPS)
+pluie_2024_mm;Pluie totale 2024 (mm);mm;Diouf 2026
+temp_moy_normale_c;Température moyenne annuelle 1991–2020 (°C);°C;Diouf 2026
+mois_favorables_normale;Nombre moyen de mois favorables à la transmission par an, 1991–2020 (définition de la source, à vérifier : elle diffère des seuils de Craig utilisés par PaluAlerte);mois;Diouf 2026
+jours_secs_consecutifs_normale;Plus longue série annuelle de jours secs consécutifs, moyenne 1991–2020;jours;Diouf 2026
+spi_2024;Indice de précipitation normalisé de l'année 2024;sans unité;Diouf 2026

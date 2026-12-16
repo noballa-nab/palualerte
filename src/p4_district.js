@@ -137,6 +137,7 @@ function renderDistrict() {
    <div class="note">${D.calib ? t('cutFromData') + (Number.isFinite(D.aucv) ? ' (AUC = ' + fmt(D.aucv, 2) + ').' : '.') : t('cutDefault')}</div>
    ${!H.rain ? '<p class="cap">' + t('noClimate') + '</p>' : ''}${!H.pop ? '<p class="cap">' + t('noPop') + '</p>' : ''}
    <div class="row noprint" style="margin-top:8px"><button class="b primary" id="btnBul">${t('bulletin')}</button><button class="b" id="btnDl">${t('dlFc')}</button></div><div style="margin-top:10px">${exportBar('d', distReport, 'bulletin_' + norm(D.name), 'dOut')}</div></section>`;
+  h += evidenceHTML();
   h += `<section><h2>${t('rDesc')}</h2><div class="chart"><canvas id="cSeries"></canvas></div><p class="cap">${t('seriesCap')}</p>
    <div class="two" style="margin-top:14px"><div><div class="chart sm"><canvas id="cSeason"></canvas></div><p class="cap">${t('seasonCap')}</p></div>
    ${H.rain ? '<div><div class="chart sm"><canvas id="cCcf"></canvas></div><p class="cap">' + t('ccfCap') + '</p></div>' : ''}</div></section>`;

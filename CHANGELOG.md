@@ -1,5 +1,53 @@
 # Journal des versions
 
+## 4.4 (en préparation, publiée après la clôture de l'évaluation)
+
+### Méthodes complémentaires
+- Taille d'échantillon et puissance : proportion, moyenne, deux proportions, deux moyennes (Student non centrale), effet de plan, population finie, non-réponse.
+- Adéquation des modèles dans le rapport du projet : surdispersion, résidus de Pearson, Hosmer-Lemeshow, AUC, événements par variable, Breusch-Pagan, distance de Cook, VIF.
+- Typologie : ACP et classification de Ward, carte des groupes pour les préfectures.
+- Différence de différences sur les unités d'un export DHIS2 (binomiale négative à effets fixes, test des tendances avant, script R avec erreurs types par grappes).
+- 18 contrôles supplémentaires contre R (power.prop.test, power.t.test, lmtest, car, prcomp, hclust, glm.nb).
+
+### Adoption par les institutions
+- Import direct des exports bruts de DHIS2 (format long ou tableau croisé), avec affichage de la correspondance entre éléments de données et variables.
+- Bulletin épidémiologique mensuel automatique (2 pages) : chiffres clés, seuil d'alerte OMS, courbe de 24 mois, situation par unité d'organisation, qualité des données, actions à valider ; export Word, PDF et WhatsApp.
+- Mention vérifiée de la souveraineté des données sur l'accueil, le module district et l'analyse.
+
+### Priorité 2 des propositions d'amélioration
+- Calculateurs épidémiologiques : tableau 2 × 2 (RR, OR, différence de risques, fractions attribuables, khi-deux, Fisher), test diagnostique (sensibilité, spécificité, valeurs prédictives, rapports de vraisemblance, IC exacts) et courbe ROC (AUC, IC de DeLong, seuil de Youden), méta-analyse (effet fixe, DerSimonian-Laird, I², intervalle de prédiction, test d'Egger, forêt).
+- Foyers locaux : Moran local (LISA) et Getis-Ord Gi*, correction de Benjamini-Hochberg, sur la carte de la surveillance de routine.
+- Séries temporelles interrompues dans le module district (binomiale négative segmentée, Fourier, contrefactuel) et script R (Newey-West, DLNM).
+- Paquet de reproductibilité du projet d'analyse : données, dictionnaire, projet, script R, empreintes SHA-256.
+- Mode hors ligne (`/sw.js`) et partage WhatsApp déclenché par l'utilisateur.
+- Sources de contexte : Malaria Atlas Project, WorldPop, OMS Malaria Threats Map.
+- Score de qualité des données par territoire (complétude, cohérence, valeurs aberrantes, fraîcheur, doublons).
+- Fin de la priorité 1 : avertissement sous 30 observations, source et version des limites sous chaque carte.
+- 33 nouveaux contrôles contre R (epiR, pROC, metafor, spdep, MASS).
+
+### Projet d'analyse : toutes les disciplines (phase D)
+- Choix du domaine (santé publique, éducation, sciences sociales, environnement, économie, agriculture, autre) : points à discuter et grille de rédaction adaptés (APA JARS hors santé).
+- Réponses Likert reconnues et codées de 1 à k ; scores d'échelle (moyenne, items inversés) avec alpha de Cronbach, corrélation item-reste et alpha si l'item est retiré.
+- Hypothèses à variables qualitatives : khi-deux ou Fisher, V de Cramér, régression logistique avec modalité de référence (OR par modalité), Kruskal-Wallis complété par l'ANOVA et ε².
+- Graphiques : histogrammes, barres de pourcentages, médiane et écart interquartile par groupe, barres empilées à 100 %, nuages de points avec tendance, barres divergentes des items Likert ; repris dans les diapositives et le poster.
+- Toutes les formes de graphiques, avec un sélecteur sous chaque figure : barres, anneau, secteurs, histogramme, boîte à moustaches, valeurs individuelles, fonction de répartition, moyennes et IC 95 %, barres groupées ou empilées, nuage de points, moyennes par classe, courbe avec IC 95 %, pyramide des âges, diagramme en forêt (OR et RR ajustés). La forme recommandée est proposée par défaut ; une forme moins adaptée affiche une mise en garde. Le choix est repris dans la légende, le rapport Word, les diapositives et le poster.
+- Second exemple « Éducation » (240 étudiants, données fictives) ; 7 nouveaux tests contre R (35 au total).
+- Surveillance de routine 2024 des 38 districts sanitaires de Guinée (Annuaire des statistiques sanitaires 2024 du MSHP, tableaux 5 et 26) : carte, intervalles de confiance (Byar, Wilson), contrôle qualité, indice de Moran, export CSV, lien vers la confrontation des sources.
+- Fiches des indicateurs (bouton ⓘ) : définition, numérateur, dénominateur, nature de l'information, source, référence, limites et citation du résultat. Définitions rédigées par l'auteur à partir du manuel de l'OMS (2025) et du Guide to DHS Statistics (2023) ; définitions du DHS Program citées entre guillemets.
+- Contrôle qualité de tout fichier déposé (doublons, valeurs négatives ou impossibles, cas supérieurs aux tests, dates futures, mois manquants) ; le serveur archive la version précédente au lieu de l'écraser.
+- Dossier de preuve du signal dans le module District (cas, tests, positivité, complétude ; explication et vérifications proposées ; fiche de suivi).
+- Cadre académique des rapports (type de document, titre, question, objectifs, hypothèses) et grilles STROBE, RECORD, GATHER, TRIPOD+AI / EPIFORGE reformulées ; masquage optionnel des effectifs de 1 à 4.
+- Projet d'analyse guidé : nature du document, titre, problématique, objectifs et hypothèses ; organisation automatique des données (CSV, Excel, LibreOffice, JSON, dictionnaire facultatif) ; chaque objectif analysé et chaque hypothèse testée (binomiale négative par maximum de vraisemblance, logistique, linéaire, tests non paramétriques, modèle ajusté) ; rapport d'analyse selon la nature du document. Exemple intégré : 34 préfectures, 2024.
+- Diaporama de communication (16:9) et poster A0 au format PowerPoint modifiable, notes de l'orateur comprises.
+- Lecture des fichiers Stata (.dta, formats 113 à 119) et SPSS (.sav), vérifiée cellule par cellule contre R (haven) ; fusion de deux fichiers par une colonne commune.
+- Régression binomiale négative vérifiée contre glm.nb (R, MASS) : 28 tests de validation.
+- Note décisionnelle d'une page ; accueil « En un clic » ; section Éthique et protection des données ; bouton « Signaler une anomalie ».
+- Validation externe du climat (écart inférieur à 1 % avec une extraction CHIRPS indépendante).
+
+## 4.3.5 (14 décembre 2026)
+- Période de collecte de chaque enquête (API DHS) et avertissement de saison, avec la pluie normale des mois de collecte.
+- Liens directs vers le questionnaire d'évaluation (#evaluer, #expert).
+
 ## 4.3.4 (14 décembre 2026)
 - Les mois récents couverts par une série CHIRPS déposée deviennent homogènes et entrent dans le SPI-12 ; ils sont exclus de la comparaison NASA POWER / CHIRPS.
 - Script `scripts/chirps_2026.R` : extraction des mois CHIRPS déjà publiés de l'année en cours.

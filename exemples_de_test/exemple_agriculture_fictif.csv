@@ -1,0 +1,151 @@
+parcelle;village;pratique;engrais_organique;pluie_mm;surface_ha;rendement_t_ha;formation_recue;satisfaction
+1;V4;Agroécologique;Oui;1405;0.38;1.75;Oui;Neutre
+2;V1;Agroécologique;Non;1496;2.12;1.49;Oui;Satisfait
+3;V4;Traditionnelle;Oui;1288;0.4;0.95;Oui;Très insatisfait
+4;V5;Traditionnelle;Non;1366;1.53;1.17;Non;Neutre
+5;V2;Mixte;Oui;1637;1.54;1.9;Oui;Neutre
+6;V6;Mixte;Oui;1613;1.32;1.46;Non;Insatisfait
+7;V8;Agroécologique;Non;1352;2.23;2.0;Oui;Satisfait
+8;V7;Mixte;Non;1525;0.66;1.22;Non;Insatisfait
+9;V6;Agroécologique;Oui;1622;1.05;1.62;Oui;Neutre
+10;V5;Agroécologique;Non;1216;1.34;1.5;Non;Neutre
+11;V6;Mixte;Oui;1710;0.35;1.86;Non;Neutre
+12;V4;Agroécologique;Non;1624;1.99;1.21;Oui;Insatisfait
+13;V5;Traditionnelle;Oui;1128;2.24;1.69;Non;Satisfait
+14;V7;Agroécologique;Non;1545;2.41;2.02;Non;Neutre
+15;V3;Traditionnelle;Oui;1508;0.88;1.6;Oui;Satisfait
+16;V6;Traditionnelle;Oui;1476;2.4;0.89;Non;Insatisfait
+17;V8;Mixte;Oui;1099;1.7;1.6;Non;Insatisfait
+18;V2;Traditionnelle;Oui;1558;1.05;1.77;Oui;Neutre
+19;V2;Traditionnelle;Oui;1553;2.22;1.39;Oui;Satisfait
+20;V6;Mixte;Non;1372;1.34;0.69;Oui;Très insatisfait
+21;V6;Traditionnelle;Non;1651;1.93;1.16;Non;Insatisfait
+22;V6;Agroécologique;Oui;1543;0.62;1.98;Oui;Très satisfait
+23;V6;Mixte;Oui;1458;2.3;1.26;Oui;Insatisfait
+24;V4;Agroécologique;Oui;1318;2.07;1.33;Non;Insatisfait
+25;V8;Agroécologique;Oui;1515;0.87;2.11;Oui;Très satisfait
+26;V6;Mixte;Non;1429;2.4;1.49;Non;Insatisfait
+27;V1;Agroécologique;Oui;1474;1.35;1.96;Oui;Neutre
+28;V7;Mixte;Non;1626;2.02;1.46;Oui;Insatisfait
+29;V7;Traditionnelle;Non;1597;1.32;0.92;Non;Satisfait
+30;V3;Mixte;Oui;1676;1.6;1.73;Oui;Neutre
+31;V3;Agroécologique;Oui;1265;0.35;1.32;Non;Insatisfait
+32;V4;Mixte;Oui;1310;0.36;0.85;Oui;Neutre
+33;V3;Traditionnelle;Non;1144;0.43;0.97;Non;Insatisfait
+34;V7;Mixte;Non;1637;2.12;1.04;Non;Très insatisfait
+35;V1;Mixte;Oui;1235;2.01;1.38;Oui;Satisfait
+36;V1;Traditionnelle;Oui;1227;1.02;0.71;Oui;Insatisfait
+37;V2;Mixte;Non;1468;1.42;1.15;Oui;Insatisfait
+38;V4;Mixte;Oui;1595;1.82;1.16;Oui;Neutre
+39;V4;Agroécologique;Non;1314;2.15;1.38;Non;Satisfait
+40;V4;Traditionnelle;Non;1273;1.24;0.79;Oui;Insatisfait
+41;V6;Traditionnelle;Non;1531;0.61;0.4;Oui;Neutre
+42;V8;Traditionnelle;Non;1354;0.66;1.06;Oui;Insatisfait
+43;V6;Mixte;Oui;1551;0.5;1.91;Non;Neutre
+44;V1;Agroécologique;Oui;1551;1.15;1.38;Non;Insatisfait
+45;V5;Mixte;Non;1385;0.9;1.26;Oui;Neutre
+46;V5;Traditionnelle;Non;1435;1.19;1.38;Oui;Très insatisfait
+47;V2;Mixte;Non;1426;0.89;1.15;Oui;Neutre
+48;V2;Traditionnelle;Oui;1341;0.88;1.9;Non;Satisfait
+49;V3;Traditionnelle;Non;2027;0.4;1.41;Non;Neutre
+50;V3;Mixte;Oui;1387;0.74;1.79;Oui;Neutre
+51;V6;Agroécologique;Non;1330;2.07;1.36;Non;Insatisfait
+52;V4;Agroécologique;Oui;1450;1.43;2.11;Oui;Satisfait
+53;V7;Traditionnelle;Non;1711;2.43;1.61;Non;Insatisfait
+54;V3;Agroécologique;Oui;1262;1.19;1.26;Oui;Satisfait
+55;V7;Agroécologique;Oui;1466;2.22;1.66;Non;Neutre
+56;V3;Mixte;Non;1476;0.65;1.27;Oui;Insatisfait
+57;V5;Agroécologique;Oui;1412;0.78;2.58;Non;Satisfait
+58;V4;Traditionnelle;Oui;1917;0.85;1.24;Non;Neutre
+59;V5;Traditionnelle;Oui;1443;0.97;1.5;Non;Insatisfait
+60;V7;Traditionnelle;Oui;1357;1.98;1.01;Oui;Très insatisfait
+61;V7;Mixte;Non;1621;1.91;1.82;Oui;Très satisfait
+62;V4;Mixte;Oui;1543;0.49;1.8;Oui;Insatisfait
+63;V1;Traditionnelle;Oui;1153;1.68;0.56;Non;Insatisfait
+64;V2;Mixte;Oui;1252;1.95;1.44;Non;Satisfait
+65;V5;Mixte;Oui;1414;0.82;1.43;Non;Neutre
+66;V8;Traditionnelle;Oui;1521;2.3;1.03;Non;Insatisfait
+67;V5;Agroécologique;Oui;1258;1.67;1.29;Oui;Insatisfait
+68;V2;Traditionnelle;Oui;1355;1.82;1.57;Non;Neutre
+69;V4;Mixte;Non;1395;0.99;1.69;Non;Insatisfait
+70;V8;Traditionnelle;Non;1515;2.49;1.09;Oui;Neutre
+71;V5;Agroécologique;Oui;1810;2.4;1.44;Oui;Insatisfait
+72;V8;Traditionnelle;Non;1401;1.17;1.01;Oui;Insatisfait
+73;V6;Traditionnelle;Oui;1709;1.13;1.29;Non;Insatisfait
+74;V7;Traditionnelle;Non;1544;0.56;0.99;Oui;Neutre
+75;V2;Traditionnelle;Oui;1571;1.09;1.23;Non;Neutre
+76;V5;Agroécologique;Non;1521;1.7;1.46;Oui;Neutre
+77;V7;Traditionnelle;Oui;1640;2.25;1.36;Non;Neutre
+78;V7;Mixte;Non;1612;1.29;1.34;Oui;Insatisfait
+79;V5;Traditionnelle;Non;1055;0.96;1.01;Oui;Neutre
+80;V7;Mixte;Non;1614;0.56;1.2;Non;Insatisfait
+81;V6;Mixte;Oui;1639;2.49;1.81;Non;Insatisfait
+82;V3;Agroécologique;Non;1388;1.05;1.18;Oui;Insatisfait
+83;V7;Traditionnelle;Non;1460;1.14;1.37;Oui;Satisfait
+84;V8;Mixte;Oui;1255;0.91;1.4;Non;Satisfait
+85;V7;Agroécologique;Oui;1364;1.18;1.27;Oui;Satisfait
+86;V1;Agroécologique;Non;1661;0.58;1.95;Non;Insatisfait
+87;V8;Agroécologique;Non;1655;2.44;1.45;Oui;Très insatisfait
+88;V2;Traditionnelle;Oui;1709;2.37;1.69;Oui;Satisfait
+89;V1;Mixte;Non;1718;1.72;1.72;Oui;Neutre
+90;V2;Agroécologique;Oui;1322;0.52;1.28;Non;Insatisfait
+91;V8;Agroécologique;Oui;1352;0.91;1.82;Oui;Satisfait
+92;V1;Agroécologique;Oui;1460;2.41;1.27;Non;Insatisfait
+93;V7;Mixte;Non;1561;2.34;1.42;Non;Neutre
+94;V6;Traditionnelle;Non;1513;1.8;0.94;Oui;Très insatisfait
+95;V5;Traditionnelle;Oui;1536;1.98;0.84;Oui;Neutre
+96;V5;Traditionnelle;Oui;1908;0.54;1.64;Non;Satisfait
+97;V3;Mixte;Non;1155;2.33;0.71;Non;Très insatisfait
+98;V1;Traditionnelle;Oui;1583;1.86;1.59;Oui;Neutre
+99;V3;Traditionnelle;Non;1180;1.02;1.16;Non;Insatisfait
+100;V6;Traditionnelle;Non;830;2.47;0.64;Oui;Neutre
+101;V2;Agroécologique;Oui;1506;1.53;1.81;Oui;Insatisfait
+102;V7;Traditionnelle;Non;1811;0.49;1.28;Non;Insatisfait
+103;V8;Mixte;Non;1525;0.37;1.74;Non;Neutre
+104;V2;Agroécologique;Oui;1610;2.07;1.85;Non;Neutre
+105;V1;Traditionnelle;Non;1472;0.88;1.23;Non;Insatisfait
+106;V2;Mixte;Non;1573;0.35;1.18;Non;Satisfait
+107;V8;Traditionnelle;Oui;1004;0.59;1.31;Non;Neutre
+108;V3;Agroécologique;Oui;1064;1.64;1.73;Oui;Insatisfait
+109;V3;Agroécologique;Non;1144;0.84;1.48;Oui;Insatisfait
+110;V7;Traditionnelle;Oui;1437;2.24;1.05;Non;Insatisfait
+111;V8;Traditionnelle;Non;1363;0.68;0.9;Non;Très insatisfait
+112;V2;Traditionnelle;Non;1453;2.02;0.72;Non;Très insatisfait
+113;V4;Agroécologique;Non;1424;0.71;1.71;Non;Neutre
+114;V6;Traditionnelle;Oui;1330;0.44;1.65;Non;Insatisfait
+115;V2;Agroécologique;Oui;1320;0.31;1.64;Oui;Insatisfait
+116;V2;Traditionnelle;Non;997;0.41;1.2;Non;Neutre
+117;V1;Mixte;Oui;1607;0.53;1.47;Oui;Insatisfait
+118;V1;Mixte;Non;1494;0.75;1.63;Oui;Neutre
+119;V7;Agroécologique;Oui;1238;1.79;1.32;Oui;Neutre
+120;V8;Traditionnelle;Non;1144;0.44;1.16;Oui;Satisfait
+121;V5;Traditionnelle;Non;1396;1.2;0.9;Oui;Insatisfait
+122;V6;Agroécologique;Non;1301;1.21;1.68;Non;Neutre
+123;V3;Traditionnelle;Non;1340;1.23;0.78;Non;Insatisfait
+124;V1;Traditionnelle;Non;1469;0.41;0.91;Non;Insatisfait
+125;V6;Traditionnelle;Non;1663;0.92;1.44;Non;Neutre
+126;V4;Mixte;Oui;1340;0.96;1.82;Oui;Satisfait
+127;V3;Traditionnelle;Non;1353;1.71;1.5;Non;Satisfait
+128;V4;Traditionnelle;Non;1597;0.39;1.26;Oui;Insatisfait
+129;V4;Mixte;Oui;1381;0.39;1.64;Oui;Satisfait
+130;V5;Mixte;Oui;1389;1.73;1.88;Non;Satisfait
+131;V1;Agroécologique;Oui;1214;1.66;1.84;Non;Neutre
+132;V8;Agroécologique;Non;1447;2.14;0.99;Oui;Neutre
+133;V1;Agroécologique;Non;1524;0.39;1.59;Non;Insatisfait
+134;V1;Traditionnelle;Oui;1693;1.95;1.52;Non;Insatisfait
+135;V8;Agroécologique;Oui;1516;0.93;1.75;Oui;Satisfait
+136;V5;Traditionnelle;Oui;1928;0.65;1.78;Oui;Insatisfait
+137;V4;Mixte;Non;1614;1.6;1.15;Non;Très insatisfait
+138;V7;Mixte;Oui;1444;0.65;1.39;Non;Neutre
+139;V6;Agroécologique;Non;1537;2.43;1.35;Non;Neutre
+140;V7;Agroécologique;Oui;1597;1.92;2.25;Non;Satisfait
+141;V8;Agroécologique;Non;1327;0.81;1.64;Oui;Insatisfait
+142;V6;Mixte;Oui;1686;1.91;1.76;Non;Neutre
+143;V1;Mixte;Oui;1476;0.59;1.85;Non;Neutre
+144;V5;Traditionnelle;Oui;1535;0.53;1.81;Oui;Satisfait
+145;V8;Agroécologique;Oui;1320;0.65;1.8;Oui;Satisfait
+146;V3;Traditionnelle;Oui;1691;2.22;1.33;Oui;Neutre
+147;V6;Agroécologique;Non;1627;1.61;0.67;Oui;Très insatisfait
+148;V1;Mixte;Non;1267;0.44;1.23;Non;Satisfait
+149;V4;Traditionnelle;Non;1492;0.61;1.31;Oui;Satisfait
+150;V1;Traditionnelle;Non;1468;2.49;0.98;Oui;Insatisfait

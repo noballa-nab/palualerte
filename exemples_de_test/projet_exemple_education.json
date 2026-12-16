@@ -1,0 +1,78 @@
+{
+  "version": "PaluAlerte-projet-1",
+  "nature": "memoire",
+  "domaine": "education",
+  "titre": "Usage de l'IA générative et métacompétences des étudiants (exemple de démonstration, données fictives)",
+  "auteurs": "Exemple de démonstration de PaluAlerte",
+  "problematique": "Les étudiants utilisent de plus en plus l'IA générative. On ignore si cet usage s'accompagne de meilleures métacompétences (planifier, contrôler et évaluer son apprentissage) et de meilleurs résultats. ATTENTION : ces données sont fictives et servent uniquement à montrer le fonctionnement de l'outil.",
+  "question": "L'usage de l'IA générative est-il associé aux métacompétences et à la réussite des étudiants ?",
+  "objectif_general": "Analyser les liens entre usage de l'IA générative, métacompétences et réussite.",
+  "objectifs": [
+    "Décrire le profil des étudiants et leur usage de l'IA générative.",
+    "Comparer la moyenne du semestre selon la filière.",
+    "Analyser l'association entre le score de métacompétences, l'usage de l'IA et la moyenne."
+  ],
+  "hypotheses": [
+    {
+      "id": "H1",
+      "texte": "Le score de métacompétences augmente avec la fréquence d'usage de l'IA générative.",
+      "y": "score_metacompetences",
+      "x": "usage_ia",
+      "offset": "",
+      "sens": "positif"
+    },
+    {
+      "id": "H2",
+      "texte": "La réussite varie selon la filière.",
+      "y": "reussite",
+      "x": "filiere",
+      "offset": "",
+      "sens": "difference"
+    },
+    {
+      "id": "H3",
+      "texte": "La moyenne du semestre augmente avec le score de métacompétences.",
+      "y": "moyenne_s1",
+      "x": "score_metacompetences",
+      "offset": "",
+      "sens": "positif"
+    },
+    {
+      "id": "H4",
+      "texte": "Le temps d'étude diffère selon le niveau d'études.",
+      "y": "heures_etude",
+      "x": "niveau",
+      "offset": "",
+      "sens": "difference"
+    }
+  ],
+  "echelles": [
+    {
+      "nom": "score_metacompetences",
+      "items": [
+        "meta1",
+        "meta2",
+        "meta3",
+        "meta4",
+        "meta5",
+        "meta6"
+      ],
+      "inverses": [
+        "meta4"
+      ]
+    }
+  ],
+  "type_etude": "Enquête transversale par questionnaire (données fictives)",
+  "unite": "Étudiant (240)",
+  "lieu": "Université fictive",
+  "periode": "2026",
+  "mots_cles": [
+    "IA générative",
+    "métacompétences",
+    "étudiants",
+    "exemple fictif"
+  ],
+  "sources": [
+    "Données fictives générées pour la démonstration de PaluAlerte."
+  ]
+}

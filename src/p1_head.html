@@ -258,6 +258,7 @@ code{font-family:var(--mono);font-size:.88em;background:var(--soft);padding:1px 
 
 <!-- ============ ANALYSE ET RAPPORT ============ -->
 <div class="view" id="vAnalyse">
+ <div id="projHost"></div>
  <section>
   <div class="level-tag" data-i18n="xTag"></div>
   <h2 data-i18n="xTitle"></h2>
@@ -266,6 +267,7 @@ code{font-family:var(--mono);font-size:.88em;background:var(--soft);padding:1px 
    <label class="filebtn"><span data-i18n="xOpen"></span><input type="file" id="xFile" accept=".csv,.txt,.xlsx,.xls,.ods"></label>
    <button class="b" id="xPasteBtn" data-i18n="xPaste"></button>
   </div>
+  <div id="frameHost"></div>
   <textarea id="xCsv" spellcheck="false" hidden></textarea>
   <div class="row" style="margin-top:8px" id="xPasteRow" hidden><button class="b primary" id="xPasteGo" data-i18n="xPasteGo"></button></div>
   <p class="cap" style="margin-top:10px" data-i18n="xExamples"></p>

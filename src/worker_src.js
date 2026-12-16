@@ -91,11 +91,23 @@ async function dataSpace(request, url, env) {
     if (MICRO.test(csv.slice(0, 2000).split('\n')[0])) return J({ erreur: 'données individuelles d\'enquête (EDS/DHS) détectées : leur diffusion est interdite par les conditions d\'utilisation de DHS ; analysez-les localement dans « Analyse et rapport »' }, 422);
     const g = k => (url.searchParams.get(k) || '').slice(0, 160);
     const meta = { title: g('title'), type: g('type'), source: g('source'), desc: g('desc'), updated: new Date().toISOString(), size: csv.length };
+    // versions conservées : l'ancienne série est archivée avant d'être remplacée, jamais écrasée silencieusement
+    const old = await env.DATA.getWithMetadata('ds:' + name);
+    if (old && old.value !== null) { const om = old.metadata || {}; meta.version = (om.version || 1) + 1; await env.DATA.put('dsh:' + name + ':' + (om.updated || new Date(0).toISOString()), old.value, { metadata: { ...om, archived: meta.updated } }); } else meta.version = 1;
     await env.DATA.put('ds:' + name, csv, { metadata: meta }); return J({ ok: true, ...meta });
   }
   return J({ erreur: 'opération inconnue' }, 404);
 }
 
+// Mode hors ligne : réseau d'abord, copie locale si le réseau manque (page, bibliothèques et données publiques en lecture)
+const SW_JS = `const C = 'palualerte-v1';
+self.addEventListener('install', e => self.skipWaiting());
+self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+self.addEventListener('fetch', e => { const r = e.request; if (r.method !== 'GET') return; const u = new URL(r.url);
+  const ok = r.mode === 'navigate' || (u.origin === location.origin && u.pathname.startsWith('/api/')) || /cdnjs\\.cloudflare\\.com|cdn\\.jsdelivr\\.net/.test(u.host);
+  if (!ok) return;
+  e.respondWith(fetch(r).then(res => { if (res.ok) { const cp = res.clone(); caches.open(C).then(c => c.put(r, cp)); } return res; }).catch(() => caches.match(r).then(m => m || caches.match('/'))));
+});`;
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -129,6 +141,7 @@ export default {
       const h = new Headers(r.headers); for (const k in CORS) h.set(k, CORS[k]);
       return new Response(r.body, { status: r.status, headers: h });
     }
+    if (url.pathname === '/sw.js') return new Response(SW_JS, { headers: { 'content-type': 'application/javascript; charset=utf-8', 'cache-control': 'no-cache' } });
     return new Response(HTML, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' } });
   }
 };

@@ -15,6 +15,12 @@ Chaque calcul statistique est comparé à sa référence dans R (`tests/`). Crit
 
 **Résultat 2.3 (14 décembre 2026, Labé) : critère atteint.** Corrélation mensuelle NASA POWER / CHIRPS v2.0 = 0,85 sur 420 mois (1991–2025) ; NASA POWER surestime la pluie de 14 % (erreur quadratique moyenne 118 mm). Pluie annuelle CHIRPS moyenne 1991–2020 : 1 643 mm. Les données quasi temps réel de NASA POWER donnaient −31 % pour janvier–octobre 2026, contre −11 % pour CHIRPS : elles sont donc exclues du SPI.
 
+**Validation externe du climat (15 décembre 2026).** La pluie CHIRPS extraite par PaluAlerte pour Labé (limites geoBoundaries) concorde à moins de 1 % avec une extraction indépendante sur les limites GADM (Diouf, 2026) : normale 1991–2020 1 643 contre 1 650 mm ; 2000 1 694 contre 1 697 mm ; 2010 1 759 contre 1 769 mm ; 2024 1 520 contre 1 529 mm ; 2025 1 576 contre 1 587 mm.
+
+**Validation des enquêtes (14 décembre 2026).** Prévalence nationale du paludisme par microscopie chez les 6–59 mois lue dans l'API du DHS Program : 15,2 %, identique au rapport de l'EDS 2024-2025 ; Labé 9,9 % (IC 95 % 4,8–15,0), identique au rapport.
+
+**Surveillance de routine 2024.** Les valeurs intégrées sont celles du tableau 26 de l'Annuaire des statistiques sanitaires 2024 (MSHP), vérifiées contre l'original pour Labé, Faranah, Dabola, Matoto et la Guinée. Les incidences régionales et nationales recalculées à partir des districts concordent à moins de 2 % avec les valeurs publiées.
+
 Chaque étape produit un rapport Word avec sa section « Traçabilité », à joindre en annexe du mémoire.
 
 ## 3. Validité de contenu par des experts (à faire)

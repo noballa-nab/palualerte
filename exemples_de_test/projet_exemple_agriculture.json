@@ -1,0 +1,38 @@
+{
+ "domaine": "agriculture",
+ "nature": "rapport",
+ "titre": "Pratiques agricoles et rendement du maïs (exemple fictif)",
+ "auteurs": "Exemple de démonstration",
+ "problematique": "Les pratiques agroécologiques améliorent-elles le rendement ?",
+ "question": "Le rendement du maïs diffère-t-il selon la pratique agricole ?",
+ "objectif_general": "Analyser les facteurs du rendement du maïs.",
+ "objectifs": [
+  "Décrire les parcelles et les pratiques.",
+  "Comparer le rendement selon la pratique agricole.",
+  "Analyser l'association entre pluie et rendement."
+ ],
+ "hypotheses": [
+  {
+   "id": "H1",
+   "texte": "Le rendement diffère selon la pratique agricole.",
+   "sens": "difference"
+  },
+  {
+   "id": "H2",
+   "texte": "Le rendement augmente avec l'engrais organique.",
+   "sens": "positif"
+  },
+  {
+   "id": "H3",
+   "texte": "La satisfaction est plus élevée avec la formation reçue.",
+   "sens": "positif"
+  }
+ ],
+ "type_etude": "Enquête transversale (données fictives)",
+ "unite": "Parcelle",
+ "lieu": "Zone fictive",
+ "periode": "2026",
+ "sources": [
+  "Données fictives générées pour la démonstration"
+ ]
+}

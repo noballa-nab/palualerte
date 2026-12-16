@@ -1,5 +1,5 @@
 /* ===================== Figures exportables et rapports (Word, PDF, PNG 300 dpi) ===================== */
-const LIBS = { docx: 'https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js', jszip: 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js', xlsx: 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js' };
+const LIBS = { docx: 'https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js', jszip: 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js', xlsx: 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js', pptx: 'https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js' };
 const _loaded = {};
 function loadLib(k) { if (_loaded[k]) return _loaded[k]; _loaded[k] = new Promise((res, rej) => { const s = document.createElement('script'); s.src = LIBS[k]; s.onload = res; s.onerror = () => { delete _loaded[k]; rej(new Error((LANG === 'fr' ? 'Bibliothèque non chargée (connexion ?) : ' : 'Library not loaded (connection?): ') + k)); }; document.head.appendChild(s); }); return _loaded[k]; }
 const whiteBg = { id: 'whiteBg', beforeDraw: c => { const x = c.ctx; x.save(); x.globalCompositeOperation = 'destination-over'; x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.restore(); } };

@@ -34,4 +34,9 @@ async function evalResults() { const st = $('evResSt'), out = $('evResOut'), fr 
     $('evCsv').onclick = () => download('evaluations_palualerte.csv', ['date;profil;langue;version;' + SUS_FR.map((_, i) => 'sus' + (i + 1)).join(';') + ';score_sus;' + EXP_FR.map((_, i) => 'expert_' + String.fromCharCode(65 + i)).join(';') + ';pays;commentaire'].concat(A.map(a => [a.date, a.prof, a.lang, a.v, ...a.sus, String(susScore(a.sus)).replace('.', ','), ...EXP_FR.map((_, i) => (a.exp || [])[i] ?? ''), a.pays || '', '"' + String(a.com || '').replace(/"/g, '""').replace(/\n/g, ' ') + '"'].join(';'))).join('\n'));
     st.textContent = '';
   } catch (e) { st.className = 'status err'; st.textContent = e.message; } }
-function setupV43() { renderEvalForm(); $('evResBtn').onclick = evalResults; }
+function setupV43() { renderEvalForm(); $('evResBtn').onclick = evalResults; evalDeepLink(); window.addEventListener('hashchange', evalDeepLink); }
+// Lien direct vers le questionnaire : …/#evaluer (utilisateurs) ou …/#expert (profil expert présélectionné)
+function evalDeepLink() { const h = (location.hash || '').toLowerCase(); if (!['#evaluer', '#evaluate', '#expert'].includes(h)) return;
+  const b = document.querySelector('#tabs button[data-v=vApropos]'); if (b) b.click();
+  const go = () => { if (h === '#expert' && $('evProf')) { $('evProf').value = 'expert'; $('evExp').hidden = false; } $('evalBox').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+  setTimeout(go, 300); setTimeout(go, 2500); }

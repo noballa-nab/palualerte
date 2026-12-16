@@ -3,11 +3,11 @@
 const fs = require('fs'), vm = require('vm'), path = require('path');
 const SRC = path.join(__dirname, '..', 'src');
 const code = ['p2_i18n.js', 'p3_stats.js', 'p3b_stats2.js'].map(f => fs.readFileSync(path.join(SRC, f), 'utf8')).join('\n').replace(/^const \$ = .*$/m, '');
-const c15 = fs.readFileSync(path.join(SRC, 'p15_v41.js'), 'utf8'), c13 = fs.readFileSync(path.join(SRC, 'p13_country.js'), 'utf8');
+const c15 = fs.readFileSync(path.join(SRC, 'p15_v41.js'), 'utf8'), c13 = fs.readFileSync(path.join(SRC, 'p13_country.js'), 'utf8'), c20 = fs.readFileSync(path.join(SRC, 'p20_projet.js'), 'utf8');
 const cut = (src, a, b) => { const i = src.indexOf(a), j = b ? src.indexOf(b, i + 1) : src.length; return src.slice(i, j); };
 const extra = cut(c15, 'function projPI', '/* ---------- 3.') + cut(c15, 'function lmmRI', '/* ---------- 4.') + cut(c15, '/* ---------- Modèle logistique mixte', '/* ---------- Parcours') + cut(c13, 'function spearman', 'async function renderSante');
 const ctx = { console, Math, Number, Array, Object, JSON, String, Set, navigator: { language: 'fr' }, document: {}, window: {} }; vm.createContext(ctx);
-vm.runInContext(code + extra + ';this.A={chi2Test,fisher2x2,welchT,anova1,mannWhitney,kruskal,glm,svyProp,svyDomain,waldTest,lmmRI,glmmLogit,projPI,spearman,ineq,wilson}', ctx);
+vm.runInContext(code + extra + cut(c20, 'function digamma', '// Unité d') + ';this.A={nbML,chi2Test,fisher2x2,welchT,anova1,mannWhitney,kruskal,glm,svyProp,svyDomain,waldTest,lmmRI,glmmLogit,projPI,spearman,ineq,wilson}', ctx);
 const A = ctx.A, D = p => path.join(__dirname, p), R = {};
 let s = 20261213; const rnd = () => { s = (s * 1103515245 + 12345) % 2147483648; return s / 2147483648; }, nrm = () => Math.sqrt(-2 * Math.log(rnd() + 1e-12)) * Math.cos(2 * Math.PI * rnd());
 // 1. Tests classiques
@@ -28,4 +28,34 @@ const L1 = A.lmmRI(Xm, ym, G), M1 = A.glmmLogit(Xm, yb, nb, G); R.lmm = { beta: 
 const yr = [2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024], vv = [120, 115, 118, 104, 101, 99, 95, 93, 88, 86]; R.pi = A.projPI(yr, vv)(2030);
 const xs = [3, 1, 4, 1, 5, 9, 2, 6, 5, 3], ys = [2, 7, 1, 8, 2, 8, 1, 8, 2, 8]; R.spearman = A.spearman(xs, ys);
 const I = A.ineq([40, 33, 27, 20, 12].map((v, k) => ({ Value: v, CharacteristicOrder: k, DenominatorWeighted: 500 + 50 * k }))); R.sii = I.sii; R.rii = I.rii;
+// 5. Régression binomiale négative par maximum de vraisemblance (données publiques des 34 préfectures, 2024)
+{ const t = fs.readFileSync(D('donnees_prefectures_2024.csv'), 'utf8').trim().split('\n'), h = t[0].split(';'), rows = t.slice(1).map(l => l.split(';').map(v => +v.replace(',', '.'))), c = k => h.indexOf(k);
+  const Xn = rows.map(r => [1, r[c('zone_montagne')], r[c('pluie_normale_mm')] / 100, r[c('temp_moy_normale_c')], r[c('mois_favorables_normale')]]), yn = rows.map(r => r[c('cas_confirmes_2024')]), on = rows.map(r => Math.log(r[c('population_2024')]));
+  const F = A.nbML(Xn, yn, on); R.nb = { beta: F.beta, se: F.se, theta: F.theta, ll: F.ll }; }
+// 6. Questionnaire (données fictives) : alpha de Cronbach, khi-deux, V de Cramér, régression logistique avec modalité de référence
+{ vm.runInContext(cut(fs.readFileSync(path.join(SRC, 'p22_disciplines.js'), 'utf8'), 'function cronbach', 'function applyScales') + ';this.B={cronbach}', ctx);
+  const t = fs.readFileSync(D('donnees_education_fictives.csv'), 'utf8').trim().split(/\r?\n/), h = t[0].split(';'), rows = t.slice(1).map(l => l.split(';')), c = k => h.indexOf(k);
+  const LK = ['Pas du tout d\'accord', 'Pas d\'accord', 'Ni d\'accord ni pas d\'accord', 'D\'accord', 'Tout à fait d\'accord'], it = ['meta1', 'meta2', 'meta3', 'meta4', 'meta5', 'meta6'];
+  const M = rows.map(r => it.map(k => { const v = LK.indexOf(r[c(k)]) + 1; return k === 'meta4' ? 6 - v : v; })), cr = ctx.B.cronbach(M); R.alpha = { alpha: cr.alpha, rdrop: cr.items.map(x => x.r), adrop: cr.items.map(x => x.alphaDel) };
+  const fl = ['Droit', 'Lettres', 'Médecine', 'Sciences'], tb = fl.map(f => ['Non', 'Oui'].map(o => rows.filter(r => r[c('filiere')] === f && r[c('reussite')] === o).length)), ch = A.chi2Test(tb);
+  const X2 = rows.map(r => [1, ...fl.slice(1).map(f => r[c('filiere')] === f ? 1 : 0)]), y2 = rows.map(r => r[c('reussite')] === 'Oui' ? 1 : 0), g2 = A.glm(X2, y2, 'binomial');
+  R.edu = { chi2: ch.stat, p: ch.p, V: Math.sqrt(ch.stat / (rows.length * 1)), or: g2.beta.map(Math.exp), se: g2.se, kw: A.kruskal(['L1', 'L2', 'L3', 'M1', 'M2'].map(n => rows.filter(r => r[c('niveau')] === n).map(r => +r[c('heures_etude')].replace(',', '.')))).stat }; }
+// 7. Calculateurs, foyers locaux et série interrompue (version 4.4, priorité 2)
+{ const c24 = fs.readFileSync(path.join(SRC, 'p24_lab.js'), 'utf8'), c25 = fs.readFileSync(path.join(SRC, 'p25_more.js'), 'utf8'), geo = fs.readFileSync(path.join(SRC, 'geo_gin.js'), 'utf8').replace('const GEO_GIN', 'var GEO_GIN');
+  vm.runInContext(geo + ';' + cut(c24, 'const qbeta', '/* ===== Interface') + cut(c25, 'function knnList', 'function catMap') + cut(c25, 'function itsFit', 'function itsSection') + ';const centroid = f => { let sx = 0, sy = 0, n = 0; f.p.forEach(r => r.forEach(([x, y]) => { sx += x; sy += y; n++; })); return [sx / n, sy / n]; };this.C={twoByTwo,diagTest,rocAnalysis,metaAnalysis,localMoran,localGstar,itsFit,centroid,GEO_GIN}', ctx);
+  const C = ctx.C; R.t22 = C.twoByTwo(30, 70, 15, 85); R.diag = C.diagTest(90, 12, 10, 188, 0.05);
+  const rc = fs.readFileSync(D('donnees_roc_fictives.csv'), 'utf8').trim().split(/\r?\n/).slice(1).map(l => l.split(';').map(Number)); const ro = C.rocAnalysis(rc.map(r => r[0]), rc.map(r => r[1])); R.roc = { auc: ro.auc, ci: ro.ci, t: ro.best.t, se: ro.best.se, sp: ro.best.sp };
+  const e = [0.55, 0.70, 0.48, 0.81, 0.62], lo = [0.40, 0.52, 0.30, 0.63, 0.45], hi = [0.76, 0.94, 0.77, 1.04, 0.85]; R.meta = C.metaAnalysis(e.map(Math.log), lo.map((l, i) => ((Math.log(hi[i]) - Math.log(l)) / (2 * 1.959964)) ** 2));
+  const pts = C.GEO_GIN.map(C.centroid), xs = pts.map(p => 100 + 40 * p[1] + 15 * Math.sin(3 * p[0])); fs.writeFileSync(D('donnees_spatiales.csv'), 'x;y;v\n' + pts.map((p, i) => [p[0], p[1], xs[i]].join(';')).join('\n'));
+  R.lisa = C.localMoran(pts, xs); R.gstar = C.localGstar(pts, xs);
+  const rows = []; for (let t = 0; t < 84; t++) { const m = t % 12, mu = Math.exp(7 + 0.004 * t - (t >= 48 ? 0.25 + 0.01 * (t - 48) : 0) + 0.6 * Math.sin(2 * Math.PI * m / 12)); rows.push({ y: 2018 + Math.floor(t / 12), m, adj: Math.round(mu * (1 + 0.15 * nrm())), pop: 500000 * Math.pow(1.002, t) }); }
+  fs.writeFileSync(D('donnees_serie_interrompue.csv'), 'm;adj;pop\n' + rows.map(r => [r.m, r.adj, r.pop].join(';')).join('\n')); const S = C.itsFit(rows, 48, true); R.its = { beta: S.f.beta, se: S.f.se, theta: S.f.theta }; }
+// 8. Taille d'échantillon, adéquation des modèles, typologie, différence de différences
+{ const c27 = fs.readFileSync(path.join(SRC, 'p27_methods.js'), 'utf8'), c24 = fs.readFileSync(path.join(SRC, 'p24_lab.js'), 'utf8');
+  vm.runInContext(cut(c27, 'const zq', 'function labSize') + cut(c27, 'function olsFit', 'function modelChecks') + cut(c27, 'function jacobiEig', 'function typologyRun') + cut(c27, 'function didFit', 'function didSection') + ';this.E={sampleSize,olsFit,bpTest,cooks,vifs,pcaAnalysis,wardHC,didFit}', ctx);
+  const E = ctx.E, rd = f => fs.readFileSync(D(f), 'utf8').trim().split(/\r?\n/).slice(1).map(l => l.split(';'));
+  R.ss = { prop: E.sampleSize({ kind: 'prop', p: .3, d: .04, alpha: .05, deff: 2, N: 10000, nr: .1 }), p2: E.sampleSize({ kind: 'p2', p1: .3, p2: .2, alpha: .05, power: .8 }), t2: E.sampleSize({ kind: 't2', delta: 5, sd: 10, alpha: .05, power: .8 }), t2n: E.sampleSize({ kind: 't2', delta: 5, sd: 10, alpha: .05, n: 40 }) };
+  const rg = rd('donnees_regression_fictives.csv').map(r => r.map(Number)), X = rg.map(r => [1, r[0], r[1], r[2]]), y = rg.map(r => r[3]), { e } = E.olsFit(X, y); R.mdiag = { bp: E.bpTest(X, e), cook: E.cooks(X, e), vif: E.vifs(rg.map(r => r.slice(0, 3))) };
+  const M = rd('donnees_typologie_2024.csv').map(r => r.map(Number)), P = E.pcaAnalysis(M), W = E.wardHC(P.Z); R.typo = { eig: P.eig, h: W.heights, g3: W.cut(3) };
+  const dd = rd('donnees_did_fictives.csv'), units = [...new Set(dd.map(r => r[0]))], U = units.map(u => ({ u, rows: dd.filter(r => r[0] === u).map(r => ({ y: +r[1], m: +r[2], adj: +r[3] })) })), S = E.didFit(U, new Set(['CS Daka']), 2025 * 12 + 6, false); R.did = { beta: S.f.beta[S.j], se: S.f.se[S.j] }; }
 fs.writeFileSync(D('resultats_js.json'), JSON.stringify(R, null, 1)); console.log('Calculs JavaScript terminés : resultats_js.json. Lancez maintenant : Rscript verifier_contre_R.R');

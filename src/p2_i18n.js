@@ -6,7 +6,7 @@
    Pour adapter l'outil, modifier uniquement l'objet CONFIG ci-dessous.
    ===================================================================== */
 const CONFIG = {
-  version: "4.3.4",
+  version: "4.4",
   date: "2026-12",
   auteur: "Moriba Maomou",
   statut: { fr: "Enseignant associé", en: "Associate lecturer" },
