@@ -1,0 +1,401 @@
+id;age;zone;accueil;satisfaction
+S001;33;Urbain;Bon;Très satisfaite
+S002;22;Urbain;Bon;Satisfaite
+S003;23;Rural;Bon;Satisfaite
+S004;22;Rural;Bon;Peu satisfaite
+S005;31;Urbain;Mauvais;Moyennement satisfaite
+S006;30;Urbain;Mauvais;Pas du tout satisfaite
+S007;27;Rural;Mauvais;Peu satisfaite
+S008;34;Urbain;Bon;Peu satisfaite
+S009;30;Rural;Mauvais;Moyennement satisfaite
+S010;29;Urbain;Bon;Moyennement satisfaite
+S011;23;Urbain;Bon;Peu satisfaite
+S012;25;Urbain;Bon;Satisfaite
+S013;24;Rural;Bon;Moyennement satisfaite
+S014;43;Rural;Mauvais;Satisfaite
+S015;15;Urbain;Bon;Satisfaite
+S016;18;Urbain;Mauvais;Moyennement satisfaite
+S017;29;Urbain;Mauvais;Satisfaite
+S018;25;Rural;Mauvais;Moyennement satisfaite
+S019;15;Rural;Mauvais;Moyennement satisfaite
+S020;18;Rural;Mauvais;Peu satisfaite
+S021;26;Urbain;Bon;Satisfaite
+S022;33;Urbain;Bon;Très satisfaite
+S023;30;Urbain;Mauvais;Satisfaite
+S024;29;Urbain;Bon;Satisfaite
+S025;27;Urbain;Mauvais;Très satisfaite
+S026;26;Rural;Bon;Satisfaite
+S027;36;Urbain;Mauvais;Très satisfaite
+S028;46;Rural;Bon;Satisfaite
+S029;23;Urbain;Mauvais;Très satisfaite
+S030;18;Urbain;Bon;Moyennement satisfaite
+S031;42;Rural;Mauvais;Pas du tout satisfaite
+S032;27;Rural;Mauvais;Satisfaite
+S033;26;Rural;Bon;Moyennement satisfaite
+S034;24;Urbain;Mauvais;Satisfaite
+S035;18;Rural;Mauvais;Satisfaite
+S036;25;Rural;Bon;Moyennement satisfaite
+S037;34;Urbain;Mauvais;Très satisfaite
+S038;18;Rural;Bon;Moyennement satisfaite
+S039;15;Rural;Mauvais;Satisfaite
+S040;26;Rural;Bon;Moyennement satisfaite
+S041;26;Rural;Bon;Moyennement satisfaite
+S042;18;Rural;Bon;Satisfaite
+S043;35;Urbain;Bon;Très satisfaite
+S044;35;Rural;Mauvais;Peu satisfaite
+S045;24;Rural;Bon;Moyennement satisfaite
+S046;23;Urbain;Mauvais;Peu satisfaite
+S047;42;Urbain;Mauvais;Satisfaite
+S048;40;Urbain;Bon;Satisfaite
+S049;23;Rural;Mauvais;Très satisfaite
+S050;26;Rural;Bon;Satisfaite
+S051;24;Urbain;Bon;Satisfaite
+S052;33;Urbain;Mauvais;Satisfaite
+S053;24;Rural;Mauvais;Satisfaite
+S054;28;Urbain;Mauvais;Très satisfaite
+S055;27;Urbain;Bon;Moyennement satisfaite
+S056;39;Rural;Mauvais;Peu satisfaite
+S057;15;Urbain;Mauvais;Moyennement satisfaite
+S058;23;Rural;Bon;Moyennement satisfaite
+S059;27;Rural;Mauvais;Très satisfaite
+S060;43;Rural;Mauvais;Très satisfaite
+S061;;Urbain;Bon;Satisfaite
+S062;20;Urbain;Bon;Très satisfaite
+S063;31;Urbain;Mauvais;Pas du tout satisfaite
+S064;18;Rural;Mauvais;Moyennement satisfaite
+S065;35;Rural;Mauvais;Moyennement satisfaite
+S066;30;Urbain;Bon;Moyennement satisfaite
+S067;30;Rural;Mauvais;Satisfaite
+S068;24;Rural;Bon;Satisfaite
+S069;32;Rural;Bon;Peu satisfaite
+S070;42;Rural;Bon;Moyennement satisfaite
+S071;39;Urbain;Mauvais;Satisfaite
+S072;34;Urbain;Bon;Moyennement satisfaite
+S073;29;Rural;Bon;Satisfaite
+S074;26;Rural;Mauvais;Très satisfaite
+S075;28;Rural;Mauvais;Peu satisfaite
+S076;26;Rural;Bon;Moyennement satisfaite
+S077;23;Urbain;Bon;Très satisfaite
+S078;39;Rural;Bon;Moyennement satisfaite
+S079;42;Urbain;Bon;Satisfaite
+S080;28;Rural;Bon;Très satisfaite
+S081;35;Rural;Mauvais;Moyennement satisfaite
+S082;32;Rural;Bon;Peu satisfaite
+S083;19;Urbain;Mauvais;Très satisfaite
+S084;17;Urbain;Bon;Peu satisfaite
+S085;24;Rural;Mauvais;Pas du tout satisfaite
+S086;38;Urbain;Mauvais;Satisfaite
+S087;19;Urbain;Mauvais;Moyennement satisfaite
+S088;24;Rural;Bon;Moyennement satisfaite
+S089;35;Rural;Mauvais;Moyennement satisfaite
+S090;19;Urbain;Bon;Satisfaite
+S091;37;Urbain;Bon;
+S092;45;Urbain;Mauvais;
+S093;36;Rural;Bon;Satisfaite
+S094;20;Urbain;Mauvais;Moyennement satisfaite
+S095;27;Rural;Mauvais;Moyennement satisfaite
+S096;21;Urbain;Mauvais;Peu satisfaite
+S097;;Urbain;Bon;Moyennement satisfaite
+S098;35;Rural;Mauvais;Moyennement satisfaite
+S099;25;Urbain;Bon;Moyennement satisfaite
+S100;28;Rural;Mauvais;Pas du tout satisfaite
+S101;37;Urbain;Mauvais;Très satisfaite
+S102;28;Urbain;Bon;Moyennement satisfaite
+S103;20;Urbain;Bon;
+S104;31;Rural;Bon;
+S105;38;Urbain;Bon;Satisfaite
+S106;22;Urbain;Mauvais;Satisfaite
+S107;30;Urbain;Bon;Satisfaite
+S108;44;Rural;Bon;Très satisfaite
+S109;31;Urbain;Bon;Satisfaite
+S110;22;Urbain;Bon;Très satisfaite
+S111;30;Rural;Bon;Satisfaite
+S112;36;Urbain;Bon;Satisfaite
+S113;41;Rural;Mauvais;Pas du tout satisfaite
+S114;19;Rural;Mauvais;
+S115;34;Urbain;Mauvais;Moyennement satisfaite
+S116;25;Urbain;Mauvais;Satisfaite
+S117;25;Urbain;Bon;Très satisfaite
+S118;29;Urbain;Mauvais;Satisfaite
+S119;27;Rural;Bon;Satisfaite
+S120;31;Urbain;Mauvais;Satisfaite
+S121;19;Urbain;Mauvais;Satisfaite
+S122;15;Urbain;Bon;Moyennement satisfaite
+S123;33;Urbain;Mauvais;Satisfaite
+S124;33;Rural;Bon;Très satisfaite
+S125;25;Rural;Mauvais;Satisfaite
+S126;25;Urbain;Mauvais;Peu satisfaite
+S127;37;Rural;Mauvais;Satisfaite
+S128;32;Urbain;Mauvais;Satisfaite
+S129;21;Urbain;Bon;Très satisfaite
+S130;25;Rural;Bon;Satisfaite
+S131;27;Urbain;Bon;Moyennement satisfaite
+S132;27;Urbain;Bon;Satisfaite
+S133;22;Urbain;Bon;Moyennement satisfaite
+S134;18;Urbain;Mauvais;Satisfaite
+S135;26;Rural;Bon;Moyennement satisfaite
+S136;31;Rural;Mauvais;Peu satisfaite
+S137;21;Urbain;Bon;Satisfaite
+S138;24;Urbain;Bon;Peu satisfaite
+S139;19;Rural;Bon;Moyennement satisfaite
+S140;20;Urbain;Mauvais;Très satisfaite
+S141;21;Urbain;Mauvais;Moyennement satisfaite
+S142;27;Rural;Bon;Peu satisfaite
+S143;19;Urbain;Mauvais;Satisfaite
+S144;22;Rural;Mauvais;Moyennement satisfaite
+S145;38;Urbain;Mauvais;
+S146;32;Rural;Mauvais;Moyennement satisfaite
+S147;23;Rural;Mauvais;Moyennement satisfaite
+S148;47;Urbain;Mauvais;Très satisfaite
+S149;27;Urbain;Bon;Moyennement satisfaite
+S150;36;Rural;Mauvais;Satisfaite
+S151;33;Urbain;Mauvais;Moyennement satisfaite
+S152;21;Urbain;Mauvais;Peu satisfaite
+S153;43;Rural;Bon;Moyennement satisfaite
+S154;25;Urbain;Bon;Satisfaite
+S155;42;Urbain;Mauvais;Moyennement satisfaite
+S156;26;Urbain;Bon;Satisfaite
+S157;27;Rural;Mauvais;Satisfaite
+S158;35;Rural;Bon;Satisfaite
+S159;15;Rural;Bon;Peu satisfaite
+S160;33;Urbain;Bon;Satisfaite
+S161;19;Urbain;Bon;Satisfaite
+S162;16;Rural;Mauvais;Pas du tout satisfaite
+S163;19;Urbain;Mauvais;Pas du tout satisfaite
+S164;19;Urbain;Mauvais;Très satisfaite
+S165;27;Rural;Bon;Moyennement satisfaite
+S166;16;Rural;Bon;Moyennement satisfaite
+S167;26;Rural;Mauvais;Moyennement satisfaite
+S168;29;Urbain;Mauvais;Satisfaite
+S169;27;Rural;Mauvais;Moyennement satisfaite
+S170;28;Urbain;Mauvais;Satisfaite
+S171;37;Urbain;Mauvais;Satisfaite
+S172;31;Rural;Bon;Très satisfaite
+S173;15;Urbain;Bon;Satisfaite
+S174;27;Rural;Bon;Moyennement satisfaite
+S175;30;Rural;Bon;Satisfaite
+S176;33;Rural;Bon;Satisfaite
+S177;37;Rural;Bon;Satisfaite
+S178;40;Urbain;Mauvais;Satisfaite
+S179;34;Rural;Mauvais;Très satisfaite
+S180;37;Rural;Bon;
+S181;16;Rural;Mauvais;Très satisfaite
+S182;25;Rural;Mauvais;Moyennement satisfaite
+S183;37;Rural;Bon;Moyennement satisfaite
+S184;23;Urbain;Mauvais;Peu satisfaite
+S185;33;Urbain;Bon;Très satisfaite
+S186;25;Urbain;Mauvais;Satisfaite
+S187;21;Urbain;Bon;Très satisfaite
+S188;15;Rural;Mauvais;Pas du tout satisfaite
+S189;23;Rural;Bon;Satisfaite
+S190;32;Urbain;Bon;Moyennement satisfaite
+S191;24;Urbain;Bon;Satisfaite
+S192;27;Rural;Mauvais;Peu satisfaite
+S193;31;Urbain;Bon;Moyennement satisfaite
+S194;24;Rural;Bon;Satisfaite
+S195;31;Rural;Mauvais;Pas du tout satisfaite
+S196;30;Urbain;Mauvais;Très satisfaite
+S197;32;Urbain;Mauvais;Très satisfaite
+S198;15;Rural;Bon;Très satisfaite
+S199;31;Rural;Bon;Satisfaite
+S200;32;Rural;Bon;Moyennement satisfaite
+S201;33;Rural;Mauvais;Moyennement satisfaite
+S202;44;Rural;Bon;Satisfaite
+S203;25;Rural;Bon;Très satisfaite
+S204;27;Rural;Bon;Satisfaite
+S205;22;Rural;Bon;Moyennement satisfaite
+S206;15;Rural;Mauvais;Peu satisfaite
+S207;17;Rural;Bon;Satisfaite
+S208;33;Urbain;Bon;Moyennement satisfaite
+S209;26;Urbain;Bon;Très satisfaite
+S210;26;Rural;Mauvais;Moyennement satisfaite
+S211;29;Rural;Bon;Moyennement satisfaite
+S212;33;Urbain;Bon;Satisfaite
+S213;28;Rural;Bon;Satisfaite
+S214;41;Rural;Mauvais;Peu satisfaite
+S215;24;Rural;Mauvais;Moyennement satisfaite
+S216;36;Rural;Bon;Moyennement satisfaite
+S217;24;Urbain;Bon;Satisfaite
+S218;33;Urbain;Bon;Très satisfaite
+S219;31;Rural;Mauvais;Très satisfaite
+S220;33;Rural;Bon;Moyennement satisfaite
+S221;40;Urbain;Bon;Très satisfaite
+S222;34;Rural;Mauvais;Satisfaite
+S223;24;Urbain;Bon;Moyennement satisfaite
+S224;15;Rural;Mauvais;Peu satisfaite
+S225;30;Urbain;Mauvais;Moyennement satisfaite
+S226;34;Rural;Bon;Moyennement satisfaite
+S227;15;Urbain;Mauvais;Très satisfaite
+S228;16;Rural;Bon;Moyennement satisfaite
+S229;27;Urbain;Mauvais;Moyennement satisfaite
+S230;45;Rural;Mauvais;Satisfaite
+S231;30;Rural;Bon;Moyennement satisfaite
+S232;36;Urbain;Bon;Satisfaite
+S233;27;Rural;Mauvais;Moyennement satisfaite
+S234;32;Urbain;Bon;Moyennement satisfaite
+S235;30;Urbain;Bon;Satisfaite
+S236;33;Rural;Bon;Très satisfaite
+S237;34;Urbain;Mauvais;Peu satisfaite
+S238;23;Rural;Mauvais;Satisfaite
+S239;38;Urbain;Mauvais;Peu satisfaite
+S240;38;Rural;Mauvais;Moyennement satisfaite
+S241;36;Urbain;Bon;Satisfaite
+S242;30;Urbain;Bon;Satisfaite
+S243;27;Urbain;Mauvais;Moyennement satisfaite
+S244;19;Rural;Mauvais;Moyennement satisfaite
+S245;35;Rural;Bon;Satisfaite
+S246;28;Rural;Bon;Moyennement satisfaite
+S247;25;Rural;Mauvais;Très satisfaite
+S248;41;Urbain;Mauvais;Pas du tout satisfaite
+S249;43;Urbain;Mauvais;Très satisfaite
+S250;31;Rural;Bon;Satisfaite
+S251;41;Rural;Mauvais;Moyennement satisfaite
+S252;25;Urbain;Bon;Satisfaite
+S253;33;Urbain;Mauvais;Satisfaite
+S254;31;Rural;Bon;Très satisfaite
+S255;27;Rural;Bon;Peu satisfaite
+S256;35;Urbain;Bon;Moyennement satisfaite
+S257;36;Rural;Bon;Satisfaite
+S258;25;Urbain;Bon;Moyennement satisfaite
+S259;34;Rural;Mauvais;Satisfaite
+S260;27;Urbain;Bon;Très satisfaite
+S261;27;Rural;Mauvais;Satisfaite
+S262;28;Rural;Mauvais;Moyennement satisfaite
+S263;32;Rural;Mauvais;Très satisfaite
+S264;48;Urbain;Mauvais;Satisfaite
+S265;24;Urbain;Bon;Satisfaite
+S266;18;Rural;Bon;Peu satisfaite
+S267;26;Urbain;Bon;Satisfaite
+S268;31;Urbain;Mauvais;Satisfaite
+S269;23;Urbain;Bon;Peu satisfaite
+S270;30;Urbain;Bon;Satisfaite
+S271;17;Rural;Bon;Satisfaite
+S272;31;Rural;Bon;Satisfaite
+S273;30;Urbain;Mauvais;Satisfaite
+S274;25;Rural;Bon;Moyennement satisfaite
+S275;31;Rural;Mauvais;Très satisfaite
+S276;24;Urbain;Mauvais;Moyennement satisfaite
+S277;26;Rural;Bon;Peu satisfaite
+S278;23;Urbain;Bon;Très satisfaite
+S279;;Rural;Mauvais;
+S280;17;Urbain;Bon;Satisfaite
+S281;37;Rural;Mauvais;Peu satisfaite
+S282;28;Rural;Mauvais;Très satisfaite
+S283;28;Urbain;Bon;Satisfaite
+S284;32;Urbain;Mauvais;Moyennement satisfaite
+S285;39;Rural;Bon;Satisfaite
+S286;43;Rural;Mauvais;Moyennement satisfaite
+S287;32;Urbain;Mauvais;Satisfaite
+S288;23;Urbain;Mauvais;Moyennement satisfaite
+S289;31;Urbain;Mauvais;Moyennement satisfaite
+S290;36;Urbain;Mauvais;Pas du tout satisfaite
+S291;26;Urbain;Bon;Satisfaite
+S292;28;Rural;Mauvais;Satisfaite
+S293;30;Rural;Mauvais;Moyennement satisfaite
+S294;30;Urbain;Bon;Moyennement satisfaite
+S295;30;Rural;Bon;Satisfaite
+S296;39;Urbain;Mauvais;Satisfaite
+S297;29;Rural;Bon;Satisfaite
+S298;31;Urbain;Mauvais;Peu satisfaite
+S299;26;Rural;Mauvais;Satisfaite
+S300;20;Rural;Bon;Moyennement satisfaite
+S301;22;Rural;Bon;Moyennement satisfaite
+S302;25;Rural;Bon;Satisfaite
+S303;35;Urbain;Mauvais;Satisfaite
+S304;27;Urbain;Bon;Satisfaite
+S305;29;Urbain;Mauvais;Satisfaite
+S306;37;Urbain;Mauvais;Satisfaite
+S307;28;Urbain;Bon;Pas du tout satisfaite
+S308;27;Urbain;Bon;Satisfaite
+S309;24;Urbain;Bon;Très satisfaite
+S310;20;Rural;Bon;Moyennement satisfaite
+S311;24;Urbain;Bon;Satisfaite
+S312;45;Rural;Bon;Moyennement satisfaite
+S313;33;Rural;Bon;Pas du tout satisfaite
+S314;36;Urbain;Mauvais;Satisfaite
+S315;31;Urbain;Mauvais;Peu satisfaite
+S316;17;Urbain;Bon;Satisfaite
+S317;18;Urbain;Bon;Moyennement satisfaite
+S318;31;Urbain;Mauvais;Très satisfaite
+S319;32;Urbain;Mauvais;Peu satisfaite
+S320;27;Rural;Bon;Moyennement satisfaite
+S321;24;Urbain;Bon;Satisfaite
+S322;30;Urbain;Mauvais;Satisfaite
+S323;40;Urbain;Bon;Très satisfaite
+S324;30;Rural;Bon;Satisfaite
+S325;;Rural;Bon;Moyennement satisfaite
+S326;41;Urbain;Bon;Moyennement satisfaite
+S327;37;Rural;Mauvais;
+S328;31;Urbain;Bon;Moyennement satisfaite
+S329;33;Rural;Mauvais;Très satisfaite
+S330;31;Urbain;Bon;Satisfaite
+S331;31;Urbain;Mauvais;Très satisfaite
+S332;40;Rural;Mauvais;Satisfaite
+S333;25;Rural;Bon;Satisfaite
+S334;20;Urbain;Mauvais;Moyennement satisfaite
+S335;27;Urbain;Bon;
+S336;26;Urbain;Mauvais;Peu satisfaite
+S337;24;Urbain;Bon;Très satisfaite
+S338;33;Urbain;Mauvais;
+S339;21;Urbain;Mauvais;Pas du tout satisfaite
+S340;24;Rural;Mauvais;Peu satisfaite
+S341;25;Rural;Mauvais;Moyennement satisfaite
+S342;26;Rural;Mauvais;Moyennement satisfaite
+S343;18;Rural;Mauvais;
+S344;33;Urbain;Bon;Satisfaite
+S345;41;Urbain;Mauvais;Satisfaite
+S346;34;Urbain;Bon;Très satisfaite
+S347;41;Urbain;Mauvais;Satisfaite
+S348;32;Urbain;Bon;Moyennement satisfaite
+S349;34;Rural;Mauvais;Moyennement satisfaite
+S350;27;Rural;Bon;Satisfaite
+S351;24;Urbain;Bon;Très satisfaite
+S352;38;Urbain;Bon;Satisfaite
+S353;17;Urbain;Bon;Moyennement satisfaite
+S354;31;Urbain;Mauvais;Moyennement satisfaite
+S355;23;Urbain;Mauvais;Moyennement satisfaite
+S356;42;Rural;Mauvais;Satisfaite
+S357;20;Rural;Bon;Moyennement satisfaite
+S358;29;Rural;Bon;Satisfaite
+S359;29;Urbain;Mauvais;Satisfaite
+S360;34;Rural;Mauvais;Moyennement satisfaite
+S361;22;Urbain;Mauvais;Moyennement satisfaite
+S362;22;Urbain;Bon;Satisfaite
+S363;33;Urbain;Mauvais;Moyennement satisfaite
+S364;28;Urbain;Bon;Satisfaite
+S365;16;Rural;Mauvais;Moyennement satisfaite
+S366;40;Rural;Mauvais;Moyennement satisfaite
+S367;37;Rural;Bon;Satisfaite
+S368;21;Urbain;Mauvais;Peu satisfaite
+S369;31;Rural;Mauvais;Moyennement satisfaite
+S370;30;Rural;Bon;Moyennement satisfaite
+S371;25;Rural;Mauvais;Satisfaite
+S372;27;Rural;Bon;Moyennement satisfaite
+S373;24;Urbain;Mauvais;Satisfaite
+S374;26;Rural;Bon;Moyennement satisfaite
+S375;21;Urbain;Mauvais;Moyennement satisfaite
+S376;31;Rural;Bon;Moyennement satisfaite
+S377;37;Rural;Bon;Satisfaite
+S378;29;Rural;Mauvais;Très satisfaite
+S379;36;Urbain;Mauvais;Moyennement satisfaite
+S380;24;Rural;Bon;Satisfaite
+S381;24;Rural;Mauvais;Moyennement satisfaite
+S382;29;Urbain;Bon;Peu satisfaite
+S383;23;Urbain;Mauvais;Moyennement satisfaite
+S384;;Urbain;Bon;Moyennement satisfaite
+S385;25;Urbain;Mauvais;Peu satisfaite
+S386;;Rural;Bon;Moyennement satisfaite
+S387;30;Rural;Mauvais;Satisfaite
+S388;42;Rural;Mauvais;Satisfaite
+S389;;Urbain;Mauvais;Satisfaite
+S390;31;Urbain;Mauvais;Satisfaite
+S391;17;Urbain;Mauvais;Satisfaite
+S392;35;Rural;Bon;Satisfaite
+S393;28;Urbain;Mauvais;Satisfaite
+S394;30;Rural;Mauvais;Pas du tout satisfaite
+S395;24;Rural;Mauvais;Moyennement satisfaite
+S396;39;Rural;Mauvais;Peu satisfaite
+S397;29;Rural;Mauvais;Satisfaite
+S398;38;Rural;Mauvais;Peu satisfaite
+S399;21;Urbain;Bon;Satisfaite
+S400;18;Urbain;Mauvais;Satisfaite

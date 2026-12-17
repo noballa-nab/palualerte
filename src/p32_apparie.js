@@ -68,39 +68,39 @@ function prBAFig(id, p, ba, dk) { const xs = ba.m, x0 = Math.min(...xs), x1 = Ma
 
 // Avant-après, variable qualitative : McNemar (deux modalités) ou Stuart-Maxwell
 function prQualEvol(p, i) { const lv = prLevels(p), k = lv.length, n = p.a.length, sc = aSemi(), tab = prXtab(p, lv), pa = tab.map(r => r.reduce((s, v) => s + v, 0) / n), pb = lv.map((_, j) => tab.reduce((s, r) => s + r[j], 0) / n), V = l => prQ(acadVal(p.cA, l)), nm = prQ(p.stem || p.la);
-  const res = [], prud = [], procs = [], refs = []; let why;
+  const res = [], prud = [], procs = [], refs = []; let why, pv;
   if (k === 2) { const m = mcnemarTest(tab), st = m.exact ? `${L('test exact de McNemar', 'exact McNemar test')}${sc}${aP(m.p)}` : `${L('test de McNemar', 'McNemar test')} : χ²(1) = ${bF(m.stat, 2)}${sc}${aP(m.p)}`.replace(' : ', aFr() ? ' : ' : ': ');
     res.push(L(`La proportion de ${V(lv[1])} pour ${nm} ${prSig(m.p) ? `est passée de ${aPc(pa[1])} (${esc(p.ta)}) à ${aPc(pb[1])} (${esc(p.tb)})` : `n'a pas changé de façon significative entre ${esc(p.ta)} (${aPc(pa[1])}) et ${esc(p.tb)} (${aPc(pb[1])})`}, sur ${fmt(n, 0)} paires (${st}).`,
       `The proportion of ${V(lv[1])} for ${nm} ${prSig(m.p) ? `changed from ${aPc(pa[1])} (${esc(p.ta)}) to ${aPc(pb[1])} (${esc(p.tb)})` : `did not change significantly between ${esc(p.ta)} (${aPc(pa[1])}) and ${esc(p.tb)} (${aPc(pb[1])})`}, over ${fmt(n, 0)} pairs (${st}).`));
     res.push(L(`${fmt(m.b, 0)} paire${m.b > 1 ? 's sont passées' : ' est passée'} de ${V(lv[0])} à ${V(lv[1])} et ${fmt(m.c, 0)} de ${V(lv[1])} à ${V(lv[0])}.`, `${fmt(m.b, 0)} pair${m.b > 1 ? 's' : ''} changed from ${V(lv[0])} to ${V(lv[1])} and ${fmt(m.c, 0)} from ${V(lv[1])} to ${V(lv[0])}.`));
     why = L(`Test de McNemar, car les deux mesures portent sur les mêmes personnes (données appariées) : seules les ${fmt(m.m, 0)} paires discordantes comptent${m.exact ? ' ; test exact (loi binomiale), car moins de 25 paires étaient discordantes' : ''}.`, `McNemar test, because both measurements concern the same people (paired data): only the ${fmt(m.m, 0)} discordant pairs count${m.exact ? '; exact test (binomial distribution), because fewer than 25 pairs were discordant' : ''}.`);
-    procs.push('mcnemar'); refs.push('mcnemar'); }
+    procs.push('mcnemar'); refs.push('mcnemar'); pv = m.p; }
   else { const s = stuartMaxwell(tab), j = pa.reduce((b, _, q) => Math.abs(pb[q] - pa[q]) > Math.abs(pb[b] - pa[b]) ? q : b, 0), st = `${L('test de Stuart-Maxwell', 'Stuart-Maxwell test')} : χ²(${s.df}) = ${bF(s.stat, 2)}${sc}${aP(s.p)}`.replace(' : ', aFr() ? ' : ' : ': ');
     res.push(L(`La répartition de ${nm} ${prSig(s.p) ? 'différait' : 'ne différait pas de façon significative'} entre ${esc(p.ta)} et ${esc(p.tb)}, sur ${fmt(n, 0)} paires (${st}) ; le plus grand changement concernait ${V(lv[j])} (de ${aPc(pa[j])} à ${aPc(pb[j])}).`,
       `The distribution of ${nm} ${prSig(s.p) ? 'differed' : 'did not differ significantly'} between ${esc(p.ta)} and ${esc(p.tb)}, over ${fmt(n, 0)} pairs (${st}); the largest change concerned ${V(lv[j])} (from ${aPc(pa[j])} to ${aPc(pb[j])}).`));
     why = L(`Test de Stuart-Maxwell, car les mesures sont appariées et la variable compte ${k} modalités (le test de McNemar ne s'applique qu'à deux).`, `Stuart-Maxwell test, because the measurements are paired and the variable has ${k} categories (the McNemar test applies only to two).`);
-    procs.push('sm'); refs.push('stuart', 'maxwell'); }
+    procs.push('sm'); refs.push('stuart', 'maxwell'); pv = s.p; }
   const rows = lv.map((l, q) => [esc(acadVal(p.cA, l)), `${fmt(Math.round(pa[q] * n), 0)} (${bF(100 * pa[q], 1)})`, `${fmt(Math.round(pb[q] * n), 0)} (${bF(100 * pb[q], 1)})`]).concat([[`<b>${L('Total', 'Total')}</b>`, `<b>${fmt(n, 0)}</b>`, `<b>${fmt(n, 0)}</b>`]]);
   const nd = tab.reduce((s, r, q) => s + r[q], 0), id = 'acPrF' + i, ord = !!acadOrd({ key: 'pair_' + p.key, type: p.cA.type, raw: p.a.concat(p.b) });
-  return { res, why, prud, procs, refs, def: 'table', table: { caption: `${prTitle(p)} (n = ${fmt(n, 0)} ${L('paires', 'pairs')})`, head: [esc(p.stem || p.la), `${esc(p.ta)} n (%)`, `${esc(p.tb)} n (%)`], rows,
+  return { res, why, prud, procs, refs, pv, def: 'table', table: { caption: `${prTitle(p)} (n = ${fmt(n, 0)} ${L('paires', 'pairs')})`, head: [esc(p.stem || p.la), `${esc(p.ta)} n (%)`, `${esc(p.tb)} n (%)`], rows,
     note: L(`Paires complètes seulement. ${fmt(nd, 0)} paires (${aPc(nd / n)}) avaient la même réponse aux deux temps.`, `Complete pairs only. ${fmt(nd, 0)} pairs (${aPc(nd / n)}) had the same answer at both times.`) },
     fig: { id, caption: L(`Répartition de ${nm} : ${esc(p.ta)} et ${esc(p.tb)} (n = ${fmt(n, 0)} paires)`, `Distribution of ${nm}: ${esc(p.ta)} and ${esc(p.tb)} (n = ${fmt(n, 0)} pairs)`), html: acadFigBox(id, 170), make: () => prStackFig(id, p, lv, pa, pb, ord) } }; }
 
 // Avant-après, variable quantitative : t apparié ou rangs signés de Wilcoxon (règle appliquée aux différences)
 function prNumEvol(p) { const n = p.a.length, d = p.a.map((x, q) => p.b[q] - x), dd = describe(d), da = describe(p.a), db = describe(p.b), dk = bDec(p.a.concat(p.b)), sc = aSemi(), nm = prQ(p.stem || p.la), sk = dd.skew;
   let np = Math.abs(sk) > 1, sw = null; if (!np && n < 15) { sw = shapiroWilk(d); np = !!(sw && sw.p < 0.05); }
-  const res = [], procs = [], refs = ['shapiro'], sgn = x => (x > 0 ? '+' : '') + bF(x, dk); let why;
+  const res = [], procs = [], refs = ['shapiro'], sgn = x => (x > 0 ? '+' : '') + bF(x, dk); let why, pv;
   if (!np) { const t = pairedT(p.a, p.b), st = `t(${fmt(t.df, 0)}) = ${bF(t.t, 2)}${sc}${aP(t.p)}${sc}dz = ${bF(t.dz, 2)}`;
     res.push(L(`En moyenne, ${nm} ${prSig(t.p) ? 'est passé' : 'n\'a pas changé de façon significative, passant'} de ${bF(da.mean, dk)} (${esc(p.ta)}) à ${bF(db.mean, dk)} (${esc(p.tb)}), soit une différence moyenne de ${sgn(t.md)} (IC 95 % : ${bCI(t.lo, t.hi, dk)}${sc}${st}), sur ${fmt(n, 0)} paires.`,
       `On average, ${nm} ${prSig(t.p) ? 'changed' : 'did not change significantly, going'} from ${bF(da.mean, dk)} (${esc(p.ta)}) to ${bF(db.mean, dk)} (${esc(p.tb)}), a mean difference of ${sgn(t.md)} (95% CI: ${bCI(t.lo, t.hi, dk)}; ${st}), over ${fmt(n, 0)} pairs.`));
-    why = L(`Test t apparié, car les différences (${esc(p.tb)} − ${esc(p.ta)}) suivaient à peu près une loi normale (coefficient d'asymétrie : ${bF(sk, 2)}${sw ? `${sc}Shapiro-Wilk : ${aP(sw.p)}` : ''}).`, `Paired t test, because the differences (${esc(p.tb)} − ${esc(p.ta)}) were roughly normal (skewness: ${bF(sk, 2)}${sw ? `; Shapiro-Wilk: ${aP(sw.p)}` : ''}).`); procs.push('pt'); }
+    why = L(`Test t apparié, car les différences (${esc(p.tb)} − ${esc(p.ta)}) suivaient à peu près une loi normale (coefficient d'asymétrie : ${bF(sk, 2)}${sw ? `${sc}Shapiro-Wilk : ${aP(sw.p)}` : ''}).`, `Paired t test, because the differences (${esc(p.tb)} − ${esc(p.ta)}) were roughly normal (skewness: ${bF(sk, 2)}${sw ? `; Shapiro-Wilk: ${aP(sw.p)}` : ''}).`); procs.push('pt'); pv = t.p; }
   else { const w = wilcoxonSigned(p.a, p.b), st = `V = ${bF(w.V, 1).replace(/[,.]0$/, '')}${sc}${aP(w.p)}${sc}r = ${bF(w.r, 2)}`;
     res.push(L(`La médiane de ${nm} ${prSig(w.p) ? 'est passée' : 'n\'a pas changé de façon significative, passant'} de ${bF(da.median, dk)} (${esc(p.ta)}) à ${bF(db.median, dk)} (${esc(p.tb)}) ; la médiane des différences était de ${sgn(dd.median)} (test des rangs signés de Wilcoxon : ${st}), sur ${fmt(n, 0)} paires${w.nz ? ` (dont ${fmt(w.nz, 0)} sans changement, exclues du test)` : ''}.`,
       `The median of ${nm} ${prSig(w.p) ? 'changed' : 'did not change significantly, going'} from ${bF(da.median, dk)} (${esc(p.ta)}) to ${bF(db.median, dk)} (${esc(p.tb)}); the median difference was ${sgn(dd.median)} (Wilcoxon signed-rank test: ${st}), over ${fmt(n, 0)} pairs${w.nz ? ` (${fmt(w.nz, 0)} without change, excluded from the test)` : ''}.`));
     why = Math.abs(sk) > 1 ? L(`Test des rangs signés de Wilcoxon plutôt que t apparié, car les différences (${esc(p.tb)} − ${esc(p.ta)}) étaient asymétriques (coefficient d'asymétrie : ${bF(sk, 2)}).`, `Wilcoxon signed-rank test rather than paired t test, because the differences (${esc(p.tb)} − ${esc(p.ta)}) were skewed (skewness: ${bF(sk, 2)}).`)
-      : L(`Test des rangs signés de Wilcoxon plutôt que t apparié, car il y avait moins de 15 paires et les différences s'écartaient de la loi normale (Shapiro-Wilk : ${aP(sw.p)}).`, `Wilcoxon signed-rank test rather than paired t test, because there were fewer than 15 pairs and the differences departed from normality (Shapiro-Wilk: ${aP(sw.p)}).`); procs.push('ws'); refs.push('wilcoxon'); }
+      : L(`Test des rangs signés de Wilcoxon plutôt que t apparié, car il y avait moins de 15 paires et les différences s'écartaient de la loi normale (Shapiro-Wilk : ${aP(sw.p)}).`, `Wilcoxon signed-rank test rather than paired t test, because there were fewer than 15 pairs and the differences departed from normality (Shapiro-Wilk: ${aP(sw.p)}).`); procs.push('ws'); refs.push('wilcoxon'); pv = w.p; }
   const row = (lab, s) => [lab, fmt(s.n, 0), `${bF(s.mean, dk)} ± ${bF(s.sd, dk)}`, `${bF(s.median, dk)} [${bF(s.q1, dk)}–${bF(s.q3, dk)}]`];
-  return { res, why, prud: [], procs, refs, def: 'table', fig: null, table: { caption: `${prTitle(p)} (n = ${fmt(n, 0)} ${L('paires', 'pairs')})`, head: ['', 'n', L('Moyenne ± ET', 'Mean ± SD'), L('Médiane [EIQ]', 'Median [IQR]')],
+  return { res, why, prud: [], procs, refs, pv, def: 'table', fig: null, table: { caption: `${prTitle(p)} (n = ${fmt(n, 0)} ${L('paires', 'pairs')})`, head: ['', 'n', L('Moyenne ± ET', 'Mean ± SD'), L('Médiane [EIQ]', 'Median [IQR]')],
     rows: [row(esc(p.ta), da), row(esc(p.tb), db), row(L(`Différence (${esc(p.tb)} − ${esc(p.ta)})`, `Difference (${esc(p.tb)} − ${esc(p.ta)})`), dd)], note: L('Paires complètes seulement.', 'Complete pairs only.') } }; }
 
 // Concordance, variable qualitative : Kappa de Cohen (pondéré pour une échelle ordonnée), accord observé, PABAK
@@ -140,9 +140,10 @@ function acadPairPoints(list) { return list.map((p, i) => { const n = p.a.length
   if (n < 10) return acadPoint(Object.assign(base, { resultats: [L(`Seulement ${fmt(n, 0)} paires complètes : analyse non faite (au moins 10 paires).`, `Only ${fmt(n, 0)} complete pairs: analysis not done (at least 10 pairs needed).`)] }));
   const lvN = p.num ? 0 : prLevels(p).length; if (!p.num && lvN < 2) return acadPoint(Object.assign(base, { resultats: [L('Une seule modalité observée : analyse non faite.', 'Only one category observed: analysis not done.')] }));
   const r = p.type === 'conc' ? (p.num ? prNumConc(p, i) : prQualConc(p)) : (p.num ? prNumEvol(p) : prQualEvol(p, i));
-  const prud = r.prud.slice(); if (n < 30) prud.push(L(`Moins de 30 paires (n = ${fmt(n, 0)}) : estimation imprécise.`, `Fewer than 30 pairs (n = ${fmt(n, 0)}): imprecise estimate.`));
+  const prud = r.prud.slice(); if (p.type === 'evol' && !(r.pv < 0.05)) prud.push(L('L\'absence de changement significatif ne prouve pas l\'absence de changement (puissance limitée).', 'The absence of a significant change does not prove the absence of change (limited power).'));
+  if (n < 30) prud.push(L(`Moins de 30 paires (n = ${fmt(n, 0)}) : estimation imprécise.`, `Fewer than 30 pairs (n = ${fmt(n, 0)}): imprecise estimate.`));
   if (p.dup) prud.push(L(`${fmt(p.dup, 0)} ligne(s) répétaient un identifiant au même temps : seule la première a été gardée.`, `${fmt(p.dup, 0)} row(s) repeated an identifier at the same time: only the first was kept.`));
-  return acadPoint(Object.assign(base, { resultats: r.res.concat([r.why]), prudence: prud, def: r.def, table: r.table, fig: r.fig, procs: r.procs.concat(p.src === 'long' ? ['long'] : []), refs: r.refs })); }); }
+  return acadPoint(Object.assign(base, { resultats: r.res.concat([r.why]), prudence: prud, def: r.def, table: r.table, fig: r.fig, procs: r.procs.concat(p.src === 'long' ? ['long'] : []), refs: r.refs, _pair: { titre: prTitle(p), type: p.type, p: r.pv } })); }); }
 
 /* ===== Méthodes : seulement les procédures utilisées ===== */
 function acadPairMethods(pts, list) { const P = new Set(pts.flatMap(p => p.procs)), out = [], lg = list.find(p => p.src === 'long');
@@ -179,7 +180,7 @@ function acadPairControls(cols) { const P = aPr(), det = acadPairDetect(cols), t
 function acadPairs(o) { const cols = o.DS.cols.filter(c => c && c.raw), list = () => acadPairList(cols);
   const pts = acadLazy(() => acadPairPoints(list()));
   return { src: [{ hf: () => pts().length ? L('Données appariées et concordance', 'Paired data and agreement') : null }, { bf: () => acadPairControls(cols) }, { lazy: pts }],
-    methods: () => acadPairMethods(pts(), list()), refs: () => [...new Set(pts().flatMap(p => p.refs))] }; }
+    methods: () => acadPairMethods(pts(), list()), refs: () => [...new Set(pts().flatMap(p => p.refs))], points: pts }; }
 
 if (typeof document !== 'undefined' && document.addEventListener) {
   const done = t => { ACAD_OPEN.add('pr:pick'); acadSave(); acadRerender(t); };

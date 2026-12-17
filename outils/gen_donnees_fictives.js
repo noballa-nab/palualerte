@@ -71,3 +71,16 @@ const csvL = [headL.join(';')].concat(lk.map(r => r.join(';'))).join('\n') + '\n
 fs.writeFileSync(path.join(ROOT, 'tests', 'donnees_likert_fictives.csv'), csvL); fs.writeFileSync(path.join(ROOT, 'exemples_de_test', 'exemple_likert_avant_apres_fictif.csv'), csvL);
 fs.writeFileSync(path.join(ROOT, 'tests', 'donnees_appariees_long_fictives.csv'), csvG); fs.writeFileSync(path.join(ROOT, 'exemples_de_test', 'exemple_avant_apres_long_fictif.csv'), csvG);
 console.log(`donnees_likert_fictives.csv : ${lk.length} lignes ; donnees_appariees_long_fictives.csv : ${lg.length} lignes (tests/ et exemples_de_test/)`);
+
+/* Étape B3b : régression ordinale (cinquième graine : les fichiers précédents restent identiques). 400 femmes fictives, satisfaction à 5 niveaux.
+   Modèle générateur : logit P(Y > j) = α_j + 0,7 × (zone urbaine) + 0,03 × (âge − 28) + γ_j × (accueil « Bon »), avec γ_j = 1,8 ; 1,2 ; 0,5 ; 0 :
+   « zone » et « âge » respectent les cotes proportionnelles ; l'effet de « accueil » diminue d'un seuil à l'autre (le test de Brant doit le signaler). */
+s = 20261220;
+const ALPHA = [2.2, 1.0, -0.4, -2.0], GAM = [1.8, 1.2, 0.5, 0], od = [];
+for (let i = 1; i <= 400; i++) { const age = Math.round(clamp(28 + 7 * nrm(), 15, 49)), urb = rnd() < 0.5, bon = rnd() < 0.55;
+  const pg = ALPHA.map((a, j) => 1 / (1 + Math.exp(-(a + 0.7 * urb + 0.03 * (age - 28) + GAM[j] * bon)))), u = rnd();
+  let k = 0; while (k < 4 && u < pg[k]) k++;
+  od.push([`S${String(i).padStart(3, '0')}`, miss(age, 0.02), urb ? 'Urbain' : 'Rural', bon ? 'Bon' : 'Mauvais', miss(SAT_F[k], 0.02)]); }
+const csvO = ['id;age;zone;accueil;satisfaction'].concat(od.map(r => r.join(';'))).join('\n') + '\n';
+fs.writeFileSync(path.join(ROOT, 'tests', 'donnees_ordinales_fictives.csv'), csvO); fs.writeFileSync(path.join(ROOT, 'exemples_de_test', 'exemple_satisfaction_ordinale_fictif.csv'), csvO);
+console.log(`donnees_ordinales_fictives.csv : ${od.length} lignes (tests/ et exemples_de_test/)`);

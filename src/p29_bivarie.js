@@ -151,6 +151,13 @@ function acadPropFig(id, rows, ylab) { mkChart(id, { type: 'bar', data: { labels
 function acadScatter(id, x, y, xl, yl) { mkChart(id, { type: 'scatter', data: { datasets: [{ data: x.map((v, i) => ({ x: v, y: y[i] })), pointRadius: 2.5, backgroundColor: 'rgba(31,78,121,.45)' }] },
   options: Object.assign(baseOpts(yl, xl), { plugins: { legend: { display: false } }, scales: { x: { type: 'linear', title: { display: true, text: xl }, ticks: { callback: acadTick } }, y: { title: { display: true, text: yl }, ticks: { callback: acadTick } } } }) }, { caption: yl + ' / ' + xl }); }
 
+// Prudence automatique (cahier des charges § 6) pour un croisement : mêmes règles que la section « Éléments pour la discussion »
+function bPrud(r, B) { const out = [], t = r.test;
+  if (['fisher', 'ffh'].includes(t.name) || (r.rows || []).some(q => q.n < 30) || (r.groups || []).some(g => g.d.n < 30) || (r.kind === 'num' && B.bin && Math.min(r.g1.n, r.g0.n) < 30))
+    out.push(L('Effectifs faibles (moins de 30 observations dans un groupe, ou effectif attendu inférieur à 5) : estimation imprécise.', 'Small numbers (fewer than 30 observations in a group, or an expected count below 5): imprecise estimate.'));
+  if ((r.rows || []).some(q => q.hi - q.lo > 0.30 || (!q.ref && q.orHi / q.orLo > 10))) out.push(L('Intervalle de confiance très large (amplitude de plus de 30 points de pourcentage, ou borne supérieure de l\'OR plus de 10 fois la borne inférieure) : estimation peu précise.', 'Very wide confidence interval (more than 30 percentage points, or an OR upper bound more than 10 times the lower bound): imprecise estimate.'));
+  if (!(t.p < 0.05)) out.push(L('L\'absence de différence significative ne prouve pas l\'absence d\'association (puissance limitée).', 'The absence of a significant difference does not prove the absence of an association (limited power).'));
+  return out; }
 function acadBivPoints(B, o) { const fr = aFr(), bin = B.bin, Y = o.Y, yLab = o.yLab(), evLab = o.evLab(), nonLab = o.nonLab(), pts = [], ev = `${yLab} = ${evLab}`, sc = aSemi();
   const done = B.res.filter(r => !r.skip && r.test), sig = done.filter(r => r.test.p < 0.05);
   // 1. Tableau de synthèse
@@ -172,7 +179,8 @@ function acadBivPoints(B, o) { const fr = aFr(), bin = B.bin, Y = o.Y, yLab = o.
   const sigL = sig.map(r => bQ(acadLab(r.c))), andL = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + L(' et ', ' and ') + a[a.length - 1];
   const r0 = sig.length ? (fr ? `En analyse bivariée, ${sig.length} des ${done.length} variables étudiées ${sig.length > 1 ? 'étaient associées' : 'était associée'} à ${bQ(bin ? ev : yLab)} au seuil de 5 % : ${andL(sigL)}.` : `In bivariate analysis, ${sig.length} of the ${done.length} variables studied ${sig.length > 1 ? 'were' : 'was'} associated with ${bQ(bin ? ev : yLab)} at the 5% level: ${andL(sigL)}.`)
     : L(`En analyse bivariée, aucune des ${done.length} variables étudiées n'était associée à ${bQ(bin ? ev : yLab)} au seuil de 5 %.`, `In bivariate analysis, none of the ${done.length} variables studied was associated with ${bQ(bin ? ev : yLab)} at the 5% level.`);
-  pts.push(acadPoint({ id: 'eb:synthese', titre: L(`Facteurs associés à ${bQ(bin ? ev : yLab)} en analyse bivariée`, `Factors associated with ${bQ(bin ? ev : yLab)} in bivariate analysis`), level: 3, resultats: [r0], def: 'table',
+  const multi = done.length > 5 ? [L(`${done.length} tests ont porté sur la même variable dépendante : le risque de faux positifs augmente ; une correction de Holm ou de Benjamini-Hochberg peut être appliquée, et les hypothèses définies avant l'analyse doivent être privilégiées.`, `${done.length} tests addressed the same outcome: the risk of false positives increases; a Holm or Benjamini-Hochberg correction can be applied, and hypotheses set before the analysis should be favoured.`)] : [];
+  pts.push(acadPoint({ id: 'eb:synthese', titre: L(`Facteurs associés à ${bQ(bin ? ev : yLab)} en analyse bivariée`, `Factors associated with ${bQ(bin ? ev : yLab)} in bivariate analysis`), level: 3, resultats: [r0], prudence: multi, def: 'table',
     table: { caption: L(`Caractéristiques de l'échantillon selon ${bQ(bin ? yLab : yLab)} et rapports de cotes bruts`, `Sample characteristics by ${bQ(yLab)} and crude odds ratios`).replace(bin ? '' : L(' et rapports de cotes bruts', ' and crude odds ratios'), '') + ` (n = ${fmt(B.n, 0)})`, head, rows, note } }));
   // 2. Un point par variable
   done.forEach(r => { const c = r.c, xl = acadLab(c), id = 'ebf_' + norm(c.key).slice(0, 40), t = r.test, s = t.p < 0.05, st = bStatTxt(t), ef = r.eff ? sc + bEffTxt(r.eff) : '', vl = l => bVal(c, l); let txt = '', table = null, fig = null;
@@ -215,7 +223,7 @@ function acadBivPoints(B, o) { const fr = aFr(), bin = B.bin, Y = o.Y, yLab = o.
       txt = s ? (fr ? `${bQ(xl)} et ${bQ(yLab)} étaient corrélés ${pos ? 'positivement' : 'négativement'} (${w}${sc}${st}).` : `${bQ(xl)} and ${bQ(yLab)} were ${pos ? 'positively' : 'negatively'} correlated (${w}${sc}${st}).`)
         : (fr ? `${bQ(xl)} et ${bQ(yLab)} n'étaient pas corrélés de façon significative (${w ? w + sc : ''}${st}).` : `${bQ(xl)} and ${bQ(yLab)} were not significantly correlated (${w ? w + sc : ''}${st}).`);
       const X0 = r.x, Y0 = r.y; fig = { id, caption: L(`${bQ(yLab)} en fonction de ${bQ(xl)} (n = ${fmt(r.n, 0)})`, `${bQ(yLab)} against ${bQ(xl)} (n = ${fmt(r.n, 0)})`), html: acadFigBox(id, 300), make: () => acadScatter(id, X0, Y0, xl, yLab) }; }
-    pts.push(acadPoint({ id: 'eb:' + c.key, titre: esc(xl), level: 3, resultats: [txt, bWhy(r)].filter(Boolean), def: fig ? 'fig' : 'table', table, fig, procs: [], refs: [] })); });
+    pts.push(acadPoint({ id: 'eb:' + c.key, titre: esc(xl), level: 3, resultats: [txt, bWhy(r)].filter(Boolean), prudence: bPrud(r, B), def: fig ? 'fig' : 'table', table, fig, procs: [], refs: [] })); });
   return pts; }
 
 /* ===== Phrases des Méthodes (seulement les procédures utilisées) ===== */

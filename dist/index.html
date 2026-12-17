@@ -1020,6 +1020,57 @@ function blandAltman(a, b) { const d = a.map((x, i) => x - b[i]), m = a.map((x, 
   const seB = s / Math.sqrt(n), seL = s * Math.sqrt(3 / n), lo = bias - z95 * s, hi = bias + z95 * s, mm = mean(m);
   const sxx = m.reduce((t, v) => t + (v - mm) ** 2, 0), slope = m.reduce((t, v, i) => t + (v - mm) * (d[i] - bias), 0) / sxx, rss = d.reduce((t, v, i) => t + (v - bias - slope * (m[i] - mm)) ** 2, 0), seS = Math.sqrt(rss / (n - 2) / sxx);
   return { n, bias, sd: s, biasCI: [bias - q * seB, bias + q * seB], lo, hi, loCI: [lo - q * seL, lo + q * seL], hiCI: [hi - q * seL, hi + q * seL], slope, pSlope: tSf2(slope / seS, n - 2), d, m }; }
+
+/* ---------- 4.4, étape B3b : régression logistique ordinale à cotes proportionnelles (McCullagh, 1980) et test de Brant (1990) ----------
+   Paramétrage de MASS::polr : logit P(Y ≤ j) = θ_j − x'β (j = 1…K−1) ; exp(β) = rapport de cotes d'être dans un niveau plus élevé.
+   Maximum de vraisemblance par Newton-Raphson, gradient et hessienne analytiques ; variance = inverse de l'information observée. */
+function polrFit(X, y, K) { // X : n × p (sans constante) ; y : codes 0…K−1
+  const n = y.length, p = X.length ? X[0].length : 0, J = K - 1, q = J + p, F = z => 1 / (1 + Math.exp(-z)), cnt = new Array(K).fill(0); y.forEach(v => cnt[v]++);
+  let par = [], c = 0; for (let j = 0; j < J; j++) { c += cnt[j]; const pc = Math.min(Math.max(c / n, 1e-4), 1 - 1e-4); par.push(Math.log(pc / (1 - pc))); } for (let m = 0; m < p; m++) par.push(0);
+  const ev = (th, D) => { let ll = 0; const g = D ? new Array(q).fill(0) : null, H = D ? Array.from({ length: q }, () => new Array(q).fill(0)) : null;
+    for (let j = 1; j < J; j++) if (!(th[j] > th[j - 1])) return { ll: -Infinity };
+    for (let i = 0; i < n; i++) { const x = X[i], k = y[i]; let eta = 0; for (let m = 0; m < p; m++) eta += th[J + m] * x[m];
+      const Fa = k < J ? F(th[k] - eta) : 1, Fb = k > 0 ? F(th[k - 1] - eta) : 0, fa = Fa * (1 - Fa), fb = Fb * (1 - Fb), pr = Fa - Fb; if (!(pr > 0)) return { ll: -Infinity };
+      ll += Math.log(pr); if (!D) continue;
+      const da = fa * (1 - 2 * Fa), db = fb * (1 - 2 * Fb), gp = new Array(q).fill(0), d2 = Array.from({ length: q }, () => null);
+      if (k < J) gp[k] = fa; if (k > 0) gp[k - 1] = -fb; for (let m = 0; m < p; m++) gp[J + m] = -x[m] * (fa - fb);
+      for (let a = 0; a < q; a++) { if (!gp[a]) continue; g[a] += gp[a] / pr; }
+      // dérivées secondes de la probabilité de la catégorie observée
+      const add = (a, b, v) => { H[a][b] += v / pr; if (a !== b) H[b][a] += v / pr; };
+      if (k < J) { add(k, k, da); for (let m = 0; m < p; m++) add(k, J + m, -x[m] * da); }
+      if (k > 0) { add(k - 1, k - 1, -db); for (let m = 0; m < p; m++) add(k - 1, J + m, x[m] * db); }
+      for (let m = 0; m < p; m++) for (let l = m; l < p; l++) add(J + m, J + l, x[m] * x[l] * (da - db));
+      for (let a = 0; a < q; a++) { if (!gp[a]) continue; for (let b = 0; b < q; b++) if (gp[b]) H[a][b] -= gp[a] * gp[b] / (pr * pr); } }
+    return { ll, g, H }; };
+  let cur = ev(par, true), it = 0, conv = false;
+  for (; it < 100; it++) { let step; try { const Hi = invert(cur.H); step = Hi.map(r => -r.reduce((s, v, b) => s + v * cur.g[b], 0)); } catch (e) { break; }
+    let t = 1, nx = null, nl = null; for (let h = 0; h < 30; h++) { nx = par.map((v, a) => v + t * step[a]); nl = ev(nx, false); if (nl.ll >= cur.ll - 1e-12) break; t /= 2; }
+    if (!(nl && nl.ll > -Infinity)) break; const mx = Math.max(...step.map(Math.abs)) * t; par = nx; const old = cur.ll; cur = ev(par, true);
+    if (mx < 1e-10 || Math.abs(cur.ll - old) < 1e-13) { conv = true; break; } }
+  let V = null; try { V = invert(cur.H.map(r => r.map(v => -v))); } catch (e) { }
+  const se = V ? V.map((r, a) => Math.sqrt(r[a])) : new Array(q).fill(NaN), beta = par.slice(J), sb = se.slice(J);
+  return { theta: par.slice(0, J), beta, se: sb, seTheta: se.slice(0, J), V, ll: cur.ll, n, K, iter: it, conv,
+    // IC de Wald à 95 % de β (échelle logarithmique), comme confint.default() de R
+    lo: beta.map((b, m) => b - 1.959963984540054 * sb[m]), hi: beta.map((b, m) => b + 1.959963984540054 * sb[m]),
+    z: beta.map((b, m) => b / sb[m]), pval: beta.map((b, m) => 2 * (1 - normCdf(Math.abs(b / sb[m])))) }; }
+
+/* Test de Brant (1990) : régressions logistiques binaires successives (Y > j), covariance jointe de leurs coefficients,
+   test de Wald de l'égalité des pentes d'un seuil à l'autre (global, puis par variable : groups = indices des colonnes de chaque variable). */
+function brantTest(X, y, K, groups) { const n = y.length, p = X[0].length, J = K - 1, X1 = X.map(r => [1].concat(r)), P1 = p + 1;
+  const fits = []; for (let j = 0; j < J; j++) fits.push(glm(X1, y.map(v => v > j ? 1 : 0), 'binomial'));
+  const xtwx = w => { const M = Array.from({ length: P1 }, () => new Array(P1).fill(0)); for (let i = 0; i < n; i++) { const r = X1[i], wi = w(i); if (!wi) continue; for (let a = 0; a < P1; a++) for (let b = 0; b < P1; b++) M[a][b] += wi * r[a] * r[b]; } return M; };
+  const mm = (A, B) => A.map(r => B[0].map((_, b) => r.reduce((s, v, k) => s + v * B[k][b], 0)));
+  const Ai = fits.map(f => invert(xtwx(i => f.mu[i] * (1 - f.mu[i]))));
+  // Covariance jointe des pentes (sans les constantes) : bloc (j, l) = A_j⁻¹ X'W_jl X A_l⁻¹, W_jl = π_l − π_j π_l pour j < l
+  const VV = Array.from({ length: p * J }, () => new Array(p * J).fill(0));
+  for (let j = 0; j < J; j++) for (let l = j; l < J; l++) { const B = j === l ? Ai[j] : mm(mm(Ai[j], xtwx(i => fits[l].mu[i] - fits[j].mu[i] * fits[l].mu[i])), Ai[l]);
+    for (let a = 0; a < p; a++) for (let b = 0; b < p; b++) { VV[j * p + a][l * p + b] = B[a + 1][b + 1]; VV[l * p + b][j * p + a] = B[a + 1][b + 1]; } }
+  const bs = [].concat(...fits.map(f => f.beta.slice(1)));
+  const wald = cols => { const D = []; for (let j = 1; j < J; j++) cols.forEach(m => { const r = new Array(p * J).fill(0); r[m] = 1; r[j * p + m] = -1; D.push(r); });
+    if (!D.length) return { stat: NaN, df: 0, p: NaN }; const d = D.map(r => r.reduce((s, v, k) => s + v * bs[k], 0)), DV = mm(D, VV), S = DV.map(r => D.map(r2 => r.reduce((s, v, k) => s + v * r2[k], 0)));
+    let Si; try { Si = invert(S); } catch (e) { return { stat: NaN, df: D.length, p: NaN }; }
+    const stat = d.reduce((s, v, a) => s + v * Si[a].reduce((t, w, b) => t + w * d[b], 0), 0); return { stat, df: D.length, p: chi2Sf(stat, D.length) }; };
+  return { omni: wald([...Array(p).keys()]), vars: (groups || [...Array(p).keys()].map(m => [m])).map(wald), cut: fits.map(f => ({ beta: f.beta.slice(1), se: f.se.slice(1) })) }; }
 /* ===================== NIVEAU 1 : DISTRICT ===================== */
 let D = null; // état du module district
 const SYN_D = { date: ['mois','date','month','periode'], cases: ['cas','casconfirmes','cases','confirmes','confirmed'], tests: ['tests','testsrealises','tested','testes'],
@@ -2032,8 +2083,9 @@ function anaSurvey() { const fr = LANG === 'fr', Y = col($('xY').value), ev = $(
       ySkew: yType !== 'bin' && Math.abs(describe(yv.filter(Number.isFinite)).skew) > 1, yLab: () => yOpt !== null ? acadMQ(gY) + ' : ' + acadMOpt(gY, yOpt) : acadLab(Y), evLab: () => yl(ev), nonLab: () => non.length === 1 ? yl(non[0]) : L('autre', 'other') }); }
   let mdl = null; if (biv && typeof acadModel === 'function' && design.length) mdl = acadModel({ Y, yv, fam, ev, Xs, S: SVY ? { w: pw, cl: clu, st: stv } : null, biv: biv.stats, nTot: DS.n, yLab: biv.yLab, evLab: biv.evLab, nonLab: biv.nonLab });
   if (typeof acadSurvey === 'function') { acad = acadSurvey({ DS, Y, yType, ev, Xs: Xs0, biv, mdl, Wc, Kc, Sc, pw, clu, stv, tests: [...tests], fam: design.length && idx.length > 10 ? fam : null, nModel: idx.length }); sec.splice(0, biv ? 3 : 2, acad.methods, acad.results); if (mdl) { const iM = sec.findIndex(s => s.title === L('Analyse multivariée', 'Multivariable analysis')); if (iM >= 0) sec.splice(iM, 1); }
-    // Limites : seulement les phrases dont la règle du § 6 se déclenche (recalculées à chaque affichage)
-    const lim = sec.find(s => s.title === L('Limites et précautions d\'interprétation', 'Limitations')); if (lim && acad.limits) lim._src = [{ bf: () => [{ ul: acad.limits() }] }]; }
+    // « Éléments pour la discussion » remplace « Limites et précautions d'interprétation » : limites détectées (§ 6), résultats non significatifs,
+    // comparaisons avec la littérature ; recalculés à chaque affichage
+    const lim = sec.find(s => s.title === L('Limites et précautions d\'interprétation', 'Limitations')); if (lim && acad.discussion) { lim.title = L('Éléments pour la discussion', 'Points for discussion'); lim._src = [{ bf: acad.discussion }]; } }
   return withMethods({ title: (fr ? 'Rapport d\'analyse : ' : 'Analysis report: ') + Y.name, subtitle: `${DS.name} · ${L('produit le', 'produced on')} ${new Date().toLocaleDateString(fr ? 'fr-FR' : 'en-GB')} · PaluAlerte ${CONFIG.version}`, sections: sec, academic: !!acad, refKeys: acad ? acad.refKeys : [], refFn: acad ? acad.refFn : null, acadVars: acad ? acad.vars : null,
     traceExtra: [[L('Variable dépendante', 'Outcome'), esc(Y.name) + (yType === 'bin' ? ` (${L('événement : ', 'event: ')}${esc(ev)})` : '')], [L('Variables explicatives', 'Explanatory variables'), Xs0.map(c => esc(c.name)).join(', ') || '–'],
       [L('Plan de sondage', 'Survey design'), SVY ? [Wc ? L('poids : ', 'weight: ') + esc(Wc.name) : '', Kc ? L('grappes : ', 'clusters: ') + esc(Kc.name) : '', Sc ? L('strates : ', 'strata: ') + esc(Sc.name) : ''].filter(Boolean).join(aFr() ? ' ; ' : '; ') : L('aucun (échantillon simple)', 'none (simple sample)')],
@@ -4829,12 +4881,12 @@ function acadSurvey(o) { // o : { DS, Y, yType, ev, Xs, Wc, Kc, Sc, pw, clu, stv
   if (o.biv) { an.push(() => acadBivMethods(o.biv.procs)); o.biv.refs.forEach(k => refs.add(k)); }
   else if (tl.length) an.push((fr ? `Les associations avec ${aQ(esc(Y.name))} ont été testées par ${andList(tl)}` : `Associations with ${aQ(esc(Y.name))} were tested with ${andList(tl)}`) + (/Welch|Mann|ANOVA|Kruskal/.test(T) ? L(' ; le test non paramétrique a été retenu lorsque la distribution était asymétrique (coefficient d\'asymétrie supérieur à 1 en valeur absolue).', '; the non-parametric test was used when the distribution was skewed (absolute skewness above 1).') : '.'));
   if (o.mdl) an.push(() => o.mdl.methods());
-  // Données appariées et concordance (p32_apparie.js) : phrases présentes seulement si des paires sont déclarées
-  const PRS = typeof acadPairs === 'function' ? acadPairs(o) : null; if (PRS) an.push(() => PRS.methods());
   else if (o.fam) { const mn = { binomial: L('régression logistique (rapports de cotes bruts et ajustés)', 'logistic regression (crude and adjusted odds ratios)'), poisson: L('régression de Poisson, ou binomiale négative en cas de surdispersion (rapports de taux bruts et ajustés)', 'Poisson regression, or negative binomial if overdispersed (crude and adjusted rate ratios)'), gaussian: L('régression linéaire (différences de moyennes brutes et ajustées)', 'linear regression (crude and adjusted mean differences)') }[o.fam];
     an.push(L(`Les facteurs associés ont été estimés par ${mn}, avec leur intervalle de confiance à 95 %, sur les observations complètes.`, `Associated factors were estimated by ${mn}, with 95% confidence intervals, on complete observations.`));
     if (o.fam === 'binomial' && !SVY) { an.push(L('La discrimination du modèle a été mesurée par l\'aire sous la courbe ROC et sa calibration par le test de Hosmer-Lemeshow (Hosmer et al., 2013).', 'Model discrimination was measured by the area under the ROC curve and calibration by the Hosmer-Lemeshow test (Hosmer et al., 2013).')); refs.add('hosmer'); }
     if (SVY) { an.push(L('Les estimations ont été pondérées et leurs variances calculées par linéarisation de Taylor, comme dans le paquet R survey (Lumley, 2004).', 'Estimates were weighted and variances computed by Taylor linearisation, as in the R survey package (Lumley, 2004).')); refs.add('lumley'); } }
+  // Données appariées et concordance (p32_apparie.js) : phrases présentes seulement si des paires sont déclarées
+  const PRS = typeof acadPairs === 'function' ? acadPairs(o) : null; if (PRS) an.push(() => PRS.methods());
   an.push(L('Les données manquantes n\'ont pas été imputées : chaque description porte sur les observations renseignées pour la variable' + (o.fam ? ', et le modèle sur les cas complets.' : '.'), 'Missing data were not imputed: each description uses the observations available for the variable' + (o.fam ? ', and the model uses complete cases.' : '.')));
   if (tl.length || o.fam || o.biv || o.mdl) an.push(L('Le seuil de signification a été fixé à 5 % (tests bilatéraux).', 'The significance level was set at 5% (two-sided tests).'));
   an.push(L('La présentation suit les recommandations STROBE pour les études observationnelles (von Elm et al., 2007).', 'Reporting follows the STROBE recommendations for observational studies (von Elm et al., 2007).')); refs.add('strobe');
@@ -4842,11 +4894,11 @@ function acadSurvey(o) { // o : { DS, Y, yType, ev, Xs, Wc, Kc, Sc, pw, clu, stv
   const intro = fr ? `L'échantillon comptait ${fmt(DS.n, 0)} observations. Pour chaque variable, la description porte sur les observations renseignées.` : `The sample included ${fmt(DS.n, 0)} observations. Each variable is described on the observations with data.`;
   const results = { title: L('Résultats', 'Results'), role: 'results', blocks: [], _src: [{ h: L('Description de l\'échantillon', 'Description of the sample') }, { p: intro }, { lazy: desc }].concat(o.biv ? o.biv.src : []).concat(o.mdl ? o.mdl.src : []).concat(PRS ? PRS.src : []) };
   // Références qui dépendent des réglages faits dans le rapport (modèle, Mantel-Haenszel, bootstrap)
-  const refFn = () => [].concat(o.mdl ? o.mdl.refs() : [], PRS ? PRS.refs() : [], o.biv && typeof acadBootOn === 'function' && acadBootOn(o.biv.procs) ? ['efron'] : []);
-  return { methods, results, refKeys: [...refs], refFn, vars: all, limits: () => acadLimits(o, SVY) }; }
+  const refFn = () => [].concat(o.mdl ? o.mdl.refs() : [], PRS ? PRS.refs() : [], o.biv && typeof acadBootOn === 'function' && acadBootOn(o.biv.procs) ? ['efron'] : [], acadDiscussion(o, SVY, PRS).ns.length ? ['hoenig'] : []);
+  return { methods, results, refKeys: [...refs], refFn, vars: all, limits: () => acadLimits(o, SVY), discussion: () => acadDiscussionBlocks(acadDiscussion(o, SVY, PRS)) }; }
 
 /* ===== Limites (cahier des charges § 6) : seulement les phrases dont la règle se déclenche, recalculées à chaque affichage ===== */
-function acadLimits(o, SVY) { const { DS, Y } = o, out = [], QQ = s => aQ(esc(s)), lst = a => { const u = [...new Set(a)]; return u.slice(0, 6).map(QQ).join(', ') + (u.length > 6 ? L(' et d\'autres', ' and others') : ''); };
+function acadLimits(o, SVY, noNs) { const { DS, Y } = o, out = [], QQ = s => aQ(esc(s)), lst = a => { const u = [...new Set(a)]; return u.slice(0, 6).map(QQ).join(', ') + (u.length > 6 ? L(' et d\'autres', ' and others') : ''); };
   const B = o.biv && o.biv.stats, R = B ? B.res.filter(r => !r.skip && r.test && Number.isFinite(r.test.p)) : [], st = o.mdl && o.mdl.state ? o.mdl.state() : null, M = st && !st.cur.empty ? st.cur : null;
   // Devis transversal : vocabulaire d'association
   out.push(L('Étude transversale : les associations observées ne permettent pas de conclure à une relation de cause à effet.', 'Cross-sectional study: the associations observed do not establish cause and effect.'));
@@ -4866,12 +4918,47 @@ function acadLimits(o, SVY) { const { DS, Y } = o, out = [], QQ = s => aQ(esc(s)
   // IC très larges : amplitude > 30 points de % ou rapport borne supérieure / borne inférieure d'un OR > 10 (analyse bivariée et modèle)
   const wide = R.filter(r => (r.rows || []).some(q => q.hi - q.lo > 0.30 || (!q.ref && q.orHi / q.orLo > 10))).map(r => acadLab(r.c));
   if (M && M.main && (M.main.fam === 'binomial' || M.main.fam === 'poisson')) M.terms.forEach((tm, k) => { const se = M.main.fit.se[k + 1]; if (!M.sep.has(k) && Number.isFinite(se) && Math.exp(2 * M.main.q * se) > 10) wide.push(acadLab(tm.d.c)); });
+  const mhC = o.mdl && o.mdl.mh && o.mdl.mh.calc ? o.mdl.mh.calc() : null;
+  if (mhC && !mhC.few) mhC.strata.forEach((q, k) => { const w = mhC.r.woolf[k]; if (!w.ne && w.hi / w.lo > 10) wide.push(`${acadLab(mhC.P.st)} = ${bVal(mhC.P.st, q.s)} (${L('strate de Mantel-Haenszel', 'Mantel-Haenszel stratum')})`); });
   if (wide.length) out.push(L(`Intervalles de confiance très larges pour ${lst(wide)} (amplitude de plus de 30 points de pourcentage, ou borne supérieure de l'OR plus de 10 fois la borne inférieure) : ces estimations sont peu précises.`, `Very wide confidence intervals for ${lst(wide)} (more than 30 percentage points, or an OR upper bound more than 10 times the lower bound): these estimates are imprecise.`));
+  // Régression ordinale : hypothèse des cotes proportionnelles non tenue
+  const oP = o.mdl && o.mdl.ord ? o.mdl.ord.points() : [], bad = oP[0] && oP[0]._poBad;
+  if (bad) out.push(L(`Régression ordinale : l'hypothèse des cotes proportionnelles ne tenait pas${bad[0] === '*' ? '' : ` pour ${lst(bad)}`} ; l'OR cumulé commun résume mal ${bad[0] === '*' || bad.length > 1 ? 'ces effets' : 'cet effet'}, qui change d'un seuil à l'autre.`, `Ordinal regression: the proportional-odds assumption did not hold${bad[0] === '*' ? '' : ` for ${lst(bad)}`}; the common cumulative OR summarises ${bad[0] === '*' || bad.length > 1 ? 'these effects' : 'this effect'} poorly, as it changes from one threshold to the next.`));
   // Résultats non significatifs
-  const ns = R.filter(r => r.test.p >= 0.05); if (ns.length) out.push(L(`L'absence de différence significative pour ${lst(ns.map(r => acadLab(r.c)))} ne prouve pas l'absence d'association (puissance limitée).`, `The absence of a significant difference for ${lst(ns.map(r => acadLab(r.c)))} does not prove the absence of an association (limited power).`));
+  const ns = R.filter(r => r.test.p >= 0.05); if (ns.length && !noNs) out.push(L(`L'absence de différence significative pour ${lst(ns.map(r => acadLab(r.c)))} ne prouve pas l'absence d'association (puissance limitée).`, `The absence of a significant difference for ${lst(ns.map(r => acadLab(r.c)))} does not prove the absence of an association (limited power).`));
   // Plus de 5 tests sur la même question : corrections de Holm ou de Benjamini-Hochberg
   if (R.length > 5) out.push(L(`${R.length} tests bivariés ont porté sur la même variable dépendante : le risque de faux positifs augmente ; une correction de Holm ou de Benjamini-Hochberg peut être appliquée, et les hypothèses définies avant l'analyse doivent être privilégiées.`, `${R.length} bivariate tests addressed the same outcome: the risk of false positives increases; a Holm or Benjamini-Hochberg correction can be applied, and hypotheses set before the analysis should be favoured.`));
   return out; }
+
+/* ===== « Éléments pour la discussion » (cahier des charges § 3 et § 6) : aide non rédigée, recalculée à chaque affichage =====
+   Trois rubriques : limites détectées ; résultats non significatifs avec leur estimation et leur IC (sans puissance observée) ;
+   résultats principaux à comparer avec la littérature (à compléter par l'auteur). */
+function acadDiscussion(o, SVY, PRS) { const sc = aSemi(), QQ = s => aQ(esc(s)), ns = [], lit = [];
+  const est = e => `${e.eff} = ${bF(e.est, 2)}${sc}${L('IC 95 % : ', '95% CI: ')}${bCI(e.lo, e.hi)}${sc}${aP(e.p)}`;
+  const todo = () => acadTodo(L('comparer avec les études publiées sur le même indicateur, dans des populations et des contextes proches ; discuter les raisons d\'un éventuel écart.', 'compare with published studies of the same indicator, in similar populations and settings; discuss the reasons for any difference.'));
+  const cl = L(' : ', ': '), add = (e, tag) => { const lab = QQ(e.lab) + (e.lev ? ` = ${QQ(e.lev)}` : '') + (tag ? ` (${tag})` : ''); if (e.p < 0.05) lit.push(`${lab}${cl}${est(e)}. ${todo()}`); else ns.push(`${lab}${cl}${est(e)}`); };
+  // Modèle multivarié (effets ajustés), sinon analyse bivariée
+  const mP = o.mdl && o.mdl.points ? o.mdl.points() : [], mS = mP[0] && mP[0]._sum;
+  if (mS && mS.length) mS.forEach(e => add(e, L('ajusté', 'adjusted')));
+  else if (o.biv && o.biv.stats) o.biv.stats.res.filter(r => !r.skip && r.test && Number.isFinite(r.test.p)).forEach(r => { const lab = QQ(acadLab(r.c)), q = r.rows && r.rows.length === 2 ? r.rows[1] : null;
+    const e = q && Number.isFinite(q.or) ? `${L('OR brut', 'crude OR')} = ${bF(q.or, 2)}${sc}${L('IC 95 % : ', '95% CI: ')}${bCI(q.orLo, q.orHi)}${sc}${aP(r.test.p)}` : (r.eff ? bEffTxt(r.eff, true) + sc : '') + aP(r.test.p);
+    if (r.test.p < 0.05) lit.push(`${lab}${cl}${e}. ${todo()}`); else ns.push(`${lab}${cl}${e}`); });
+  // Régression ordinale
+  const oP = o.mdl && o.mdl.ord ? o.mdl.ord.points() : [], oS = oP[0] && oP[0]._sum; if (oS) oS.forEach(e => add(e, L('régression ordinale', 'ordinal regression')));
+  // Données appariées : avant-après (changement significatif ou non) et concordance (à comparer aux études de validation)
+  (PRS ? PRS.points() : []).forEach(pt => { const s = pt._pair; if (!s) return;
+    if (s.type === 'conc') lit.push(`${s.titre}${cl}${acadTodo(L('comparer le niveau d\'accord avec celui des études de validation de ces deux sources ou mesures.', 'compare the level of agreement with that of validation studies of these two sources or measurements.'))}`);
+    else if (s.p < 0.05) lit.push(`${s.titre} (${aP(s.p)})${cl}${acadTodo(L('comparer l\'ampleur du changement avec celle d\'interventions ou de suivis comparables.', 'compare the size of the change with that of comparable interventions or follow-ups.'))}`);
+    else if (Number.isFinite(s.p)) ns.push(`${s.titre}${cl}${aP(s.p)}`); });
+  lit.push(L('Cohérence avec les enquêtes nationales et les données de routine du pays : ', 'Consistency with national surveys and routine data for the country: ') + acadTodo(L('à compléter', 'to be completed')),
+    L('Forces de l\'étude (taille, qualité des données, méthode) : ', 'Strengths of the study (size, data quality, methods): ') + acadTodo(L('à compléter', 'to be completed')),
+    L('Conséquences pour la pratique, les programmes ou la recherche : ', 'Implications for practice, programmes or research: ') + acadTodo(L('à compléter', 'to be completed')));
+  return { limits: acadLimits(o, SVY, true), ns, lit }; }
+function acadDiscussionBlocks(D) { const b = [{ p: `<i>${L('Aide à la rédaction, produite automatiquement à partir des résultats : elle signale ce qu\'il faut discuter, mais doit être reformulée et complétée par l\'auteur ; elle ne remplace pas la discussion.', 'Writing aid, produced automatically from the results: it points out what should be discussed, but must be rewritten and completed by the author; it does not replace the discussion.')}</i>` },
+    { p: `<b>${L('Limites détectées', 'Limitations detected')}</b>` }, { ul: D.limits }];
+  if (D.ns.length) b.push({ p: `<b>${L('Résultats non significatifs, à ne pas surinterpréter', 'Non-significant results, not to be over-interpreted')}</b>` }, { ul: D.ns },
+    { p: L('Un résultat non significatif ne prouve pas l\'absence d\'effet : l\'intervalle de confiance indique les effets encore compatibles avec les données, et c\'est lui qu\'il faut discuter. Ne pas calculer de « puissance observée » après coup : elle n\'apporte rien de plus que la valeur p (Hoenig et Heisey, 2001).', 'A non-significant result does not prove the absence of an effect: the confidence interval shows the effects still compatible with the data, and it is what should be discussed. Do not compute an "observed power" after the fact: it adds nothing to the p-value (Hoenig and Heisey, 2001).') });
+  b.push({ p: `<b>${L('Comparaisons à faire avec la littérature', 'Comparisons to make with the literature')}</b>` }, { ul: D.lit }); return b; }
 
 /* ===== Projet d'analyse guidé : Méthodes, description de l'échantillon et échelles ===== */
 function acadProjetParts(o) { // o : { M, D, nat, dictDefs }
@@ -5042,6 +5129,13 @@ function acadPropFig(id, rows, ylab) { mkChart(id, { type: 'bar', data: { labels
 function acadScatter(id, x, y, xl, yl) { mkChart(id, { type: 'scatter', data: { datasets: [{ data: x.map((v, i) => ({ x: v, y: y[i] })), pointRadius: 2.5, backgroundColor: 'rgba(31,78,121,.45)' }] },
   options: Object.assign(baseOpts(yl, xl), { plugins: { legend: { display: false } }, scales: { x: { type: 'linear', title: { display: true, text: xl }, ticks: { callback: acadTick } }, y: { title: { display: true, text: yl }, ticks: { callback: acadTick } } } }) }, { caption: yl + ' / ' + xl }); }
 
+// Prudence automatique (cahier des charges § 6) pour un croisement : mêmes règles que la section « Éléments pour la discussion »
+function bPrud(r, B) { const out = [], t = r.test;
+  if (['fisher', 'ffh'].includes(t.name) || (r.rows || []).some(q => q.n < 30) || (r.groups || []).some(g => g.d.n < 30) || (r.kind === 'num' && B.bin && Math.min(r.g1.n, r.g0.n) < 30))
+    out.push(L('Effectifs faibles (moins de 30 observations dans un groupe, ou effectif attendu inférieur à 5) : estimation imprécise.', 'Small numbers (fewer than 30 observations in a group, or an expected count below 5): imprecise estimate.'));
+  if ((r.rows || []).some(q => q.hi - q.lo > 0.30 || (!q.ref && q.orHi / q.orLo > 10))) out.push(L('Intervalle de confiance très large (amplitude de plus de 30 points de pourcentage, ou borne supérieure de l\'OR plus de 10 fois la borne inférieure) : estimation peu précise.', 'Very wide confidence interval (more than 30 percentage points, or an OR upper bound more than 10 times the lower bound): imprecise estimate.'));
+  if (!(t.p < 0.05)) out.push(L('L\'absence de différence significative ne prouve pas l\'absence d\'association (puissance limitée).', 'The absence of a significant difference does not prove the absence of an association (limited power).'));
+  return out; }
 function acadBivPoints(B, o) { const fr = aFr(), bin = B.bin, Y = o.Y, yLab = o.yLab(), evLab = o.evLab(), nonLab = o.nonLab(), pts = [], ev = `${yLab} = ${evLab}`, sc = aSemi();
   const done = B.res.filter(r => !r.skip && r.test), sig = done.filter(r => r.test.p < 0.05);
   // 1. Tableau de synthèse
@@ -5063,7 +5157,8 @@ function acadBivPoints(B, o) { const fr = aFr(), bin = B.bin, Y = o.Y, yLab = o.
   const sigL = sig.map(r => bQ(acadLab(r.c))), andL = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + L(' et ', ' and ') + a[a.length - 1];
   const r0 = sig.length ? (fr ? `En analyse bivariée, ${sig.length} des ${done.length} variables étudiées ${sig.length > 1 ? 'étaient associées' : 'était associée'} à ${bQ(bin ? ev : yLab)} au seuil de 5 % : ${andL(sigL)}.` : `In bivariate analysis, ${sig.length} of the ${done.length} variables studied ${sig.length > 1 ? 'were' : 'was'} associated with ${bQ(bin ? ev : yLab)} at the 5% level: ${andL(sigL)}.`)
     : L(`En analyse bivariée, aucune des ${done.length} variables étudiées n'était associée à ${bQ(bin ? ev : yLab)} au seuil de 5 %.`, `In bivariate analysis, none of the ${done.length} variables studied was associated with ${bQ(bin ? ev : yLab)} at the 5% level.`);
-  pts.push(acadPoint({ id: 'eb:synthese', titre: L(`Facteurs associés à ${bQ(bin ? ev : yLab)} en analyse bivariée`, `Factors associated with ${bQ(bin ? ev : yLab)} in bivariate analysis`), level: 3, resultats: [r0], def: 'table',
+  const multi = done.length > 5 ? [L(`${done.length} tests ont porté sur la même variable dépendante : le risque de faux positifs augmente ; une correction de Holm ou de Benjamini-Hochberg peut être appliquée, et les hypothèses définies avant l'analyse doivent être privilégiées.`, `${done.length} tests addressed the same outcome: the risk of false positives increases; a Holm or Benjamini-Hochberg correction can be applied, and hypotheses set before the analysis should be favoured.`)] : [];
+  pts.push(acadPoint({ id: 'eb:synthese', titre: L(`Facteurs associés à ${bQ(bin ? ev : yLab)} en analyse bivariée`, `Factors associated with ${bQ(bin ? ev : yLab)} in bivariate analysis`), level: 3, resultats: [r0], prudence: multi, def: 'table',
     table: { caption: L(`Caractéristiques de l'échantillon selon ${bQ(bin ? yLab : yLab)} et rapports de cotes bruts`, `Sample characteristics by ${bQ(yLab)} and crude odds ratios`).replace(bin ? '' : L(' et rapports de cotes bruts', ' and crude odds ratios'), '') + ` (n = ${fmt(B.n, 0)})`, head, rows, note } }));
   // 2. Un point par variable
   done.forEach(r => { const c = r.c, xl = acadLab(c), id = 'ebf_' + norm(c.key).slice(0, 40), t = r.test, s = t.p < 0.05, st = bStatTxt(t), ef = r.eff ? sc + bEffTxt(r.eff) : '', vl = l => bVal(c, l); let txt = '', table = null, fig = null;
@@ -5106,7 +5201,7 @@ function acadBivPoints(B, o) { const fr = aFr(), bin = B.bin, Y = o.Y, yLab = o.
       txt = s ? (fr ? `${bQ(xl)} et ${bQ(yLab)} étaient corrélés ${pos ? 'positivement' : 'négativement'} (${w}${sc}${st}).` : `${bQ(xl)} and ${bQ(yLab)} were ${pos ? 'positively' : 'negatively'} correlated (${w}${sc}${st}).`)
         : (fr ? `${bQ(xl)} et ${bQ(yLab)} n'étaient pas corrélés de façon significative (${w ? w + sc : ''}${st}).` : `${bQ(xl)} and ${bQ(yLab)} were not significantly correlated (${w ? w + sc : ''}${st}).`);
       const X0 = r.x, Y0 = r.y; fig = { id, caption: L(`${bQ(yLab)} en fonction de ${bQ(xl)} (n = ${fmt(r.n, 0)})`, `${bQ(yLab)} against ${bQ(xl)} (n = ${fmt(r.n, 0)})`), html: acadFigBox(id, 300), make: () => acadScatter(id, X0, Y0, xl, yLab) }; }
-    pts.push(acadPoint({ id: 'eb:' + c.key, titre: esc(xl), level: 3, resultats: [txt, bWhy(r)].filter(Boolean), def: fig ? 'fig' : 'table', table, fig, procs: [], refs: [] })); });
+    pts.push(acadPoint({ id: 'eb:' + c.key, titre: esc(xl), level: 3, resultats: [txt, bWhy(r)].filter(Boolean), prudence: bPrud(r, B), def: fig ? 'fig' : 'table', table, fig, procs: [], refs: [] })); });
   return pts; }
 
 /* ===== Phrases des Méthodes (seulement les procédures utilisées) ===== */
@@ -5276,6 +5371,8 @@ function acadModel(o) { // o : { Y, yv, fam, ev, Xs, S, biv (statistiques bivari
         : L(`${v} : rapport de cotes non estimable, car la modalité ${QQ(lvLab(c, s.lev))} ne comptait ${s.none === 'ev' ? 'aucun événement' : 'aucun non-événement'} (séparation). Si cette variable sert à définir ${QQ(o.yLab())}, la retirer du modèle ; sinon, regrouper la modalité avec une modalité voisine.`, `${v}: odds ratio not estimable, because the ${QQ(lvLab(c, s.lev))} category had ${s.none === 'ev' ? 'no event' : 'no non-event'} (separation). If this variable defines ${QQ(o.yLab())}, remove it from the model; otherwise merge the category with a neighbouring one.`)); });
     acadTwoCodings(M.design.map(d => d.c)).forEach(([a, b]) => out.push(L(`${QQ(acadLab(a))} et ${QQ(acadLab(b))} semblent être deux codages de la même information : n'en garder qu'une dans le modèle.`, `${QQ(acadLab(a))} and ${QQ(acadLab(b))} appear to code the same information: keep only one in the model.`)));
     if (M.vif) M.design.forEach((d, i) => { if (M.vif[i] > 5) out.push(L(`Colinéarité : le facteur d'inflation de la variance de ${QQ(acadLab(d.c))} valait ${bF(M.vif[i], 1)} (seuil : 5).`, `Collinearity: the variance inflation factor of ${QQ(acadLab(d.c))} was ${bF(M.vif[i], 1)} (threshold: 5).`)); });
+    if (M.main.fam === 'binomial' || M.main.fam === 'poisson') { const wd = [...new Set(M.terms.filter((tm, k) => !M.sep.has(k) && Number.isFinite(M.main.fit.se[k + 1]) && Math.exp(2 * M.main.q * M.main.fit.se[k + 1]) > 10).map(tm => tm.d))];
+      if (wd.length) out.push(L(`IC très large pour ${wd.map(d => QQ(acadLab(d.c))).join(', ')} (borne supérieure plus de 10 fois la borne inférieure) : estimation peu précise.`, `Very wide CI for ${wd.map(d => QQ(acadLab(d.c))).join(', ')} (upper bound more than 10 times the lower bound): imprecise estimate.`)); }
     if (o.fam === 'binomial' && M.epv < 10) { const rq = QQ(`${o.yLab()} = ${M.rare === M.ev ? o.evLab() : o.nonLab()}`);
       out.push(L(`Le modèle comptait ${bF(M.epv, 1)} événements par paramètre (${fmt(M.rare, 0)} ${rq} pour ${nParF(M.terms.length)}, moins de 10) : les estimations peuvent être instables.`, `The model had ${bF(M.epv, 1)} events per parameter (${fmt(M.rare, 0)} ${rq} for ${nParE(M.terms.length)}, fewer than 10): estimates may be unstable.`)); }
     return out; };
@@ -5303,7 +5400,8 @@ function acadModel(o) { // o : { Y, yv, fam, ev, Xs, S, biv (statistiques bivari
       : m.fam === 'binomial' ? L('Régression logistique, car la variable dépendante est binaire.', 'Logistic regression, because the dependent variable is binary.')
       : m.fam === 'poisson' ? (m.nb ? L('Régression binomiale négative, car la variable dépendante est un comptage dont la variance dépassait la moyenne (surdispersion).', 'Negative binomial regression, because the dependent variable is a count whose variance exceeded its mean (overdispersion).') : L('Régression de Poisson, car la variable dépendante est un comptage.', 'Poisson regression, because the dependent variable is a count.'))
       : L('Régression linéaire, car la variable dépendante est quantitative.', 'Linear regression, because the dependent variable is quantitative.');
-    return [acadPoint({ id: 'em:model', titre: cap.split(' : ')[0], level: 3, resultats: [intro, red].concat(sentences(M, m, forest), [whyM]).filter(Boolean), prudence: alerts(M), def: 'both',
+    const sum = forest.filter(f => !f.head && !f.ref && !f.ne && [f.est, f.lo, f.hi].every(Number.isFinite)).map(f => ({ lab: acadLab(f.tm.d.c), lev: f.tm.l !== null ? lvLab(f.tm.d.c, f.tm.l) : null, eff: effLab(m, true), est: f.est, lo: f.lo, hi: f.hi, p: f.p, lin: m.fam === 'gaussian' && !m.robust }));
+    return [acadPoint({ id: 'em:model', titre: cap.split(' : ')[0], level: 3, resultats: [intro, red].concat(sentences(M, m, forest), [whyM]).filter(Boolean), prudence: alerts(M), def: 'both', _sum: sum,
       table: { caption: cap, head: [L('Variable', 'Variable'), `${en} ${L('brut', 'crude')} (${L('IC 95 %', '95% CI')})`, 'p', `${en} ${L('ajusté', 'adjusted')} (${L('IC 95 %', '95% CI')})`, 'p'], rows, note }, fig })]; };
 
   // Complément : rapports de prévalence (ou OR si le RP est le modèle principal), qualité du modèle
@@ -5324,6 +5422,7 @@ function acadModel(o) { // o : { Y, yv, fam, ev, Xs, S, biv (statistiques bivari
     if (st.need && st.reduced) parts.push(`<label><input type="checkbox" class="acMdl" data-k="full"${aMdl().full ? ' checked' : ''}> ${L('Utiliser le modèle complet (toutes les variables), malgré moins de 10 événements par paramètre', 'Use the full model (all variables), despite fewer than 10 events per parameter')}</label>`);
     if (!M.empty && M.pr) parts.push(`<label><input type="checkbox" class="acMdl" data-k="pr"${aMdl().pr ? ' checked' : ''}> ${L('Rapport de prévalence (Poisson à variance robuste) comme modèle principal', 'Prevalence ratio (Poisson with robust variance) as the main model')}</label>`);
     if (st.need) parts.push(acadDet('mdl:force', L('Variables gardées dans le modèle au titre des hypothèses', 'Variables kept in the model for the hypotheses'), `<div class="acValGrid">${o.Xs.map(c => `<label><input type="checkbox" class="acForce" data-k="${esc(norm(c.key))}"${aForce()[norm(c.key)] ? ' checked' : ''}> ${esc(acadLab(c))} <span>${Number.isFinite(bivP[c.key]) ? aP(bivP[c.key]) : ''}</span></label>`).join('')}</div>`));
+    if (ordn) parts.push(ordn.controls().replace(/^<div>|<\/div>$/g, ''));
     const nums = fu.empty ? [] : fu.design.filter(d => !d.cat); if (nums.length) parts.push(acadDet('mdl:unit', L('Unité des variables continues (effet exprimé pour cette augmentation)', 'Unit of continuous variables (effect expressed per this increase)'),
       `<div class="acValGrid">${nums.map(d => { const x = fu.idx.map(i => numv(d.c.raw[i])), a = acadUnitAuto(x); return `<label><span>${esc(acadLab(d.c))}</span><input class="acUnit" data-k="${esc(norm(d.c.key))}" type="text" value="${esc(aUnits()[norm(d.c.key)] || '')}" placeholder="${fmt(a, acadUnitDec(a))} (${L('auto', 'auto')})"></label>`; }).join('')}</div>`));
     return parts.length ? [{ html: `<div class="noprint acBar acMdlBar">${parts.map(p => `<div>${p}</div>`).join('')}</div>` }] : []; };
@@ -5344,8 +5443,10 @@ function acadModel(o) { // o : { Y, yv, fam, ev, Xs, S, biv (statistiques bivari
   const refs0 = () => { const st = state(), M = st.cur, r = []; if (M.empty) return r; if (o.fam === 'binomial') r.push('peduzzi', 'delong'); if (M.hl) r.push('hosmer'); if (M.pr) r.push('zou'); if (o.S) r.push('lumley'); if (M.main.nb) r.push('venables'); return r; };
   // Analyse stratifiée de Mantel-Haenszel (p31_stratifie.js) : événement binaire, sans plan de sondage
   const mh = o.fam === 'binomial' && !o.S && typeof acadMH === 'function' ? acadMH(o) : null;
-  return { src: [{ h: L('Analyse multivariée', 'Multivariable analysis') }, { bf: controls }, { lazy: acadLazy(point) }, { bf: complement }, { bf: quality }].concat(mh ? mh.src : []),
-    methods: () => methods().concat(mh ? mh.methods() : []), refs: () => refs0().concat(mh ? mh.refs() : []), state }; }
+  // Régression ordinale (p33_ordinal.js) : variable dépendante ordonnée à 3–7 niveaux, sans plan de sondage
+  const ordn = typeof acadOrdinal === 'function' ? acadOrdinal(o) : null, pts = acadLazy(point);
+  return { src: [{ h: L('Analyse multivariée', 'Multivariable analysis') }, { bf: controls }, { lazy: pts }, { bf: complement }, { bf: quality }].concat(ordn ? ordn.src : [], mh ? mh.src : []),
+    methods: () => methods().concat(ordn ? ordn.methods() : [], mh ? mh.methods() : []), refs: () => refs0().concat(ordn ? ordn.refs() : [], mh ? mh.refs() : []), state, points: pts, ord: ordn, mh }; }
 
 /* ===== Réglages du modèle : on recalcule l'affichage ===== */
 if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('change', e => { const t = e.target; if (!t || !t.classList) return; const k = t.dataset && t.dataset.k;
@@ -5402,7 +5503,11 @@ function acadMH(o) { // o : { yv (0/1), Xs, yLab, evLab, nonLab, S }
     const table = { caption: titre + ` (n = ${fmt(C.n, 0)})`, head: [esc(sl), 'n', `${esc(e1)} : ${L('événements', 'events')}/n (%)`, `${esc(e0)} : ${L('événements', 'events')}/n (%)`, `OR (${L('IC 95 %', '95% CI')})`], rows,
       note: [L(`OR : rapport de cotes de ${QQ(ev())} pour ${QQ(e1)} par rapport à ${QQ(e0)}. IC des strates et de l'OR brut : méthode de Woolf ; IC de l'OR de Mantel-Haenszel : variance de Robins, Breslow et Greenland.`, `OR: odds ratio of ${QQ(ev())} for ${QQ(e1)} versus ${QQ(e0)}. CI of strata and crude OR: Woolf's method; CI of the Mantel-Haenszel OR: Robins, Breslow and Greenland variance.`),
         bdTxt.replace(/^./, m => m.toUpperCase()) + '.', het ? '' : mhTxt.replace(/^./, m => m.toUpperCase()) + '.'].filter(Boolean).join(' ') };
-    return [acadPoint({ id: 'emh:mh', titre, level: 3, resultats: res, def: 'table', table })]; };
+    // Prudence (§ 6) : strates peu nombreuses, IC très larges dans les strates (borne supérieure plus de 10 fois la borne inférieure)
+    const prud = [], few = strata.filter(q => q.n < 30).map(q => QQ(bVal(st, q.s))), wd = strata.filter((q, k) => !r.woolf[k].ne && r.woolf[k].hi / r.woolf[k].lo > 10).map(q => QQ(bVal(st, q.s)));
+    if (few.length) prud.push(L(`Moins de 30 observations dans ${few.length > 1 ? 'les strates' : 'la strate'} ${few.join(', ')} : estimation imprécise.`, `Fewer than 30 observations in stratum ${few.join(', ')}: imprecise estimate.`));
+    if (wd.length) prud.push(L(`IC très large dans ${wd.length > 1 ? 'les strates' : 'la strate'} ${wd.join(', ')} (borne supérieure de l'OR plus de 10 fois la borne inférieure) : l'OR de ${wd.length > 1 ? 'ces strates' : 'cette strate'} est peu précis et ne doit pas être interprété seul${het ? ' ; la modification de l\'effet doit être confirmée sur des effectifs plus grands' : ''}.`, `Very wide CI in stratum ${wd.join(', ')} (OR upper bound more than 10 times the lower bound): this OR is imprecise and should not be interpreted on its own${het ? '; the effect modification should be confirmed with larger numbers' : ''}.`));
+    return [acadPoint({ id: 'emh:mh', titre, level: 3, resultats: res, prudence: prud, def: 'table', table })]; };
 
   // Choix de l'exposition et du facteur de stratification
   const controls = () => { if (exC.length < 1 || stC.length < 2) return []; const exOk = find(exC, aMH().ex), stOk = find(stC, aMH().st);
@@ -5419,7 +5524,7 @@ function acadMH(o) { // o : { yv (0/1), Xs, yLab, evLab, nonLab, S }
     return [L(`L'association entre ${QQ(acadLab(C.P.ex))} et ${QQ(ev())} a été stratifiée sur ${QQ(acadLab(C.P.st))} : rapport de cotes de chaque strate (IC de Woolf), rapport de cotes commun de Mantel et Haenszel (1959) avec son IC à 95 % calculé par la variance de Robins, Breslow et Greenland (1986), et test d'homogénéité de Breslow et Day (1980) avec la correction de Tarone (1985). En cas d'hétérogénéité (p < 0,05), les rapports de cotes ont été présentés par strate (modification de l'effet) ; sinon, un écart de plus de 10 % entre le rapport de cotes brut et celui de Mantel-Haenszel a été interprété comme une confusion.`,
       `The association between ${QQ(acadLab(C.P.ex))} and ${QQ(ev())} was stratified by ${QQ(acadLab(C.P.st))}: stratum-specific odds ratios (Woolf CI), Mantel-Haenszel common odds ratio (Mantel and Haenszel, 1959) with its 95% CI from the Robins, Breslow and Greenland variance (1986), and the Breslow-Day test of homogeneity (Breslow and Day, 1980) with Tarone's correction (1985). With heterogeneity (p < 0.05), odds ratios were presented by stratum (effect modification); otherwise a difference of more than 10% between the crude and Mantel-Haenszel odds ratios was interpreted as confounding.`)]; };
   const refs = () => { const C = calc(); return C && !C.few ? ['mantel', 'robins', 'breslowday', 'tarone'] : []; };
-  return { src: [{ bf: controls }, { lazy: acadLazy(point) }], methods, refs }; }
+  return { src: [{ bf: controls }, { lazy: acadLazy(point) }], methods, refs, calc }; }
 
 if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('change', e => { const t = e.target; if (!t || !t.classList || !t.classList.contains('acMH')) return;
   if (t.value) aMH()[t.dataset.k] = t.value; else delete aMH()[t.dataset.k]; ACAD_OPEN.add('mh:pick'); acadSave(); acadRerender(t); });
@@ -5493,39 +5598,39 @@ function prBAFig(id, p, ba, dk) { const xs = ba.m, x0 = Math.min(...xs), x1 = Ma
 
 // Avant-après, variable qualitative : McNemar (deux modalités) ou Stuart-Maxwell
 function prQualEvol(p, i) { const lv = prLevels(p), k = lv.length, n = p.a.length, sc = aSemi(), tab = prXtab(p, lv), pa = tab.map(r => r.reduce((s, v) => s + v, 0) / n), pb = lv.map((_, j) => tab.reduce((s, r) => s + r[j], 0) / n), V = l => prQ(acadVal(p.cA, l)), nm = prQ(p.stem || p.la);
-  const res = [], prud = [], procs = [], refs = []; let why;
+  const res = [], prud = [], procs = [], refs = []; let why, pv;
   if (k === 2) { const m = mcnemarTest(tab), st = m.exact ? `${L('test exact de McNemar', 'exact McNemar test')}${sc}${aP(m.p)}` : `${L('test de McNemar', 'McNemar test')} : χ²(1) = ${bF(m.stat, 2)}${sc}${aP(m.p)}`.replace(' : ', aFr() ? ' : ' : ': ');
     res.push(L(`La proportion de ${V(lv[1])} pour ${nm} ${prSig(m.p) ? `est passée de ${aPc(pa[1])} (${esc(p.ta)}) à ${aPc(pb[1])} (${esc(p.tb)})` : `n'a pas changé de façon significative entre ${esc(p.ta)} (${aPc(pa[1])}) et ${esc(p.tb)} (${aPc(pb[1])})`}, sur ${fmt(n, 0)} paires (${st}).`,
       `The proportion of ${V(lv[1])} for ${nm} ${prSig(m.p) ? `changed from ${aPc(pa[1])} (${esc(p.ta)}) to ${aPc(pb[1])} (${esc(p.tb)})` : `did not change significantly between ${esc(p.ta)} (${aPc(pa[1])}) and ${esc(p.tb)} (${aPc(pb[1])})`}, over ${fmt(n, 0)} pairs (${st}).`));
     res.push(L(`${fmt(m.b, 0)} paire${m.b > 1 ? 's sont passées' : ' est passée'} de ${V(lv[0])} à ${V(lv[1])} et ${fmt(m.c, 0)} de ${V(lv[1])} à ${V(lv[0])}.`, `${fmt(m.b, 0)} pair${m.b > 1 ? 's' : ''} changed from ${V(lv[0])} to ${V(lv[1])} and ${fmt(m.c, 0)} from ${V(lv[1])} to ${V(lv[0])}.`));
     why = L(`Test de McNemar, car les deux mesures portent sur les mêmes personnes (données appariées) : seules les ${fmt(m.m, 0)} paires discordantes comptent${m.exact ? ' ; test exact (loi binomiale), car moins de 25 paires étaient discordantes' : ''}.`, `McNemar test, because both measurements concern the same people (paired data): only the ${fmt(m.m, 0)} discordant pairs count${m.exact ? '; exact test (binomial distribution), because fewer than 25 pairs were discordant' : ''}.`);
-    procs.push('mcnemar'); refs.push('mcnemar'); }
+    procs.push('mcnemar'); refs.push('mcnemar'); pv = m.p; }
   else { const s = stuartMaxwell(tab), j = pa.reduce((b, _, q) => Math.abs(pb[q] - pa[q]) > Math.abs(pb[b] - pa[b]) ? q : b, 0), st = `${L('test de Stuart-Maxwell', 'Stuart-Maxwell test')} : χ²(${s.df}) = ${bF(s.stat, 2)}${sc}${aP(s.p)}`.replace(' : ', aFr() ? ' : ' : ': ');
     res.push(L(`La répartition de ${nm} ${prSig(s.p) ? 'différait' : 'ne différait pas de façon significative'} entre ${esc(p.ta)} et ${esc(p.tb)}, sur ${fmt(n, 0)} paires (${st}) ; le plus grand changement concernait ${V(lv[j])} (de ${aPc(pa[j])} à ${aPc(pb[j])}).`,
       `The distribution of ${nm} ${prSig(s.p) ? 'differed' : 'did not differ significantly'} between ${esc(p.ta)} and ${esc(p.tb)}, over ${fmt(n, 0)} pairs (${st}); the largest change concerned ${V(lv[j])} (from ${aPc(pa[j])} to ${aPc(pb[j])}).`));
     why = L(`Test de Stuart-Maxwell, car les mesures sont appariées et la variable compte ${k} modalités (le test de McNemar ne s'applique qu'à deux).`, `Stuart-Maxwell test, because the measurements are paired and the variable has ${k} categories (the McNemar test applies only to two).`);
-    procs.push('sm'); refs.push('stuart', 'maxwell'); }
+    procs.push('sm'); refs.push('stuart', 'maxwell'); pv = s.p; }
   const rows = lv.map((l, q) => [esc(acadVal(p.cA, l)), `${fmt(Math.round(pa[q] * n), 0)} (${bF(100 * pa[q], 1)})`, `${fmt(Math.round(pb[q] * n), 0)} (${bF(100 * pb[q], 1)})`]).concat([[`<b>${L('Total', 'Total')}</b>`, `<b>${fmt(n, 0)}</b>`, `<b>${fmt(n, 0)}</b>`]]);
   const nd = tab.reduce((s, r, q) => s + r[q], 0), id = 'acPrF' + i, ord = !!acadOrd({ key: 'pair_' + p.key, type: p.cA.type, raw: p.a.concat(p.b) });
-  return { res, why, prud, procs, refs, def: 'table', table: { caption: `${prTitle(p)} (n = ${fmt(n, 0)} ${L('paires', 'pairs')})`, head: [esc(p.stem || p.la), `${esc(p.ta)} n (%)`, `${esc(p.tb)} n (%)`], rows,
+  return { res, why, prud, procs, refs, pv, def: 'table', table: { caption: `${prTitle(p)} (n = ${fmt(n, 0)} ${L('paires', 'pairs')})`, head: [esc(p.stem || p.la), `${esc(p.ta)} n (%)`, `${esc(p.tb)} n (%)`], rows,
     note: L(`Paires complètes seulement. ${fmt(nd, 0)} paires (${aPc(nd / n)}) avaient la même réponse aux deux temps.`, `Complete pairs only. ${fmt(nd, 0)} pairs (${aPc(nd / n)}) had the same answer at both times.`) },
     fig: { id, caption: L(`Répartition de ${nm} : ${esc(p.ta)} et ${esc(p.tb)} (n = ${fmt(n, 0)} paires)`, `Distribution of ${nm}: ${esc(p.ta)} and ${esc(p.tb)} (n = ${fmt(n, 0)} pairs)`), html: acadFigBox(id, 170), make: () => prStackFig(id, p, lv, pa, pb, ord) } }; }
 
 // Avant-après, variable quantitative : t apparié ou rangs signés de Wilcoxon (règle appliquée aux différences)
 function prNumEvol(p) { const n = p.a.length, d = p.a.map((x, q) => p.b[q] - x), dd = describe(d), da = describe(p.a), db = describe(p.b), dk = bDec(p.a.concat(p.b)), sc = aSemi(), nm = prQ(p.stem || p.la), sk = dd.skew;
   let np = Math.abs(sk) > 1, sw = null; if (!np && n < 15) { sw = shapiroWilk(d); np = !!(sw && sw.p < 0.05); }
-  const res = [], procs = [], refs = ['shapiro'], sgn = x => (x > 0 ? '+' : '') + bF(x, dk); let why;
+  const res = [], procs = [], refs = ['shapiro'], sgn = x => (x > 0 ? '+' : '') + bF(x, dk); let why, pv;
   if (!np) { const t = pairedT(p.a, p.b), st = `t(${fmt(t.df, 0)}) = ${bF(t.t, 2)}${sc}${aP(t.p)}${sc}dz = ${bF(t.dz, 2)}`;
     res.push(L(`En moyenne, ${nm} ${prSig(t.p) ? 'est passé' : 'n\'a pas changé de façon significative, passant'} de ${bF(da.mean, dk)} (${esc(p.ta)}) à ${bF(db.mean, dk)} (${esc(p.tb)}), soit une différence moyenne de ${sgn(t.md)} (IC 95 % : ${bCI(t.lo, t.hi, dk)}${sc}${st}), sur ${fmt(n, 0)} paires.`,
       `On average, ${nm} ${prSig(t.p) ? 'changed' : 'did not change significantly, going'} from ${bF(da.mean, dk)} (${esc(p.ta)}) to ${bF(db.mean, dk)} (${esc(p.tb)}), a mean difference of ${sgn(t.md)} (95% CI: ${bCI(t.lo, t.hi, dk)}; ${st}), over ${fmt(n, 0)} pairs.`));
-    why = L(`Test t apparié, car les différences (${esc(p.tb)} − ${esc(p.ta)}) suivaient à peu près une loi normale (coefficient d'asymétrie : ${bF(sk, 2)}${sw ? `${sc}Shapiro-Wilk : ${aP(sw.p)}` : ''}).`, `Paired t test, because the differences (${esc(p.tb)} − ${esc(p.ta)}) were roughly normal (skewness: ${bF(sk, 2)}${sw ? `; Shapiro-Wilk: ${aP(sw.p)}` : ''}).`); procs.push('pt'); }
+    why = L(`Test t apparié, car les différences (${esc(p.tb)} − ${esc(p.ta)}) suivaient à peu près une loi normale (coefficient d'asymétrie : ${bF(sk, 2)}${sw ? `${sc}Shapiro-Wilk : ${aP(sw.p)}` : ''}).`, `Paired t test, because the differences (${esc(p.tb)} − ${esc(p.ta)}) were roughly normal (skewness: ${bF(sk, 2)}${sw ? `; Shapiro-Wilk: ${aP(sw.p)}` : ''}).`); procs.push('pt'); pv = t.p; }
   else { const w = wilcoxonSigned(p.a, p.b), st = `V = ${bF(w.V, 1).replace(/[,.]0$/, '')}${sc}${aP(w.p)}${sc}r = ${bF(w.r, 2)}`;
     res.push(L(`La médiane de ${nm} ${prSig(w.p) ? 'est passée' : 'n\'a pas changé de façon significative, passant'} de ${bF(da.median, dk)} (${esc(p.ta)}) à ${bF(db.median, dk)} (${esc(p.tb)}) ; la médiane des différences était de ${sgn(dd.median)} (test des rangs signés de Wilcoxon : ${st}), sur ${fmt(n, 0)} paires${w.nz ? ` (dont ${fmt(w.nz, 0)} sans changement, exclues du test)` : ''}.`,
       `The median of ${nm} ${prSig(w.p) ? 'changed' : 'did not change significantly, going'} from ${bF(da.median, dk)} (${esc(p.ta)}) to ${bF(db.median, dk)} (${esc(p.tb)}); the median difference was ${sgn(dd.median)} (Wilcoxon signed-rank test: ${st}), over ${fmt(n, 0)} pairs${w.nz ? ` (${fmt(w.nz, 0)} without change, excluded from the test)` : ''}.`));
     why = Math.abs(sk) > 1 ? L(`Test des rangs signés de Wilcoxon plutôt que t apparié, car les différences (${esc(p.tb)} − ${esc(p.ta)}) étaient asymétriques (coefficient d'asymétrie : ${bF(sk, 2)}).`, `Wilcoxon signed-rank test rather than paired t test, because the differences (${esc(p.tb)} − ${esc(p.ta)}) were skewed (skewness: ${bF(sk, 2)}).`)
-      : L(`Test des rangs signés de Wilcoxon plutôt que t apparié, car il y avait moins de 15 paires et les différences s'écartaient de la loi normale (Shapiro-Wilk : ${aP(sw.p)}).`, `Wilcoxon signed-rank test rather than paired t test, because there were fewer than 15 pairs and the differences departed from normality (Shapiro-Wilk: ${aP(sw.p)}).`); procs.push('ws'); refs.push('wilcoxon'); }
+      : L(`Test des rangs signés de Wilcoxon plutôt que t apparié, car il y avait moins de 15 paires et les différences s'écartaient de la loi normale (Shapiro-Wilk : ${aP(sw.p)}).`, `Wilcoxon signed-rank test rather than paired t test, because there were fewer than 15 pairs and the differences departed from normality (Shapiro-Wilk: ${aP(sw.p)}).`); procs.push('ws'); refs.push('wilcoxon'); pv = w.p; }
   const row = (lab, s) => [lab, fmt(s.n, 0), `${bF(s.mean, dk)} ± ${bF(s.sd, dk)}`, `${bF(s.median, dk)} [${bF(s.q1, dk)}–${bF(s.q3, dk)}]`];
-  return { res, why, prud: [], procs, refs, def: 'table', fig: null, table: { caption: `${prTitle(p)} (n = ${fmt(n, 0)} ${L('paires', 'pairs')})`, head: ['', 'n', L('Moyenne ± ET', 'Mean ± SD'), L('Médiane [EIQ]', 'Median [IQR]')],
+  return { res, why, prud: [], procs, refs, pv, def: 'table', fig: null, table: { caption: `${prTitle(p)} (n = ${fmt(n, 0)} ${L('paires', 'pairs')})`, head: ['', 'n', L('Moyenne ± ET', 'Mean ± SD'), L('Médiane [EIQ]', 'Median [IQR]')],
     rows: [row(esc(p.ta), da), row(esc(p.tb), db), row(L(`Différence (${esc(p.tb)} − ${esc(p.ta)})`, `Difference (${esc(p.tb)} − ${esc(p.ta)})`), dd)], note: L('Paires complètes seulement.', 'Complete pairs only.') } }; }
 
 // Concordance, variable qualitative : Kappa de Cohen (pondéré pour une échelle ordonnée), accord observé, PABAK
@@ -5565,9 +5670,10 @@ function acadPairPoints(list) { return list.map((p, i) => { const n = p.a.length
   if (n < 10) return acadPoint(Object.assign(base, { resultats: [L(`Seulement ${fmt(n, 0)} paires complètes : analyse non faite (au moins 10 paires).`, `Only ${fmt(n, 0)} complete pairs: analysis not done (at least 10 pairs needed).`)] }));
   const lvN = p.num ? 0 : prLevels(p).length; if (!p.num && lvN < 2) return acadPoint(Object.assign(base, { resultats: [L('Une seule modalité observée : analyse non faite.', 'Only one category observed: analysis not done.')] }));
   const r = p.type === 'conc' ? (p.num ? prNumConc(p, i) : prQualConc(p)) : (p.num ? prNumEvol(p) : prQualEvol(p, i));
-  const prud = r.prud.slice(); if (n < 30) prud.push(L(`Moins de 30 paires (n = ${fmt(n, 0)}) : estimation imprécise.`, `Fewer than 30 pairs (n = ${fmt(n, 0)}): imprecise estimate.`));
+  const prud = r.prud.slice(); if (p.type === 'evol' && !(r.pv < 0.05)) prud.push(L('L\'absence de changement significatif ne prouve pas l\'absence de changement (puissance limitée).', 'The absence of a significant change does not prove the absence of change (limited power).'));
+  if (n < 30) prud.push(L(`Moins de 30 paires (n = ${fmt(n, 0)}) : estimation imprécise.`, `Fewer than 30 pairs (n = ${fmt(n, 0)}): imprecise estimate.`));
   if (p.dup) prud.push(L(`${fmt(p.dup, 0)} ligne(s) répétaient un identifiant au même temps : seule la première a été gardée.`, `${fmt(p.dup, 0)} row(s) repeated an identifier at the same time: only the first was kept.`));
-  return acadPoint(Object.assign(base, { resultats: r.res.concat([r.why]), prudence: prud, def: r.def, table: r.table, fig: r.fig, procs: r.procs.concat(p.src === 'long' ? ['long'] : []), refs: r.refs })); }); }
+  return acadPoint(Object.assign(base, { resultats: r.res.concat([r.why]), prudence: prud, def: r.def, table: r.table, fig: r.fig, procs: r.procs.concat(p.src === 'long' ? ['long'] : []), refs: r.refs, _pair: { titre: prTitle(p), type: p.type, p: r.pv } })); }); }
 
 /* ===== Méthodes : seulement les procédures utilisées ===== */
 function acadPairMethods(pts, list) { const P = new Set(pts.flatMap(p => p.procs)), out = [], lg = list.find(p => p.src === 'long');
@@ -5604,7 +5710,7 @@ function acadPairControls(cols) { const P = aPr(), det = acadPairDetect(cols), t
 function acadPairs(o) { const cols = o.DS.cols.filter(c => c && c.raw), list = () => acadPairList(cols);
   const pts = acadLazy(() => acadPairPoints(list()));
   return { src: [{ hf: () => pts().length ? L('Données appariées et concordance', 'Paired data and agreement') : null }, { bf: () => acadPairControls(cols) }, { lazy: pts }],
-    methods: () => acadPairMethods(pts(), list()), refs: () => [...new Set(pts().flatMap(p => p.refs))] }; }
+    methods: () => acadPairMethods(pts(), list()), refs: () => [...new Set(pts().flatMap(p => p.refs))], points: pts }; }
 
 if (typeof document !== 'undefined' && document.addEventListener) {
   const done = t => { ACAD_OPEN.add('pr:pick'); acadSave(); acadRerender(t); };
@@ -5620,6 +5726,87 @@ if (typeof document !== 'undefined' && document.addEventListener) {
     if (t.classList.contains('acPrAdd')) { e.preventDefault(); const row = t.closest('.row'), a = row.querySelector('.acPrNA').value, b = row.querySelector('.acPrNB').value; if (!a || !b || a === b) return;
       aPr().man.push([a, b, row.querySelector('.acPrNT').value]); done(t); }
     else if (t.classList.contains('acPrDel')) { e.preventDefault(); aPr().man.splice(+t.dataset.i, 1); done(t); } }); }
+/* ---------- PaluAlerte 4.4 : rapport académique, étape B3b : régression logistique ordinale (avenant n° 1, § 2.5) ----------
+   - Variable dépendante ordonnée (échelle reconnue ou ordre choisi, 3 à 7 niveaux ; ou nombre entier à 3–7 valeurs, sur demande).
+   - Modèle à cotes proportionnelles (McCullagh, 1980) : OR cumulés ajustés et IC de Wald. Calcul : polrFit (p3b_stats2.js), vérifié contre MASS::polr.
+   - Hypothèse des cotes proportionnelles : OR des régressions logistiques binaires successives (Y ≥ chaque niveau) dans le tableau,
+     test de Brant (1990) global et par variable (brantTest, vérifié contre un recodage R) ; avertissement si elle ne tient pas.
+   - Pas de plan de sondage dans cette version : le volet n'est pas proposé quand des poids, grappes ou strates sont déclarés. */
+
+Object.assign(REFKEY, { mccullagh: 'McCullagh P', brant: 'Brant R', hoenig: 'Hoenig JM' });
+
+function acadOrdinal(o) { // o : { Y, Xs, S, nTot, yLab }
+  const Y = o.Y, num = B_NUM(Y), oi = !num ? acadOrd(Y) : null;
+  const lvY = num ? [...new Set(Y.raw.map(numv).filter(Number.isFinite))].sort((a, b) => a - b).map(String) : oi ? acadLevels(Y) : [];
+  if (o.S || lvY.length < 3 || lvY.length > 7 || (num && !lvY.every(v => Number.isInteger(+v)))) return null;
+  const on = () => aMdl().ordr !== undefined ? !!aMdl().ordr : !num, QQ = s => aQ(esc(s)), yLab = () => o.yLab ? o.yLab() : acadLab(Y), lvLab = l => num ? l : bVal(Y, l);
+  let cacheK = null, cache = null;
+  const calc = () => { if (!on()) return null; const key = JSON.stringify([aMdl(), aUnits(), ACAD.vlab, ACAD.ord, LANG]); if (key === cacheK) return cache; cacheK = key;
+    const design = o.Xs.map(c => { if (B_NUM(c)) return { c, cat: false }; const lv = acadLevels(c).slice(0, 12); return lv.length < 2 ? null : { c, cat: true, ref: lv[0], lv: lv.slice(1) }; }).filter(Boolean);
+    const at = (c, i) => String(c.raw[i]).trim(), yOf = i => { const v = Y.raw[i]; if (!aFilled(v)) return -1; return lvY.indexOf(num ? String(numv(v)) : String(v).trim()); };
+    const idx = Y.raw.map((_, i) => i).filter(i => yOf(i) >= 0 && design.every(d => d.cat ? aFilled(d.c.raw[i]) && (at(d.c, i) === d.ref || d.lv.includes(at(d.c, i))) : Number.isFinite(numv(d.c.raw[i]))));
+    const terms = [].concat(...design.map(d => d.cat ? d.lv.map(l => ({ d, l })) : [{ d, l: null }])), y = idx.map(yOf), K = lvY.length;
+    const cnt = lvY.map((_, k) => y.filter(v => v === k).length);
+    if (!design.length || idx.length <= terms.length + K || cnt.some(v => !v)) return (cache = { empty: true, n: idx.length, cnt, K });
+    const X = idx.map(i => [].concat(...design.map(d => d.cat ? d.lv.map(l => at(d.c, i) === l ? 1 : 0) : [numv(d.c.raw[i])])));
+    const groups = []; let col = 0; design.forEach(d => { const k = d.cat ? d.lv.length : 1; groups.push([...Array(k).keys()].map(j => col + j)); col += k; });
+    const fit = polrFit(X, y, K); let br = null; try { br = brantTest(X, y, K, groups); if (!Number.isFinite(br.omni.stat)) br = null; } catch (e) { br = null; }
+    const units = design.map(d => d.cat ? 1 : acadUnit(d.c, idx.map(i => numv(d.c.raw[i]))));
+    const eff = terms.map((tm, k) => { const u = units[design.indexOf(tm.d)], b = fit.beta[k], se = fit.se[k], ne = !fit.conv || !(se < 8);
+      return { tm, k, u, est: Math.exp(u * b), lo: Math.exp(u * fit.lo[k]), hi: Math.exp(u * fit.hi[k]), p: fit.pval[k], ne,
+        cut: br ? br.cut.map(c => Math.exp(u * c.beta[k])) : null }; });
+    return (cache = { design, terms, idx, y, K, cnt, fit, br, eff, units, n: idx.length }); };
+
+  const termLab = (C, tm) => tm.l === null ? acadUnitTxt(C.units[C.design.indexOf(tm.d)]) : bVal(tm.d.c, tm.l);
+  const brTxt = t => `χ²(${t.df}) = ${bF(t.stat, 2)}${aSemi()}${aP(t.p)}`;
+  const point = () => { const C = calc(); if (!C) return []; const base = L(`Facteurs associés à un niveau plus élevé de ${QQ(yLab())}`, `Factors associated with a higher level of ${QQ(yLab())}`), titre = base + L(' : régression ordinale', ': ordinal regression');
+    if (C.empty) return [acadPoint({ id: 'em:ord', titre, level: 3, resultats: [C.cnt && C.cnt.some(v => !v) ? L(`Régression ordinale non calculée : au moins un niveau de ${QQ(yLab())} n'a aucune observation complète.`, `Ordinal regression not computed: at least one level of ${QQ(yLab())} has no complete observation.`) : L('Pas assez d\'observations complètes pour la régression ordinale.', 'Not enough complete observations for the ordinal regression.')] })];
+    const { fit, br, eff, K } = C, sc = aSemi(), yQ = QQ(yLab()), l1 = QQ(lvLab(lvY[0])), lK = QQ(lvLab(lvY[K - 1]));
+    const res = [L(`La régression logistique ordinale à cotes proportionnelles a porté sur les ${fmt(C.n, 0)} observations complètes (${fmt(o.nTot - C.n, 0)} exclues pour données manquantes) ; ${yQ} comptait ${K} niveaux ordonnés, de ${l1} à ${lK}.`,
+      `The proportional-odds ordinal logistic regression used the ${fmt(C.n, 0)} complete observations (${fmt(o.nTot - C.n, 0)} excluded for missing data); ${yQ} had ${K} ordered levels, from ${l1} to ${lK}.`)];
+    const who = f => f.tm.l === null ? L(`chaque augmentation ${f.u === 1 ? 'd\'une unité' : `de ${fmt(f.u, acadUnitDec(f.u))}`} de ${QQ(acadLab(f.tm.d.c))}`, `each ${f.u === 1 ? 'one-unit' : fmt(f.u, acadUnitDec(f.u)) + '-unit'} increase in ${QQ(acadLab(f.tm.d.c))}`)
+      : L(`la modalité ${QQ(bVal(f.tm.d.c, f.tm.l))} de ${QQ(acadLab(f.tm.d.c))} (par rapport à ${QQ(bVal(f.tm.d.c, f.tm.d.ref))})`, `the ${QQ(bVal(f.tm.d.c, f.tm.l))} category of ${QQ(acadLab(f.tm.d.c))} (compared with ${QQ(bVal(f.tm.d.c, f.tm.d.ref))})`);
+    const nm = f => `${L('OR cumulé', 'cumulative OR')} = ${bF(f.est, 2)}${sc}${L('IC 95 % : ', '95% CI: ')}${bCI(f.lo, f.hi)}${sc}${aP(f.p)}`;
+    const ok = eff.filter(f => !f.ne), sig = ok.filter(f => f.p < 0.05), ns = ok.filter(f => !(f.p < 0.05));
+    sig.forEach((f, i) => res.push((i ? L('De même, ', 'Likewise, ') : L('Après ajustement, ', 'After adjustment, ')) + L(`${who(f)} était associée à une cote ${f.est > 1 ? 'plus élevée' : 'plus faible'} de se situer à un niveau supérieur de ${yQ} (${nm(f)}).`, `${who(f)} was associated with ${f.est > 1 ? 'higher' : 'lower'} odds of a higher level of ${yQ} (${nm(f)}).`)));
+    const nsV = [...new Set(ns.map(f => f.tm.d))].filter(d => !sig.some(f => f.tm.d === d));
+    if (!sig.length) res.push(L(`Après ajustement, aucune variable n'était associée de façon significative au niveau de ${yQ} au seuil de 5 %.`, `After adjustment, no variable was significantly associated with the level of ${yQ} at the 5% level.`));
+    else if (nsV.length) res.push(L(`${nsV.length > 1 ? 'Les autres variables' : 'L\'autre variable'} (${nsV.map(d => QQ(acadLab(d.c))).join(', ')}) n'${nsV.length > 1 ? 'étaient' : 'était'} pas associée${nsV.length > 1 ? 's' : ''} de façon significative.`, `The other variable${nsV.length > 1 ? 's' : ''} (${nsV.map(d => QQ(acadLab(d.c))).join(', ')}) ${nsV.length > 1 ? 'were' : 'was'} not significantly associated.`));
+    // Hypothèse des cotes proportionnelles : test de Brant global et par variable
+    const bad = br ? C.design.map((d, i) => ({ d, t: br.vars[i] })).filter(x => x.t.p < 0.05) : [], fail = br && (br.omni.p < 0.05 || bad.length);
+    if (br) res.push(L(`Hypothèse des cotes proportionnelles : test de Brant global, ${brTxt(br.omni)}${fail ? '' : ' ; l\'hypothèse était acceptable, et les rapports de cotes des régressions logistiques binaires successives restaient proches de l\'OR cumulé'}.`, `Proportional-odds assumption: global Brant test, ${brTxt(br.omni)}${fail ? '' : '; the assumption was acceptable, and the odds ratios from the successive binary logistic regressions stayed close to the cumulative OR'}.`));
+    const prud = [];
+    if (fail) prud.push(L(`Attention : l'hypothèse des cotes proportionnelles ne tenait pas${bad.length ? ` pour ${bad.map(x => `${QQ(acadLab(x.d.c))} (test de Brant : ${brTxt(x.t)})`).join(', ')}` : ` (test de Brant global : ${brTxt(br.omni)})`}. L'effet ${bad.length > 1 ? 'de ces variables' : bad.length ? 'de cette variable' : 'des variables'} changeait d'un seuil de ${yQ} à l'autre (voir les OR par seuil dans le tableau), et l'OR cumulé commun le résume mal : présenter plutôt les OR par seuil, ou utiliser un modèle à cotes partiellement proportionnelles, ou une régression logistique binaire sur un seuil justifié par la question de recherche.`,
+      `Caution: the proportional-odds assumption did not hold${bad.length ? ` for ${bad.map(x => `${QQ(acadLab(x.d.c))} (Brant test: ${brTxt(x.t)})`).join(', ')}` : ` (global Brant test: ${brTxt(br.omni)})`}. The effect ${bad.length > 1 ? 'of these variables' : bad.length ? 'of this variable' : 'of the variables'} changed from one threshold of ${yQ} to the next (see the ORs per threshold in the table), and the common cumulative OR summarises it poorly: report the ORs per threshold instead, or use a partial proportional-odds model, or a binary logistic regression at a threshold justified by the research question.`)
+      + (C.n > 1000 ? ' ' + L('Avec un grand échantillon, le test de Brant détecte aussi des écarts minimes : jugez d\'après l\'ampleur des écarts entre les OR par seuil.', 'With a large sample, the Brant test also detects trivial departures: judge by the size of the differences between the ORs per threshold.') : ''));
+    if (!br) prud.push(L(`Le test de Brant n'a pas pu être calculé (un niveau de ${yQ} trop rare pour une des régressions binaires successives, ou séparation) : vérifiez l'hypothèse des cotes proportionnelles en regroupant des niveaux.`, `The Brant test could not be computed (a level of ${yQ} too rare for one of the successive binary regressions, or separation): check the proportional-odds assumption after merging levels.`));
+    if (eff.some(f => f.ne)) prud.push(L('Certaines estimations sont instables (erreur type très grande, séparation probable) : regrouper des modalités ou retirer la variable.', 'Some estimates are unstable (very large standard error, probable separation): merge categories or remove the variable.'));
+    const mn = Math.min(...C.cnt), km = C.cnt.indexOf(mn); if (mn / C.terms.length < 10) prud.push(L(`Le niveau le moins fréquent de ${yQ} (${QQ(lvLab(lvY[km]))}) ne comptait que ${fmt(mn, 0)} observations pour ${C.terms.length} paramètre${C.terms.length > 1 ? 's' : ''} : les OR par seuil voisins de ce niveau sont imprécis.`, `The least frequent level of ${yQ} (${QQ(lvLab(lvY[km]))}) had only ${fmt(mn, 0)} observations for ${C.terms.length} parameter${C.terms.length > 1 ? 's' : ''}: the ORs at thresholds next to this level are imprecise.`));
+    const wide = ok.filter(f => f.hi / f.lo > 10); if (wide.length) prud.push(L(`IC très large pour ${wide.map(f => QQ(acadLab(f.tm.d.c))).filter((v, i, a) => a.indexOf(v) === i).join(', ')} (borne supérieure plus de 10 fois la borne inférieure) : estimation peu précise.`, `Very wide CI for ${wide.map(f => QQ(acadLab(f.tm.d.c))).filter((v, i, a) => a.indexOf(v) === i).join(', ')} (upper bound more than 10 times the lower bound): imprecise estimate.`));
+    res.push(L(`Régression ordinale plutôt que logistique binaire, car ${yQ} a ${K} niveaux ordonnés : le modèle utilise tout l'ordre de l'échelle au lieu de la couper à un seuil choisi.`, `Ordinal rather than binary logistic regression, because ${yQ} has ${K} ordered levels: the model uses the whole order of the scale instead of cutting it at a chosen threshold.`));
+    // Tableau : OR cumulé, p, OR par seuil (logits binaires successifs), p de Brant par variable
+    const cutH = lvY.slice(1).map(l => `≥ ${esc(lvLab(l))}`), rows = [], forest = [], blank = cutH.map(() => '');
+    C.design.forEach((d, i) => { rows.push([`<b>${esc(acadLab(d.c))}</b>`, '', ''].concat(blank, [br ? fmtP(br.vars[i].p) : '–'])); forest.push({ head: true, label: acadLab(d.c) });
+      if (d.cat) { rows.push(['&nbsp;&nbsp;' + esc(bVal(d.c, d.ref)) + L(' (réf.)', ' (ref.)'), '1', ''].concat(cutH.map(() => '1'), [''])); forest.push({ label: bVal(d.c, d.ref), ref: true }); }
+      eff.filter(f => f.tm.d === d).forEach(f => { rows.push(['&nbsp;&nbsp;' + esc(termLab(C, f.tm)), f.ne ? L('non estimable', 'not estimable') : `${bF(f.est, 2)} (${bCI(f.lo, f.hi)})`, f.ne ? '–' : fmtP(f.p)].concat(f.cut ? f.cut.map(v => bF(v, 2)) : blank, ['']));
+        forest.push({ label: termLab(C, f.tm), est: f.est, lo: f.lo, hi: f.hi, ne: f.ne }); }); });
+    const un = C.design.filter(d => !d.cat).map(d => `${QQ(acadLab(d.c))}${L(' : ', ': ')}${acadUnitTxt(C.units[C.design.indexOf(d)])}`);
+    const note = [L(`OR cumulé : rapport de cotes de se situer à un niveau plus élevé de ${yQ} plutôt qu'à un niveau inférieur ou égal, quel que soit le seuil, ajusté sur les autres variables (IC de Wald).`, `Cumulative OR: odds ratio of being at a higher level of ${yQ} rather than at the same or a lower level, whatever the threshold, adjusted for the other variables (Wald CI).`),
+      L(`Colonnes « ≥ … » : OR ajustés (sans IC) des régressions logistiques binaires successives (${yQ} au moins égal à ce niveau) ; si l'hypothèse des cotes proportionnelles tient, ils sont proches de l'OR cumulé. p Brant : test de cette hypothèse pour chaque variable (Brant, 1990).`, `"≥ …" columns: adjusted ORs (without CI) from successive binary logistic regressions (${yQ} at least at this level); if the proportional-odds assumption holds, they are close to the cumulative OR. Brant p: test of this assumption for each variable (Brant, 1990).`),
+      L('Réf. : modalité de référence.', 'Ref.: reference category.'), un.length ? L('Variables continues, effet exprimé ', 'Continuous variables, effect expressed ') + un.join(sc) + '.' : ''].filter(Boolean).join(' ');
+    const fid = 'acOrdForest', cap = `${base} (${L('régression ordinale', 'ordinal regression')}${sc}n = ${fmt(C.n, 0)})`;
+    return [acadPoint({ id: 'em:ord', titre, level: 3, resultats: res, prudence: prud, def: 'table',
+      table: { caption: cap, head: [L('Variable', 'Variable'), `${L('OR cumulé ajusté', 'Adjusted cumulative OR')} (${L('IC 95 %', '95% CI')})`, 'p'].concat(cutH, [L('p Brant', 'Brant p')]), rows, note },
+      fig: { id: fid, caption: L(`Rapports de cotes cumulés ajustés et IC 95 % (${yQ} ; n = ${fmt(C.n, 0)})`, `Adjusted cumulative odds ratios with 95% CI (${yQ}; n = ${fmt(C.n, 0)})`), html: acadForestSVG(forest, L('Rapport de cotes cumulé ajusté (échelle log)', 'Adjusted cumulative odds ratio (log scale)'), fid), make: () => { } },
+      _poBad: fail ? (bad.length ? bad.map(x => acadLab(x.d.c)) : ['*']) : null, _sum: eff.filter(f => !f.ne).map(f => ({ lab: acadLab(f.tm.d.c), lev: f.tm.l !== null ? bVal(f.tm.d.c, f.tm.l) : null, eff: L('OR cumulé', 'cumulative OR'), est: f.est, lo: f.lo, hi: f.hi, p: f.p, what: L(`niveau de ${yLab()}`, `level of ${yLab()}`) })) })]; };
+
+  const pts = acadLazy(point);
+  const controls = () => `<div><label><input type="checkbox" class="acMdl" data-k="ordr"${on() ? ' checked' : ''}> ${L(`Régression ordinale (cotes proportionnelles) pour ${QQ(yLab())}, variable à ${lvY.length} niveaux ordonnés`, `Ordinal regression (proportional odds) for ${QQ(yLab())}, a variable with ${lvY.length} ordered levels`)}</label></div>`;
+  const methods = () => { const C = calc(); if (!C || C.empty) return [];
+    return [L(`La variable ${QQ(yLab())}, à ${C.K} niveaux ordonnés, a été analysée par une régression logistique ordinale à cotes proportionnelles (McCullagh, 1980), donnant des rapports de cotes cumulés ajustés avec leur IC de Wald à 95 %, sur les observations complètes ; l'hypothèse des cotes proportionnelles a été vérifiée en comparant les régressions logistiques binaires successives (${QQ(yLab())} au moins égal à chaque niveau) et par le test de Brant (1990), global et par variable.`,
+      `The variable ${QQ(yLab())}, with ${C.K} ordered levels, was analysed by proportional-odds ordinal logistic regression (McCullagh, 1980), giving adjusted cumulative odds ratios with 95% Wald CIs, on complete observations; the proportional-odds assumption was checked by comparing the successive binary logistic regressions (${QQ(yLab())} at least at each level) and with the Brant test (1990), global and per variable.`)]; };
+  const refs = () => { const C = calc(); return C && !C.empty ? ['mccullagh', 'brant'] : []; };
+  return { src: [{ lazy: pts }], controls, methods, refs, points: pts }; }
 /* ===================== PAGES MÉTHODES ET À PROPOS ===================== */
 const REFS = [
  'Agresti A. Categorical data analysis. 3rd ed. Hoboken (NJ): Wiley; 2013.',
@@ -5746,6 +5933,10 @@ const REFS = [
  'Koo TK, Li MY. A guideline of selecting and reporting intraclass correlation coefficients for reliability research. J Chiropr Med. 2016;15(2):155-163.',
  'Bland JM, Altman DG. Statistical methods for assessing agreement between two methods of clinical measurement. Lancet. 1986;1(8476):307-310.',
  'Bland JM, Altman DG. Measuring agreement in method comparison studies. Stat Methods Med Res. 1999;8(2):135-160.',
+ // 4.4, étape B3b : régression ordinale et discussion (vérifiées sur Crossref et PubMed, décembre 2026)
+ 'McCullagh P. Regression models for ordinal data. J R Stat Soc Series B Stat Methodol. 1980;42(2):109-127.',
+ 'Brant R. Assessing proportionality in the proportional odds model for ordinal logistic regression. Biometrics. 1990;46(4):1171-1178.',
+ 'Hoenig JM, Heisey DM. The abuse of power: the pervasive fallacy of power calculations for data analysis. Am Stat. 2001;55(1):19-24.',
 ];
 function renderMethods() {
   const fr = LANG === 'fr';

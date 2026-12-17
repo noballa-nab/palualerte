@@ -110,5 +110,10 @@ const I = A.ineq([40, 33, 27, 20, 12].map((v, k) => ({ Value: v, CharacteristicO
   R.b3a = { tC: tC.flat(), mc: [mc1.stat, mc1.pChi, mc1.pEx], sm2: [sm2.stat, sm2.p], tN: tN.flat(), sm3: [sm3.stat, sm3.df, sm3.p], t40: c40[0].flat(), mc40: [c40[1].m, c40[1].pEx, c40[1].pChi],
     pt: [pt.n, pt.md, pt.sd, pt.t, pt.df, pt.p, pt.lo, pt.hi, pt.dz], ws: [ws.V, ws.n, ws.z, ws.p, ws.r], wa: [wAt.V, wAt.n, wAt.z, wAt.p, wAt.r],
     tT: tT.flat(), kT: kv(kT), tK: tK.flat(), kS: kv(kS), kW: kv(kW), icc: [ic.n, ic.MSR, ic.MSC, ic.MSE, ic.A.icc, ic.A.lo, ic.A.hi, ic.C.icc, ic.C.lo, ic.C.hi],
-    ba: [ba.n, ba.bias, ba.sd, ...ba.biasCI, ba.lo, ba.hi, ...ba.loCI, ...ba.hiCI, ba.slope, ba.pSlope] }; }
+    ba: [ba.n, ba.bias, ba.sd, ...ba.biasCI, ba.lo, ba.hi, ...ba.loCI, ...ba.hiCI, ba.slope, ba.pSlope] };
+  // Étape B3b : régression ordinale à cotes proportionnelles (polrFit) et test de Brant (brantTest), satisfaction à 5 niveaux
+  const odL = fs.readFileSync(D('donnees_ordinales_fictives.csv'), 'utf8').trim().split(/\r?\n/).slice(1).map(l => l.split(';')), SATo = ['Pas du tout satisfaite', 'Peu satisfaite', 'Moyennement satisfaite', 'Satisfaite', 'Très satisfaite'];
+  const odC = odL.filter(r => r[1] !== '' && SATo.includes(r[4])), Xo = odC.map(r => [r[2] === 'Urbain' ? 1 : 0, +r[1], r[3] === 'Bon' ? 1 : 0]), yo = odC.map(r => SATo.indexOf(r[4]));
+  const po = ctx.polrFit(Xo, yo, 5), br = ctx.brantTest(Xo, yo, 5, [[0], [1], [2]]);
+  R.b3b = { n: po.n, orCI: po.beta.map((b, m) => [Math.exp(b), Math.exp(po.lo[m]), Math.exp(po.hi[m])]).flat(), beta: po.beta, se: po.se, theta: po.theta, seTheta: po.seTheta, ll: po.ll, conv: po.conv, brOmni: [br.omni.stat, br.omni.df, br.omni.p], brVars: br.vars.map(v => [v.stat, v.df, v.p]).flat(), cut: br.cut.map(c => c.beta).flat() }; }
 fs.writeFileSync(D('resultats_js.json'), JSON.stringify(R, null, 1)); console.log('Calculs JavaScript terminés : resultats_js.json. Lancez maintenant : Rscript verifier_contre_R.R');

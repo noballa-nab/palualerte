@@ -332,3 +332,54 @@ function blandAltman(a, b) { const d = a.map((x, i) => x - b[i]), m = a.map((x, 
   const seB = s / Math.sqrt(n), seL = s * Math.sqrt(3 / n), lo = bias - z95 * s, hi = bias + z95 * s, mm = mean(m);
   const sxx = m.reduce((t, v) => t + (v - mm) ** 2, 0), slope = m.reduce((t, v, i) => t + (v - mm) * (d[i] - bias), 0) / sxx, rss = d.reduce((t, v, i) => t + (v - bias - slope * (m[i] - mm)) ** 2, 0), seS = Math.sqrt(rss / (n - 2) / sxx);
   return { n, bias, sd: s, biasCI: [bias - q * seB, bias + q * seB], lo, hi, loCI: [lo - q * seL, lo + q * seL], hiCI: [hi - q * seL, hi + q * seL], slope, pSlope: tSf2(slope / seS, n - 2), d, m }; }
+
+/* ---------- 4.4, étape B3b : régression logistique ordinale à cotes proportionnelles (McCullagh, 1980) et test de Brant (1990) ----------
+   Paramétrage de MASS::polr : logit P(Y ≤ j) = θ_j − x'β (j = 1…K−1) ; exp(β) = rapport de cotes d'être dans un niveau plus élevé.
+   Maximum de vraisemblance par Newton-Raphson, gradient et hessienne analytiques ; variance = inverse de l'information observée. */
+function polrFit(X, y, K) { // X : n × p (sans constante) ; y : codes 0…K−1
+  const n = y.length, p = X.length ? X[0].length : 0, J = K - 1, q = J + p, F = z => 1 / (1 + Math.exp(-z)), cnt = new Array(K).fill(0); y.forEach(v => cnt[v]++);
+  let par = [], c = 0; for (let j = 0; j < J; j++) { c += cnt[j]; const pc = Math.min(Math.max(c / n, 1e-4), 1 - 1e-4); par.push(Math.log(pc / (1 - pc))); } for (let m = 0; m < p; m++) par.push(0);
+  const ev = (th, D) => { let ll = 0; const g = D ? new Array(q).fill(0) : null, H = D ? Array.from({ length: q }, () => new Array(q).fill(0)) : null;
+    for (let j = 1; j < J; j++) if (!(th[j] > th[j - 1])) return { ll: -Infinity };
+    for (let i = 0; i < n; i++) { const x = X[i], k = y[i]; let eta = 0; for (let m = 0; m < p; m++) eta += th[J + m] * x[m];
+      const Fa = k < J ? F(th[k] - eta) : 1, Fb = k > 0 ? F(th[k - 1] - eta) : 0, fa = Fa * (1 - Fa), fb = Fb * (1 - Fb), pr = Fa - Fb; if (!(pr > 0)) return { ll: -Infinity };
+      ll += Math.log(pr); if (!D) continue;
+      const da = fa * (1 - 2 * Fa), db = fb * (1 - 2 * Fb), gp = new Array(q).fill(0), d2 = Array.from({ length: q }, () => null);
+      if (k < J) gp[k] = fa; if (k > 0) gp[k - 1] = -fb; for (let m = 0; m < p; m++) gp[J + m] = -x[m] * (fa - fb);
+      for (let a = 0; a < q; a++) { if (!gp[a]) continue; g[a] += gp[a] / pr; }
+      // dérivées secondes de la probabilité de la catégorie observée
+      const add = (a, b, v) => { H[a][b] += v / pr; if (a !== b) H[b][a] += v / pr; };
+      if (k < J) { add(k, k, da); for (let m = 0; m < p; m++) add(k, J + m, -x[m] * da); }
+      if (k > 0) { add(k - 1, k - 1, -db); for (let m = 0; m < p; m++) add(k - 1, J + m, x[m] * db); }
+      for (let m = 0; m < p; m++) for (let l = m; l < p; l++) add(J + m, J + l, x[m] * x[l] * (da - db));
+      for (let a = 0; a < q; a++) { if (!gp[a]) continue; for (let b = 0; b < q; b++) if (gp[b]) H[a][b] -= gp[a] * gp[b] / (pr * pr); } }
+    return { ll, g, H }; };
+  let cur = ev(par, true), it = 0, conv = false;
+  for (; it < 100; it++) { let step; try { const Hi = invert(cur.H); step = Hi.map(r => -r.reduce((s, v, b) => s + v * cur.g[b], 0)); } catch (e) { break; }
+    let t = 1, nx = null, nl = null; for (let h = 0; h < 30; h++) { nx = par.map((v, a) => v + t * step[a]); nl = ev(nx, false); if (nl.ll >= cur.ll - 1e-12) break; t /= 2; }
+    if (!(nl && nl.ll > -Infinity)) break; const mx = Math.max(...step.map(Math.abs)) * t; par = nx; const old = cur.ll; cur = ev(par, true);
+    if (mx < 1e-10 || Math.abs(cur.ll - old) < 1e-13) { conv = true; break; } }
+  let V = null; try { V = invert(cur.H.map(r => r.map(v => -v))); } catch (e) { }
+  const se = V ? V.map((r, a) => Math.sqrt(r[a])) : new Array(q).fill(NaN), beta = par.slice(J), sb = se.slice(J);
+  return { theta: par.slice(0, J), beta, se: sb, seTheta: se.slice(0, J), V, ll: cur.ll, n, K, iter: it, conv,
+    // IC de Wald à 95 % de β (échelle logarithmique), comme confint.default() de R
+    lo: beta.map((b, m) => b - 1.959963984540054 * sb[m]), hi: beta.map((b, m) => b + 1.959963984540054 * sb[m]),
+    z: beta.map((b, m) => b / sb[m]), pval: beta.map((b, m) => 2 * (1 - normCdf(Math.abs(b / sb[m])))) }; }
+
+/* Test de Brant (1990) : régressions logistiques binaires successives (Y > j), covariance jointe de leurs coefficients,
+   test de Wald de l'égalité des pentes d'un seuil à l'autre (global, puis par variable : groups = indices des colonnes de chaque variable). */
+function brantTest(X, y, K, groups) { const n = y.length, p = X[0].length, J = K - 1, X1 = X.map(r => [1].concat(r)), P1 = p + 1;
+  const fits = []; for (let j = 0; j < J; j++) fits.push(glm(X1, y.map(v => v > j ? 1 : 0), 'binomial'));
+  const xtwx = w => { const M = Array.from({ length: P1 }, () => new Array(P1).fill(0)); for (let i = 0; i < n; i++) { const r = X1[i], wi = w(i); if (!wi) continue; for (let a = 0; a < P1; a++) for (let b = 0; b < P1; b++) M[a][b] += wi * r[a] * r[b]; } return M; };
+  const mm = (A, B) => A.map(r => B[0].map((_, b) => r.reduce((s, v, k) => s + v * B[k][b], 0)));
+  const Ai = fits.map(f => invert(xtwx(i => f.mu[i] * (1 - f.mu[i]))));
+  // Covariance jointe des pentes (sans les constantes) : bloc (j, l) = A_j⁻¹ X'W_jl X A_l⁻¹, W_jl = π_l − π_j π_l pour j < l
+  const VV = Array.from({ length: p * J }, () => new Array(p * J).fill(0));
+  for (let j = 0; j < J; j++) for (let l = j; l < J; l++) { const B = j === l ? Ai[j] : mm(mm(Ai[j], xtwx(i => fits[l].mu[i] - fits[j].mu[i] * fits[l].mu[i])), Ai[l]);
+    for (let a = 0; a < p; a++) for (let b = 0; b < p; b++) { VV[j * p + a][l * p + b] = B[a + 1][b + 1]; VV[l * p + b][j * p + a] = B[a + 1][b + 1]; } }
+  const bs = [].concat(...fits.map(f => f.beta.slice(1)));
+  const wald = cols => { const D = []; for (let j = 1; j < J; j++) cols.forEach(m => { const r = new Array(p * J).fill(0); r[m] = 1; r[j * p + m] = -1; D.push(r); });
+    if (!D.length) return { stat: NaN, df: 0, p: NaN }; const d = D.map(r => r.reduce((s, v, k) => s + v * bs[k], 0)), DV = mm(D, VV), S = DV.map(r => D.map(r2 => r.reduce((s, v, k) => s + v * r2[k], 0)));
+    let Si; try { Si = invert(S); } catch (e) { return { stat: NaN, df: D.length, p: NaN }; }
+    const stat = d.reduce((s, v, a) => s + v * Si[a].reduce((t, w, b) => t + w * d[b], 0), 0); return { stat, df: D.length, p: chi2Sf(stat, D.length) }; };
+  return { omni: wald([...Array(p).keys()]), vars: (groups || [...Array(p).keys()].map(m => [m])).map(wald), cut: fits.map(f => ({ beta: f.beta.slice(1), se: f.se.slice(1) })) }; }

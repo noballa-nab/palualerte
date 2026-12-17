@@ -400,12 +400,12 @@ function acadSurvey(o) { // o : { DS, Y, yType, ev, Xs, Wc, Kc, Sc, pw, clu, stv
   if (o.biv) { an.push(() => acadBivMethods(o.biv.procs)); o.biv.refs.forEach(k => refs.add(k)); }
   else if (tl.length) an.push((fr ? `Les associations avec ${aQ(esc(Y.name))} ont été testées par ${andList(tl)}` : `Associations with ${aQ(esc(Y.name))} were tested with ${andList(tl)}`) + (/Welch|Mann|ANOVA|Kruskal/.test(T) ? L(' ; le test non paramétrique a été retenu lorsque la distribution était asymétrique (coefficient d\'asymétrie supérieur à 1 en valeur absolue).', '; the non-parametric test was used when the distribution was skewed (absolute skewness above 1).') : '.'));
   if (o.mdl) an.push(() => o.mdl.methods());
-  // Données appariées et concordance (p32_apparie.js) : phrases présentes seulement si des paires sont déclarées
-  const PRS = typeof acadPairs === 'function' ? acadPairs(o) : null; if (PRS) an.push(() => PRS.methods());
   else if (o.fam) { const mn = { binomial: L('régression logistique (rapports de cotes bruts et ajustés)', 'logistic regression (crude and adjusted odds ratios)'), poisson: L('régression de Poisson, ou binomiale négative en cas de surdispersion (rapports de taux bruts et ajustés)', 'Poisson regression, or negative binomial if overdispersed (crude and adjusted rate ratios)'), gaussian: L('régression linéaire (différences de moyennes brutes et ajustées)', 'linear regression (crude and adjusted mean differences)') }[o.fam];
     an.push(L(`Les facteurs associés ont été estimés par ${mn}, avec leur intervalle de confiance à 95 %, sur les observations complètes.`, `Associated factors were estimated by ${mn}, with 95% confidence intervals, on complete observations.`));
     if (o.fam === 'binomial' && !SVY) { an.push(L('La discrimination du modèle a été mesurée par l\'aire sous la courbe ROC et sa calibration par le test de Hosmer-Lemeshow (Hosmer et al., 2013).', 'Model discrimination was measured by the area under the ROC curve and calibration by the Hosmer-Lemeshow test (Hosmer et al., 2013).')); refs.add('hosmer'); }
     if (SVY) { an.push(L('Les estimations ont été pondérées et leurs variances calculées par linéarisation de Taylor, comme dans le paquet R survey (Lumley, 2004).', 'Estimates were weighted and variances computed by Taylor linearisation, as in the R survey package (Lumley, 2004).')); refs.add('lumley'); } }
+  // Données appariées et concordance (p32_apparie.js) : phrases présentes seulement si des paires sont déclarées
+  const PRS = typeof acadPairs === 'function' ? acadPairs(o) : null; if (PRS) an.push(() => PRS.methods());
   an.push(L('Les données manquantes n\'ont pas été imputées : chaque description porte sur les observations renseignées pour la variable' + (o.fam ? ', et le modèle sur les cas complets.' : '.'), 'Missing data were not imputed: each description uses the observations available for the variable' + (o.fam ? ', and the model uses complete cases.' : '.')));
   if (tl.length || o.fam || o.biv || o.mdl) an.push(L('Le seuil de signification a été fixé à 5 % (tests bilatéraux).', 'The significance level was set at 5% (two-sided tests).'));
   an.push(L('La présentation suit les recommandations STROBE pour les études observationnelles (von Elm et al., 2007).', 'Reporting follows the STROBE recommendations for observational studies (von Elm et al., 2007).')); refs.add('strobe');
@@ -413,11 +413,11 @@ function acadSurvey(o) { // o : { DS, Y, yType, ev, Xs, Wc, Kc, Sc, pw, clu, stv
   const intro = fr ? `L'échantillon comptait ${fmt(DS.n, 0)} observations. Pour chaque variable, la description porte sur les observations renseignées.` : `The sample included ${fmt(DS.n, 0)} observations. Each variable is described on the observations with data.`;
   const results = { title: L('Résultats', 'Results'), role: 'results', blocks: [], _src: [{ h: L('Description de l\'échantillon', 'Description of the sample') }, { p: intro }, { lazy: desc }].concat(o.biv ? o.biv.src : []).concat(o.mdl ? o.mdl.src : []).concat(PRS ? PRS.src : []) };
   // Références qui dépendent des réglages faits dans le rapport (modèle, Mantel-Haenszel, bootstrap)
-  const refFn = () => [].concat(o.mdl ? o.mdl.refs() : [], PRS ? PRS.refs() : [], o.biv && typeof acadBootOn === 'function' && acadBootOn(o.biv.procs) ? ['efron'] : []);
-  return { methods, results, refKeys: [...refs], refFn, vars: all, limits: () => acadLimits(o, SVY) }; }
+  const refFn = () => [].concat(o.mdl ? o.mdl.refs() : [], PRS ? PRS.refs() : [], o.biv && typeof acadBootOn === 'function' && acadBootOn(o.biv.procs) ? ['efron'] : [], acadDiscussion(o, SVY, PRS).ns.length ? ['hoenig'] : []);
+  return { methods, results, refKeys: [...refs], refFn, vars: all, limits: () => acadLimits(o, SVY), discussion: () => acadDiscussionBlocks(acadDiscussion(o, SVY, PRS)) }; }
 
 /* ===== Limites (cahier des charges § 6) : seulement les phrases dont la règle se déclenche, recalculées à chaque affichage ===== */
-function acadLimits(o, SVY) { const { DS, Y } = o, out = [], QQ = s => aQ(esc(s)), lst = a => { const u = [...new Set(a)]; return u.slice(0, 6).map(QQ).join(', ') + (u.length > 6 ? L(' et d\'autres', ' and others') : ''); };
+function acadLimits(o, SVY, noNs) { const { DS, Y } = o, out = [], QQ = s => aQ(esc(s)), lst = a => { const u = [...new Set(a)]; return u.slice(0, 6).map(QQ).join(', ') + (u.length > 6 ? L(' et d\'autres', ' and others') : ''); };
   const B = o.biv && o.biv.stats, R = B ? B.res.filter(r => !r.skip && r.test && Number.isFinite(r.test.p)) : [], st = o.mdl && o.mdl.state ? o.mdl.state() : null, M = st && !st.cur.empty ? st.cur : null;
   // Devis transversal : vocabulaire d'association
   out.push(L('Étude transversale : les associations observées ne permettent pas de conclure à une relation de cause à effet.', 'Cross-sectional study: the associations observed do not establish cause and effect.'));
@@ -437,12 +437,47 @@ function acadLimits(o, SVY) { const { DS, Y } = o, out = [], QQ = s => aQ(esc(s)
   // IC très larges : amplitude > 30 points de % ou rapport borne supérieure / borne inférieure d'un OR > 10 (analyse bivariée et modèle)
   const wide = R.filter(r => (r.rows || []).some(q => q.hi - q.lo > 0.30 || (!q.ref && q.orHi / q.orLo > 10))).map(r => acadLab(r.c));
   if (M && M.main && (M.main.fam === 'binomial' || M.main.fam === 'poisson')) M.terms.forEach((tm, k) => { const se = M.main.fit.se[k + 1]; if (!M.sep.has(k) && Number.isFinite(se) && Math.exp(2 * M.main.q * se) > 10) wide.push(acadLab(tm.d.c)); });
+  const mhC = o.mdl && o.mdl.mh && o.mdl.mh.calc ? o.mdl.mh.calc() : null;
+  if (mhC && !mhC.few) mhC.strata.forEach((q, k) => { const w = mhC.r.woolf[k]; if (!w.ne && w.hi / w.lo > 10) wide.push(`${acadLab(mhC.P.st)} = ${bVal(mhC.P.st, q.s)} (${L('strate de Mantel-Haenszel', 'Mantel-Haenszel stratum')})`); });
   if (wide.length) out.push(L(`Intervalles de confiance très larges pour ${lst(wide)} (amplitude de plus de 30 points de pourcentage, ou borne supérieure de l'OR plus de 10 fois la borne inférieure) : ces estimations sont peu précises.`, `Very wide confidence intervals for ${lst(wide)} (more than 30 percentage points, or an OR upper bound more than 10 times the lower bound): these estimates are imprecise.`));
+  // Régression ordinale : hypothèse des cotes proportionnelles non tenue
+  const oP = o.mdl && o.mdl.ord ? o.mdl.ord.points() : [], bad = oP[0] && oP[0]._poBad;
+  if (bad) out.push(L(`Régression ordinale : l'hypothèse des cotes proportionnelles ne tenait pas${bad[0] === '*' ? '' : ` pour ${lst(bad)}`} ; l'OR cumulé commun résume mal ${bad[0] === '*' || bad.length > 1 ? 'ces effets' : 'cet effet'}, qui change d'un seuil à l'autre.`, `Ordinal regression: the proportional-odds assumption did not hold${bad[0] === '*' ? '' : ` for ${lst(bad)}`}; the common cumulative OR summarises ${bad[0] === '*' || bad.length > 1 ? 'these effects' : 'this effect'} poorly, as it changes from one threshold to the next.`));
   // Résultats non significatifs
-  const ns = R.filter(r => r.test.p >= 0.05); if (ns.length) out.push(L(`L'absence de différence significative pour ${lst(ns.map(r => acadLab(r.c)))} ne prouve pas l'absence d'association (puissance limitée).`, `The absence of a significant difference for ${lst(ns.map(r => acadLab(r.c)))} does not prove the absence of an association (limited power).`));
+  const ns = R.filter(r => r.test.p >= 0.05); if (ns.length && !noNs) out.push(L(`L'absence de différence significative pour ${lst(ns.map(r => acadLab(r.c)))} ne prouve pas l'absence d'association (puissance limitée).`, `The absence of a significant difference for ${lst(ns.map(r => acadLab(r.c)))} does not prove the absence of an association (limited power).`));
   // Plus de 5 tests sur la même question : corrections de Holm ou de Benjamini-Hochberg
   if (R.length > 5) out.push(L(`${R.length} tests bivariés ont porté sur la même variable dépendante : le risque de faux positifs augmente ; une correction de Holm ou de Benjamini-Hochberg peut être appliquée, et les hypothèses définies avant l'analyse doivent être privilégiées.`, `${R.length} bivariate tests addressed the same outcome: the risk of false positives increases; a Holm or Benjamini-Hochberg correction can be applied, and hypotheses set before the analysis should be favoured.`));
   return out; }
+
+/* ===== « Éléments pour la discussion » (cahier des charges § 3 et § 6) : aide non rédigée, recalculée à chaque affichage =====
+   Trois rubriques : limites détectées ; résultats non significatifs avec leur estimation et leur IC (sans puissance observée) ;
+   résultats principaux à comparer avec la littérature (à compléter par l'auteur). */
+function acadDiscussion(o, SVY, PRS) { const sc = aSemi(), QQ = s => aQ(esc(s)), ns = [], lit = [];
+  const est = e => `${e.eff} = ${bF(e.est, 2)}${sc}${L('IC 95 % : ', '95% CI: ')}${bCI(e.lo, e.hi)}${sc}${aP(e.p)}`;
+  const todo = () => acadTodo(L('comparer avec les études publiées sur le même indicateur, dans des populations et des contextes proches ; discuter les raisons d\'un éventuel écart.', 'compare with published studies of the same indicator, in similar populations and settings; discuss the reasons for any difference.'));
+  const cl = L(' : ', ': '), add = (e, tag) => { const lab = QQ(e.lab) + (e.lev ? ` = ${QQ(e.lev)}` : '') + (tag ? ` (${tag})` : ''); if (e.p < 0.05) lit.push(`${lab}${cl}${est(e)}. ${todo()}`); else ns.push(`${lab}${cl}${est(e)}`); };
+  // Modèle multivarié (effets ajustés), sinon analyse bivariée
+  const mP = o.mdl && o.mdl.points ? o.mdl.points() : [], mS = mP[0] && mP[0]._sum;
+  if (mS && mS.length) mS.forEach(e => add(e, L('ajusté', 'adjusted')));
+  else if (o.biv && o.biv.stats) o.biv.stats.res.filter(r => !r.skip && r.test && Number.isFinite(r.test.p)).forEach(r => { const lab = QQ(acadLab(r.c)), q = r.rows && r.rows.length === 2 ? r.rows[1] : null;
+    const e = q && Number.isFinite(q.or) ? `${L('OR brut', 'crude OR')} = ${bF(q.or, 2)}${sc}${L('IC 95 % : ', '95% CI: ')}${bCI(q.orLo, q.orHi)}${sc}${aP(r.test.p)}` : (r.eff ? bEffTxt(r.eff, true) + sc : '') + aP(r.test.p);
+    if (r.test.p < 0.05) lit.push(`${lab}${cl}${e}. ${todo()}`); else ns.push(`${lab}${cl}${e}`); });
+  // Régression ordinale
+  const oP = o.mdl && o.mdl.ord ? o.mdl.ord.points() : [], oS = oP[0] && oP[0]._sum; if (oS) oS.forEach(e => add(e, L('régression ordinale', 'ordinal regression')));
+  // Données appariées : avant-après (changement significatif ou non) et concordance (à comparer aux études de validation)
+  (PRS ? PRS.points() : []).forEach(pt => { const s = pt._pair; if (!s) return;
+    if (s.type === 'conc') lit.push(`${s.titre}${cl}${acadTodo(L('comparer le niveau d\'accord avec celui des études de validation de ces deux sources ou mesures.', 'compare the level of agreement with that of validation studies of these two sources or measurements.'))}`);
+    else if (s.p < 0.05) lit.push(`${s.titre} (${aP(s.p)})${cl}${acadTodo(L('comparer l\'ampleur du changement avec celle d\'interventions ou de suivis comparables.', 'compare the size of the change with that of comparable interventions or follow-ups.'))}`);
+    else if (Number.isFinite(s.p)) ns.push(`${s.titre}${cl}${aP(s.p)}`); });
+  lit.push(L('Cohérence avec les enquêtes nationales et les données de routine du pays : ', 'Consistency with national surveys and routine data for the country: ') + acadTodo(L('à compléter', 'to be completed')),
+    L('Forces de l\'étude (taille, qualité des données, méthode) : ', 'Strengths of the study (size, data quality, methods): ') + acadTodo(L('à compléter', 'to be completed')),
+    L('Conséquences pour la pratique, les programmes ou la recherche : ', 'Implications for practice, programmes or research: ') + acadTodo(L('à compléter', 'to be completed')));
+  return { limits: acadLimits(o, SVY, true), ns, lit }; }
+function acadDiscussionBlocks(D) { const b = [{ p: `<i>${L('Aide à la rédaction, produite automatiquement à partir des résultats : elle signale ce qu\'il faut discuter, mais doit être reformulée et complétée par l\'auteur ; elle ne remplace pas la discussion.', 'Writing aid, produced automatically from the results: it points out what should be discussed, but must be rewritten and completed by the author; it does not replace the discussion.')}</i>` },
+    { p: `<b>${L('Limites détectées', 'Limitations detected')}</b>` }, { ul: D.limits }];
+  if (D.ns.length) b.push({ p: `<b>${L('Résultats non significatifs, à ne pas surinterpréter', 'Non-significant results, not to be over-interpreted')}</b>` }, { ul: D.ns },
+    { p: L('Un résultat non significatif ne prouve pas l\'absence d\'effet : l\'intervalle de confiance indique les effets encore compatibles avec les données, et c\'est lui qu\'il faut discuter. Ne pas calculer de « puissance observée » après coup : elle n\'apporte rien de plus que la valeur p (Hoenig et Heisey, 2001).', 'A non-significant result does not prove the absence of an effect: the confidence interval shows the effects still compatible with the data, and it is what should be discussed. Do not compute an "observed power" after the fact: it adds nothing to the p-value (Hoenig and Heisey, 2001).') });
+  b.push({ p: `<b>${L('Comparaisons à faire avec la littérature', 'Comparisons to make with the literature')}</b>` }, { ul: D.lit }); return b; }
 
 /* ===== Projet d'analyse guidé : Méthodes, description de l'échantillon et échelles ===== */
 function acadProjetParts(o) { // o : { M, D, nat, dictDefs }

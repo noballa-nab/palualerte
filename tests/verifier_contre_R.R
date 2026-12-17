@@ -230,4 +230,27 @@ test("B3a Bland-Altman : biais, ET, IC, limites et leurs IC, pente et p", c(nB, 
 # Format long : la même information, une ligne par personne et par temps, redonne le tableau du format large
 lg3 <- read.csv2("donnees_appariees_long_fictives.csv", encoding = "UTF-8", na.strings = "", colClasses = "character"); wl <- reshape(lg3[, c("id", "temps", "connait_signes")], idvar = "id", timevar = "temps", direction = "wide")
 test("B3a format long remis en format large : même tableau McNemar", as.vector(t(tabQ(wl[["connait_signes.Avant"]], wl[["connait_signes.Après"]], c("Non", "Oui")))), P3$tC, 0.5)
+# Étape B3b : régression ordinale (MASS::polr, optimisation resserrée) et test de Brant recodé à partir des régressions logistiques binaires (glm)
+P4 <- J$b3b; od <- read.csv2("donnees_ordinales_fictives.csv", encoding = "UTF-8", dec = ".", na.strings = "", colClasses = "character")
+SAT <- c("Pas du tout satisfaite", "Peu satisfaite", "Moyennement satisfaite", "Satisfaite", "Très satisfaite"); od <- od[!is.na(od$age) & od$satisfaction %in% SAT, ]
+od$y <- factor(od$satisfaction, levels = SAT, ordered = TRUE); od$urb <- as.numeric(od$zone == "Urbain"); od$age <- as.numeric(od$age); od$bon <- as.numeric(od$accueil == "Bon")
+pm <- MASS::polr(y ~ urb + age + bon, data = od, Hess = TRUE, control = list(reltol = 1e-14, maxit = 1000)); vc <- sqrt(diag(vcov(pm)))
+test("B3b polr : n, β, ζ", c(nrow(od), coef(pm), pm$zeta), c(P4$n, P4$beta, P4$theta), 1e-5)
+test("B3b polr : erreurs types de β et ζ (hessienne)", c(vc[1:3], vc[4:7]), c(P4$se, P4$seTheta), 1e-4)
+ciR <- exp(cbind(coef(pm), confint.default(pm)))
+test("B3b polr : OR cumulés et IC de Wald 95 % = exp(confint.default())", as.vector(t(ciR)), P4$orCI, 1e-4)
+test("B3b polr : log-vraisemblance", as.numeric(logLik(pm)), P4$ll, 1e-6)
+brR <- function(d) { X <- cbind(1, d$urb, d$age, d$bon); yi <- as.integer(d$y) - 1; J <- 4; p <- 3
+  fits <- lapply(0:(J - 1), function(j) glm(as.numeric(yi > j) ~ urb + age + bon, family = binomial, data = d, control = glm.control(epsilon = 1e-14, maxit = 100)))
+  mu <- sapply(fits, fitted); Ai <- lapply(1:J, function(j) solve(t(X) %*% (X * (mu[, j] * (1 - mu[, j]))))); V <- matrix(0, p * J, p * J)
+  for (j in 1:J) for (l in j:J) { B <- if (j == l) Ai[[j]] else Ai[[j]] %*% (t(X) %*% (X * (mu[, l] - mu[, j] * mu[, l]))) %*% Ai[[l]]
+    V[(j - 1) * p + 1:p, (l - 1) * p + 1:p] <- B[-1, -1]; V[(l - 1) * p + 1:p, (j - 1) * p + 1:p] <- t(B[-1, -1]) }
+  bs <- unlist(lapply(fits, function(f) coef(f)[-1]))
+  wd <- function(cols) { D <- do.call(rbind, lapply(2:J, function(j) t(sapply(cols, function(m) { r <- rep(0, p * J); r[m] <- 1; r[(j - 1) * p + m] <- -1; r }))))
+    d <- D %*% bs; s <- as.numeric(t(d) %*% solve(D %*% V %*% t(D)) %*% d); c(s, nrow(D), pchisq(s, nrow(D), lower.tail = FALSE)) }
+  list(omni = wd(1:3), vars = c(wd(1), wd(2), wd(3)), cut = bs) }
+bR <- brR(od)
+test("B3b Brant global : χ², ddl, p", bR$omni, P4$brOmni, 1e-6)
+test("B3b Brant par variable (zone, âge, accueil) : χ², ddl, p", bR$vars, P4$brVars, 1e-6)
+test("B3b logits binaires successifs : pentes (glm)", bR$cut, P4$cut, 1e-6)
 cat(sprintf("\nBilan : %d test(s) réussi(s), %d échec(s).\n", ok, ko))
