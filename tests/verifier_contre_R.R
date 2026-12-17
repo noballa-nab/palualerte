@@ -178,4 +178,56 @@ inEnv <- c(C2$bootMed[2] >= min(env[, 1]) && C2$bootMed[2] <= max(env[, 1]), C2$
 test("BCa, tirages de R : médianes, bornes JS dans l'enveloppe de 20 graines", as.numeric(inEnv), c(1, 1), 0.5)
 cat(sprintf("         (médianes : JS %s / %s ; R sur 20 graines : basse %s à %s, haute %s à %s)\n", round(C2$bootMed[2]), round(C2$bootMed[3]),
   round(min(env[, 1])), round(max(env[, 1])), round(min(env[, 2])), round(max(env[, 2]))))
+
+# Étape B3a : données appariées (McNemar, Stuart-Maxwell recodé, t apparié, Wilcoxon signé) et concordance (Kappa simple et pondéré recodés
+# avec l'erreur type de Fleiss, Cohen et Everitt, PABAK, ICC à partir des carrés moyens d'aov(), Bland-Altman avec mean, sd et qt)
+P3 <- J$b3a; lk3 <- read.csv2("donnees_likert_fictives.csv", encoding = "UTF-8", dec = ".", na.strings = "", colClasses = "character")
+tabQ <- function(a, b, lv) { ok <- a %in% lv & b %in% lv; table(factor(a[ok], lv), factor(b[ok], lv)) }
+numP <- function(a, b) { a <- as.numeric(a); b <- as.numeric(b); ok <- is.finite(a) & is.finite(b); list(a = a[ok], b = b[ok]) }
+smR <- function(t) { k <- nrow(t); n <- rowSums(t); m <- colSums(t); d <- (n - m)[-k]; V <- -(t + base::t(t)); diag(V) <- n + m - 2 * diag(t); V <- V[-k, -k, drop = FALSE]
+  s <- as.numeric(d %*% solve(V) %*% d); c(s, k - 1, pchisq(s, k - 1, lower.tail = FALSE)) }
+NV <- c("Faible", "Moyen", "Élevé"); tC <- tabQ(lk3$connait_signes_avant, lk3$connait_signes_apres, c("Non", "Oui")); mR <- mcnemar.test(tC)
+test("B3a McNemar : tableau avant × après", as.vector(t(tC)), P3$tC, 0.5)
+test("B3a McNemar : khi-deux corrigé, p, p exact (binom.test)", c(mR$statistic, mR$p.value, binom.test(tC[1, 2], tC[1, 2] + tC[2, 1])$p.value), P3$mc, 1e-9)
+test("B3a Stuart-Maxwell, k = 2 = McNemar sans correction", c(mcnemar.test(tC, correct = FALSE)$statistic, mcnemar.test(tC, correct = FALSE)$p.value), P3$sm2, 1e-9)
+tN <- tabQ(lk3$niveau_connaissance_avant, lk3$niveau_connaissance_apres, NV)
+test("B3a Stuart-Maxwell 3 × 3 (recodé) : statistique, ddl, p", smR(tN), P3$sm3, 1e-9)
+c40 <- lk3[1:40, ]; t40 <- tabQ(c40$connait_signes_avant, c40$connait_signes_apres, c("Non", "Oui"))
+test("B3a McNemar exact (40 premières lignes) : b + c, p exact, p khi-deux", c(t40[1, 2] + t40[2, 1], binom.test(t40[1, 2], t40[1, 2] + t40[2, 1])$p.value, mcnemar.test(t40)$p.value), P3$mc40, 1e-9)
+sc <- numP(lk3$score_avant, lk3$score_apres); tt <- t.test(sc$b, sc$a, paired = TRUE); dd <- sc$b - sc$a
+test("B3a t apparié : n, moyenne, ET, t, ddl, p, IC, dz", c(length(dd), mean(dd), sd(dd), tt$statistic, tt$parameter, tt$p.value, tt$conf.int, mean(dd) / sd(dd)), P3$pt, 1e-9)
+# |z| tiré de la valeur p de R ; si p est trop petite pour être représentée (0), |z| est recalculé à partir du V de R (correction de continuité et des ex aequo)
+wsR <- function(a, b) { w <- wilcox.test(b, a, paired = TRUE, exact = FALSE, correct = TRUE); d <- (b - a)[b - a != 0]; n <- length(d); V <- unname(w$statistic)
+  z <- if (w$p.value > 1e-280) qnorm(w$p.value / 2, lower.tail = FALSE) else { nt <- table(rank(abs(d))); (abs(V - n * (n + 1) / 4) - 0.5) / sqrt(n * (n + 1) * (2 * n + 1) / 24 - sum(nt^3 - nt) / 48) }
+  c(V, n, z, w$p.value, z / sqrt(n)) }
+test("B3a Wilcoxon signé (score, ex aequo) : V, n, |z|, p, r", wsR(sc$a, sc$b), abs(P3$ws), 1e-7)
+at <- numP(lk3$attente_min_avant, lk3$attente_min_apres); test("B3a Wilcoxon signé (attente) : V, n, |z|, p, r", wsR(at$a, at$b), abs(P3$wa), 1e-7)
+kapR <- function(t, quad = FALSE) { k <- nrow(t); N <- sum(t); p <- t / N; pr <- rowSums(p); pc <- colSums(p); W <- if (quad) 1 - (outer(1:k, 1:k, "-") / (k - 1))^2 else diag(k)
+  po <- sum(W * p); pe <- sum(W * outer(pr, pc)); ka <- (po - pe) / (1 - pe); wi <- as.vector(W %*% pc); wj <- as.vector(base::t(W) %*% pr)
+  A <- sum(p * (W - outer(wi, wj, "+") * (1 - ka))^2); B <- sum(outer(pr, pc) * (W - outer(wi, wj, "+"))^2)
+  se <- sqrt((A - (ka - pe * (1 - ka))^2) / (N * (1 - pe)^2)); se0 <- sqrt((B - pe^2) / (N * (1 - pe)^2)); z <- ka / se0; ag <- sum(diag(p))
+  c(ka, se, ka - qnorm(0.975) * se, ka + qnorm(0.975) * se, se0, z, 2 * pnorm(-abs(z)), ag, (k * ag - 1) / (k - 1)) }
+tT <- tabQ(lk3$tdr_lecteur_1, lk3$tdr_lecteur_2, c("Négatif", "Positif")); tK <- tabQ(lk3$risque_enqueteur_1, lk3$risque_enqueteur_2, NV)
+test("B3a Kappa : tableaux des deux lecteurs et des deux enquêteurs", c(as.vector(t(tT)), as.vector(t(tK))), c(P3$tT, P3$tK), 0.5)
+test("B3a Kappa simple (TDR) : κ, ET, IC, ET0, z, p, accord, PABAK", kapR(tT), P3$kT, 1e-9)
+test("B3a Kappa simple (risque, 3 modalités)", kapR(tK), P3$kS, 1e-9)
+test("B3a Kappa pondéré quadratique (risque)", kapR(tK, TRUE), P3$kW, 1e-9)
+# Kappa pondéré quadratique = ICC de cohérence des rangs (identité de Fleiss et Cohen, 1973) : contrôle indépendant de l'estimation
+kq <- with(lk3[lk3$risque_enqueteur_1 %in% NV & lk3$risque_enqueteur_2 %in% NV, ], { a <- match(risque_enqueteur_1, NV); b <- match(risque_enqueteur_2, NV); n <- length(a)
+  sa <- sum((a - mean(a))^2) / n; sb <- sum((b - mean(b))^2) / n; 2 * sum((a - mean(a)) * (b - mean(b))) / n / (sa + sb + (mean(a) - mean(b))^2) })
+test("B3a Kappa pondéré quadratique = formule de Fleiss et Cohen (1973)", kq, P3$kW[1], 1e-9)
+iccR <- function(a, b) { n <- length(a); k <- 2; d <- data.frame(y = c(a, b), s = factor(rep(1:n, 2)), r = factor(rep(1:2, each = n)))
+  ms <- summary(aov(y ~ s + r, d))[[1]][["Mean Sq"]]; MSR <- ms[1]; MSC <- ms[2]; MSE <- ms[3]; F0 <- MSR / MSE
+  iC <- (MSR - MSE) / (MSR + (k - 1) * MSE); FL <- F0 / qf(0.975, n - 1, (n - 1) * (k - 1)); FU <- F0 * qf(0.975, (n - 1) * (k - 1), n - 1)
+  iA <- (MSR - MSE) / (MSR + (k - 1) * MSE + k * (MSC - MSE) / n); a2 <- k * iA / (n * (1 - iA)); b2 <- 1 + k * iA * (n - 1) / (n * (1 - iA))
+  v <- (a2 * MSC + b2 * MSE)^2 / ((a2 * MSC)^2 / (k - 1) + (b2 * MSE)^2 / ((n - 1) * (k - 1))); FL2 <- qf(0.975, n - 1, v); FU2 <- qf(0.975, v, n - 1)
+  c(n, MSR, MSC, MSE, iA, n * (MSR - FL2 * MSE) / (FL2 * (k * MSC + (k * n - k - n) * MSE) + n * MSR), n * (FU2 * MSR - MSE) / (k * MSC + (k * n - k - n) * MSE + n * FU2 * MSR),
+    iC, (FL - 1) / (FL + k - 1), (FU - 1) / (FU + k - 1)) }
+pa <- numP(lk3$pas_mmhg_1, lk3$pas_mmhg_2); test("B3a ICC(A,1) et ICC(C,1) avec IC (carrés moyens d'aov, qf)", iccR(pa$a, pa$b), P3$icc, 1e-7)
+dB <- pa$a - pa$b; mB <- (pa$a + pa$b) / 2; nB <- length(dB); sB <- sd(dB); qB <- qt(0.975, nB - 1); lo <- mean(dB) - qnorm(0.975) * sB; hi <- mean(dB) + qnorm(0.975) * sB; seL <- sB * sqrt(3 / nB)
+sl <- summary(lm(dB ~ mB))$coefficients
+test("B3a Bland-Altman : biais, ET, IC, limites et leurs IC, pente et p", c(nB, mean(dB), sB, mean(dB) + c(-1, 1) * qB * sB / sqrt(nB), lo, hi, lo + c(-1, 1) * qB * seL, hi + c(-1, 1) * qB * seL, sl[2, 1], sl[2, 4]), P3$ba, 1e-9)
+# Format long : la même information, une ligne par personne et par temps, redonne le tableau du format large
+lg3 <- read.csv2("donnees_appariees_long_fictives.csv", encoding = "UTF-8", na.strings = "", colClasses = "character"); wl <- reshape(lg3[, c("id", "temps", "connait_signes")], idvar = "id", timevar = "temps", direction = "wide")
+test("B3a format long remis en format large : même tableau McNemar", as.vector(t(tabQ(wl[["connait_signes.Avant"]], wl[["connait_signes.Après"]], c("Non", "Oui")))), P3$tC, 0.5)
 cat(sprintf("\nBilan : %d test(s) réussi(s), %d échec(s).\n", ok, ko))

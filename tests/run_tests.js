@@ -97,5 +97,18 @@ const I = A.ineq([40, 33, 27, 20, 12].map((v, k) => ({ Value: v, CharacteristicO
   const bd = ctx.bootBCa([cU, cR], g => med(g[0]) - med(g[1])), bm = ctx.bootBCa([cf], g => mean(g[0]));
   R.b2b = { exp: [ei.min, ei.lt5, ei.share], t1: t1.flat(2), mh1: mhv(m1), w1: wv(m1), t2: t2.flat(2), mh2: mhv(m2), w2: wv(m2), sl: SL,
     medAll: mci(cf), medRural: mci(cR), med12: mci(a12), a12, mean: [mc.mean, mc.lo, mc.hi], bootMed: [bd.est, bd.lo, bd.hi], bootMean: [bm.est, bm.lo, bm.hi],
-    bootMedZA: [bd.z0, bd.a], bootMeanZA: [bm.z0, bm.a], bootMedT: bd.t, bootMeanT: bm.t }; }
+    bootMedZA: [bd.z0, bd.a], bootMeanZA: [bm.z0, bm.a], bootMedT: bd.t, bootMeanT: bm.t };
+  // Étape B3a : données appariées (McNemar, Stuart-Maxwell, t apparié, Wilcoxon signé) et concordance (Kappa simple et pondéré, PABAK, ICC, Bland-Altman)
+  const lkL = fs.readFileSync(D('donnees_likert_fictives.csv'), 'utf8').trim().split(/\r?\n/), lkH = lkL[0].split(';'), lkR = lkL.slice(1).map(l => l.split(';')), col = n => lkR.map(r => r[lkH.indexOf(n)]);
+  const pairQ = (a, b, lv) => { const A = col(a), B = col(b), ii = A.map((_, i) => i).filter(i => lv.includes(A[i]) && lv.includes(B[i])); return lv.map(x => lv.map(y => ii.filter(i => A[i] === x && B[i] === y).length)); };
+  const pairN = (a, b) => { const A = col(a).map(num), B = col(b).map(num), ii = A.map((_, i) => i).filter(i => Number.isFinite(A[i]) && Number.isFinite(B[i])); return [ii.map(i => A[i]), ii.map(i => B[i])]; };
+  const tC = pairQ('connait_signes_avant', 'connait_signes_apres', ['Non', 'Oui']), mc1 = ctx.mcnemarTest(tC), sm2 = ctx.stuartMaxwell(tC), NIV = ['Faible', 'Moyen', 'Élevé'], tN = pairQ('niveau_connaissance_avant', 'niveau_connaissance_apres', NIV), sm3 = ctx.stuartMaxwell(tN);
+  const c40 = (() => { const A = col('connait_signes_avant').slice(0, 40), B = col('connait_signes_apres').slice(0, 40), ii = A.map((_, i) => i).filter(i => A[i] && B[i]); return [['Non', 'Oui'].map(x => ['Non', 'Oui'].map(y => ii.filter(i => A[i] === x && B[i] === y).length))].map(t => [t, ctx.mcnemarTest(t)])[0]; })();
+  const [sa, sb] = pairN('score_avant', 'score_apres'), pt = ctx.pairedT(sa, sb), ws = ctx.wilcoxonSigned(sa, sb), [atA, atB] = pairN('attente_min_avant', 'attente_min_apres'), wAt = ctx.wilcoxonSigned(atA, atB);
+  const tT = pairQ('tdr_lecteur_1', 'tdr_lecteur_2', ['Négatif', 'Positif']), kT = ctx.cohenKappa(tT), tK = pairQ('risque_enqueteur_1', 'risque_enqueteur_2', NIV), kS = ctx.cohenKappa(tK), kW = ctx.cohenKappa(tK, 'quad');
+  const [p1, p2] = pairN('pas_mmhg_1', 'pas_mmhg_2'), ic = ctx.iccTwoWay(p1, p2), ba = ctx.blandAltman(p1, p2), kv = k => [k.kappa, k.se, k.lo, k.hi, k.se0, k.z, k.p, k.agree, k.pabak];
+  R.b3a = { tC: tC.flat(), mc: [mc1.stat, mc1.pChi, mc1.pEx], sm2: [sm2.stat, sm2.p], tN: tN.flat(), sm3: [sm3.stat, sm3.df, sm3.p], t40: c40[0].flat(), mc40: [c40[1].m, c40[1].pEx, c40[1].pChi],
+    pt: [pt.n, pt.md, pt.sd, pt.t, pt.df, pt.p, pt.lo, pt.hi, pt.dz], ws: [ws.V, ws.n, ws.z, ws.p, ws.r], wa: [wAt.V, wAt.n, wAt.z, wAt.p, wAt.r],
+    tT: tT.flat(), kT: kv(kT), tK: tK.flat(), kS: kv(kS), kW: kv(kW), icc: [ic.n, ic.MSR, ic.MSC, ic.MSE, ic.A.icc, ic.A.lo, ic.A.hi, ic.C.icc, ic.C.lo, ic.C.hi],
+    ba: [ba.n, ba.bias, ba.sd, ...ba.biasCI, ba.lo, ba.hi, ...ba.loCI, ...ba.hiCI, ba.slope, ba.pSlope] }; }
 fs.writeFileSync(D('resultats_js.json'), JSON.stringify(R, null, 1)); console.log('Calculs JavaScript terminés : resultats_js.json. Lancez maintenant : Rscript verifier_contre_R.R');

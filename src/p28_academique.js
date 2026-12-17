@@ -277,6 +277,8 @@ function acadRefresh(rep, early) { if (!rep || !rep.academic) return rep; ACAD_G
       if (sh.fig) out.push({ fig: Object.assign({}, pt.fig, { caption: pt.fig.caption + (src ? '. ' + L('Source : ', 'Source: ') + esc(src) : '') }) });
       if (pt.prudence.length) out.push({ p: `<i>${pt.prudence.join(' ')}</i>` }); };
     s._src.forEach(b => {
+      // Titre conditionnel { hf: () => titre ou rien } : affiché seulement si la partie a un contenu (données appariées…)
+      if (b.hf) { const t = b.hf(); if (!t) return; b = { h: t, level: b.level }; }
       if (b.h !== undefined && !b.point) { if (b.level === 3) k3++; else { k2++; k3 = 0; } out.push({ h: b.h, level: b.level || 2, num: b.level === 3 ? num(k2, k3) : num(k2) }); return; }
       if (b.point) return addPoint(b.point); if (b.lazy) return b.lazy().forEach(addPoint);
       if (b.bf) return (b.bf() || []).forEach(x => x && out.push(x));
@@ -398,6 +400,8 @@ function acadSurvey(o) { // o : { DS, Y, yType, ev, Xs, Wc, Kc, Sc, pw, clu, stv
   if (o.biv) { an.push(() => acadBivMethods(o.biv.procs)); o.biv.refs.forEach(k => refs.add(k)); }
   else if (tl.length) an.push((fr ? `Les associations avec ${aQ(esc(Y.name))} ont été testées par ${andList(tl)}` : `Associations with ${aQ(esc(Y.name))} were tested with ${andList(tl)}`) + (/Welch|Mann|ANOVA|Kruskal/.test(T) ? L(' ; le test non paramétrique a été retenu lorsque la distribution était asymétrique (coefficient d\'asymétrie supérieur à 1 en valeur absolue).', '; the non-parametric test was used when the distribution was skewed (absolute skewness above 1).') : '.'));
   if (o.mdl) an.push(() => o.mdl.methods());
+  // Données appariées et concordance (p32_apparie.js) : phrases présentes seulement si des paires sont déclarées
+  const PRS = typeof acadPairs === 'function' ? acadPairs(o) : null; if (PRS) an.push(() => PRS.methods());
   else if (o.fam) { const mn = { binomial: L('régression logistique (rapports de cotes bruts et ajustés)', 'logistic regression (crude and adjusted odds ratios)'), poisson: L('régression de Poisson, ou binomiale négative en cas de surdispersion (rapports de taux bruts et ajustés)', 'Poisson regression, or negative binomial if overdispersed (crude and adjusted rate ratios)'), gaussian: L('régression linéaire (différences de moyennes brutes et ajustées)', 'linear regression (crude and adjusted mean differences)') }[o.fam];
     an.push(L(`Les facteurs associés ont été estimés par ${mn}, avec leur intervalle de confiance à 95 %, sur les observations complètes.`, `Associated factors were estimated by ${mn}, with 95% confidence intervals, on complete observations.`));
     if (o.fam === 'binomial' && !SVY) { an.push(L('La discrimination du modèle a été mesurée par l\'aire sous la courbe ROC et sa calibration par le test de Hosmer-Lemeshow (Hosmer et al., 2013).', 'Model discrimination was measured by the area under the ROC curve and calibration by the Hosmer-Lemeshow test (Hosmer et al., 2013).')); refs.add('hosmer'); }
@@ -407,9 +411,9 @@ function acadSurvey(o) { // o : { DS, Y, yType, ev, Xs, Wc, Kc, Sc, pw, clu, stv
   an.push(L('La présentation suit les recommandations STROBE pour les études observationnelles (von Elm et al., 2007).', 'Reporting follows the STROBE recommendations for observational studies (von Elm et al., 2007).')); refs.add('strobe');
   const methods = acadMethodsSection({ nat: o.nat, design, pop, dict, analysis: () => acadDescMethods(acadProcs(desc()), SVY).concat(...an.map(x => typeof x === 'function' ? x() : [x])) });
   const intro = fr ? `L'échantillon comptait ${fmt(DS.n, 0)} observations. Pour chaque variable, la description porte sur les observations renseignées.` : `The sample included ${fmt(DS.n, 0)} observations. Each variable is described on the observations with data.`;
-  const results = { title: L('Résultats', 'Results'), role: 'results', blocks: [], _src: [{ h: L('Description de l\'échantillon', 'Description of the sample') }, { p: intro }, { lazy: desc }].concat(o.biv ? o.biv.src : []).concat(o.mdl ? o.mdl.src : []) };
+  const results = { title: L('Résultats', 'Results'), role: 'results', blocks: [], _src: [{ h: L('Description de l\'échantillon', 'Description of the sample') }, { p: intro }, { lazy: desc }].concat(o.biv ? o.biv.src : []).concat(o.mdl ? o.mdl.src : []).concat(PRS ? PRS.src : []) };
   // Références qui dépendent des réglages faits dans le rapport (modèle, Mantel-Haenszel, bootstrap)
-  const refFn = () => [].concat(o.mdl ? o.mdl.refs() : [], o.biv && typeof acadBootOn === 'function' && acadBootOn(o.biv.procs) ? ['efron'] : []);
+  const refFn = () => [].concat(o.mdl ? o.mdl.refs() : [], PRS ? PRS.refs() : [], o.biv && typeof acadBootOn === 'function' && acadBootOn(o.biv.procs) ? ['efron'] : []);
   return { methods, results, refKeys: [...refs], refFn, vars: all, limits: () => acadLimits(o, SVY) }; }
 
 /* ===== Limites (cahier des charges § 6) : seulement les phrases dont la règle se déclenche, recalculées à chaque affichage ===== */

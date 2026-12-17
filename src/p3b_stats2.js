@@ -281,3 +281,54 @@ function sandwich(B, M) { const BM = B.map(r => M[0].map((_, c) => r.reduce((s2,
 function svyDomain(y, pw, cl, st, inD) { let W = 0, S = 0; y.forEach((v, i) => { if (inD[i]) { W += pw[i]; S += pw[i] * v; } }); const p = S / W;
   const Mt = svyMeat(y.map((v, i) => [inD[i] ? pw[i] * (v - p) / W : 0]), cl, st, 1), se = Math.sqrt(Mt.M[0][0]), ix = y.map((_, i) => i).filter(i => inD[i]), df = Math.max(new Set(ix.map(i => (st ? st[i] : '') + '|' + (cl ? cl[i] : i))).size - new Set(ix.map(i => st ? st[i] : '')).size, 1);
   if (p <= 0 || p >= 1) return { p, se, lo: p, hi: p, df }; const l = Math.log(p / (1 - p)), sl = se / (p * (1 - p)), tq = tInv975(df); return { p, se, df, lo: 1 / (1 + Math.exp(-(l - tq * sl))), hi: 1 / (1 + Math.exp(-(l + tq * sl))) }; }
+
+/* ===== 4.4, étape B3a : données appariées et concordance (cahier des charges § 5.8 et 5.9 ; avenant n° 1, § 2.4) ===== */
+// McNemar, tableau 2 × 2 [[a, b], [c, d]] (lignes : première mesure ; colonnes : seconde) : khi-deux avec correction de continuité,
+// comme mcnemar.test de R ; test exact (loi binomiale sur les b + c paires discordantes) quand b + c < 25
+function mcnemarTest(tab) { const b = tab[0][1], c = tab[1][0], m = b + c; if (!m) return { b, c, m, stat: NaN, df: 1, pChi: 1, pEx: 1, exact: true, p: 1 };
+  const stat = (Math.abs(b - c) - 1) ** 2 / m, pChi = chi2Sf(stat, 1), pEx = Math.min(1, 2 * pbinom(Math.min(b, c), m, 0.5));
+  return { b, c, m, stat, df: 1, pChi, pEx, exact: m < 25, p: m < 25 ? pEx : pChi }; }
+// Stuart-Maxwell (tableau carré k × k) : homogénéité des marges ; les modalités absentes des deux marges sont retirées
+function stuartMaxwell(tab0) { const keep = tab0.map((r, i) => r.reduce((s, v) => s + v, 0) + tab0.reduce((s, q) => s + q[i], 0) > 0), ix = keep.map((v, i) => v ? i : -1).filter(i => i >= 0), tab = ix.map(i => ix.map(j => tab0[i][j])), k = tab.length;
+  if (k < 2) return { stat: NaN, df: 0, p: NaN, k };
+  const n = tab.map(r => r.reduce((s, v) => s + v, 0)), m = tab[0].map((_, j) => tab.reduce((s, r) => s + r[j], 0)), d = [], V = [];
+  for (let i = 0; i < k - 1; i++) { d.push(n[i] - m[i]); V.push([]); for (let j = 0; j < k - 1; j++) V[i].push(i === j ? n[i] + m[i] - 2 * tab[i][i] : -(tab[i][j] + tab[j][i])); }
+  let stat = NaN; try { const Vi = invert(V); stat = d.reduce((s, di, i) => s + di * d.reduce((t, dj, j) => t + Vi[i][j] * dj, 0), 0); } catch (e) { }
+  return { stat, df: k - 1, p: Number.isFinite(stat) ? chi2Sf(stat, k - 1) : NaN, k }; }
+// t apparié : différences b − a (seconde mesure moins la première), IC 95 % de la différence moyenne, dz = moyenne / écart-type des différences
+function pairedT(a, b) { const d = a.map((x, i) => b[i] - x), n = d.length, md = mean(d), s = sd(d), se = s / Math.sqrt(n), df = n - 1, t = md / se, q = tInv975(df);
+  return { n, md, sd: s, t, df, p: tSf2(t, df), lo: md - q * se, hi: md + q * se, dz: md / s }; }
+// Wilcoxon signé (différences b − a ; différences nulles retirées) : approximation normale avec correction de continuité et correction
+// pour les ex aequo, comme wilcox.test(b, a, paired = TRUE, exact = FALSE) ; r = |Z| / √n
+function wilcoxonSigned(a, b) { const d0 = a.map((x, i) => b[i] - x), d = d0.filter(v => v !== 0), n = d.length, nz = d0.length - n;
+  if (!n) return { V: 0, n, nz, z: 0, p: 1, r: 0 };
+  const { r, ties } = ranks(d.map(Math.abs)), V = d.reduce((s, v, i) => s + (v > 0 ? r[i] : 0), 0), mu = n * (n + 1) / 4, s2 = n * (n + 1) * (2 * n + 1) / 24 - ties / 48;
+  const z = (V - mu - 0.5 * Math.sign(V - mu)) / Math.sqrt(s2); return { V, n, nz, z, p: Math.min(1, 2 * (1 - normCdf(Math.abs(z)))), r: Math.abs(z) / Math.sqrt(n) }; }
+// Kappa de Cohen (1960), simple ou pondéré quadratique (Cohen, 1968), sur un tableau k × k (lignes : source A ; colonnes : source B) ;
+// erreur type de Fleiss, Cohen et Everitt (1969) ; test de κ = 0 par l'erreur type sous l'hypothèse nulle ;
+// PABAK (Byrt et al., 1993) = (k × accord observé − 1) / (k − 1)
+function cohenKappa(tab, weights) { const k = tab.length, N = tab.flat().reduce((s, v) => s + v, 0), p = tab.map(r => r.map(v => v / N)), z95 = 1.959963984540054;
+  const pr = p.map(r => r.reduce((s, v) => s + v, 0)), pc = p[0].map((_, j) => p.reduce((s, r) => s + r[j], 0));
+  const w = tab.map((_, i) => tab.map((_, j) => weights === 'quad' ? 1 - ((i - j) / (k - 1)) ** 2 : (i === j ? 1 : 0)));
+  let po = 0, pe = 0, agree = 0; for (let i = 0; i < k; i++) { agree += p[i][i]; for (let j = 0; j < k; j++) { po += w[i][j] * p[i][j]; pe += w[i][j] * pr[i] * pc[j]; } }
+  const kap = (po - pe) / (1 - pe), wi = pr.map((_, i) => pc.reduce((s, c, j) => s + c * w[i][j], 0)), wj = pc.map((_, j) => pr.reduce((s, r, i) => s + r * w[i][j], 0));
+  let A = 0, B = 0; for (let i = 0; i < k; i++) for (let j = 0; j < k; j++) { A += p[i][j] * (w[i][j] - (wi[i] + wj[j]) * (1 - kap)) ** 2; B += pr[i] * pc[j] * (w[i][j] - (wi[i] + wj[j])) ** 2; }
+  const se = Math.sqrt(Math.max(0, (A - (kap - pe * (1 - kap)) ** 2) / (N * (1 - pe) ** 2))), se0 = Math.sqrt(Math.max(0, (B - pe * pe) / (N * (1 - pe) ** 2))), zz = kap / se0;
+  return { k, N, po, pe, kappa: kap, se, lo: kap - z95 * se, hi: kap + z95 * se, se0, z: zz, p: 2 * (1 - normCdf(Math.abs(zz))), agree, pabak: (k * agree - 1) / (k - 1), pr, pc, weights: weights || null }; }
+// ICC à deux facteurs pour n sujets mesurés par k = 2 sources (McGraw et Wong, 1996) : ICC(A,1) accord absolu et ICC(C,1) cohérence,
+// IC par la loi F (approximation de Satterthwaite pour ICC(A,1)), à partir des carrés moyens sujets (MSR), sources (MSC) et résiduel (MSE)
+function iccTwoWay(a, b, conf = 0.95) { const n = a.length, k = 2, X = a.map((x, i) => [x, b[i]]), all = X.flat(), gm = mean(all), al = (1 - conf) / 2;
+  const SSR = k * X.reduce((s, r) => s + (mean(r) - gm) ** 2, 0), SSC = n * [0, 1].reduce((s, j) => s + (mean(X.map(r => r[j])) - gm) ** 2, 0), SST = all.reduce((s, v) => s + (v - gm) ** 2, 0);
+  const MSR = SSR / (n - 1), MSC = SSC / (k - 1), MSE = (SST - SSR - SSC) / ((n - 1) * (k - 1)), d1 = n - 1, d2 = (n - 1) * (k - 1), F0 = MSR / MSE;
+  const iC = (MSR - MSE) / (MSR + (k - 1) * MSE), FL = F0 / fQuant(1 - al, d1, d2), FU = F0 * fQuant(1 - al, d2, d1);
+  const iA = (MSR - MSE) / (MSR + (k - 1) * MSE + k * (MSC - MSE) / n), aa = k * iA / (n * (1 - iA)), bb = 1 + k * iA * (n - 1) / (n * (1 - iA));
+  const v = (aa * MSC + bb * MSE) ** 2 / ((aa * MSC) ** 2 / (k - 1) + (bb * MSE) ** 2 / ((n - 1) * (k - 1))), FL2 = fQuant(1 - al, n - 1, v), FU2 = fQuant(1 - al, v, n - 1);
+  return { n, MSR, MSC, MSE, F: F0, df1: d1, df2: d2, p: fSf(F0, d1, d2),
+    C: { icc: iC, lo: (FL - 1) / (FL + k - 1), hi: (FU - 1) / (FU + k - 1) },
+    A: { icc: iA, lo: n * (MSR - FL2 * MSE) / (FL2 * (k * MSC + (k * n - k - n) * MSE) + n * MSR), hi: n * (FU2 * MSR - MSE) / (k * MSC + (k * n - k - n) * MSE + n * FU2 * MSR), v } }; }
+// Bland-Altman (1986 ; 1999) : différences a − b, biais moyen et son IC (loi de Student), limites d'agrément ± 1,96 écart-type et leurs IC
+// (erreur type approchée √(3s²/n)) ; biais proportionnel : pente de la régression des différences sur les moyennes
+function blandAltman(a, b) { const d = a.map((x, i) => x - b[i]), m = a.map((x, i) => (x + b[i]) / 2), n = d.length, bias = mean(d), s = sd(d), q = tInv975(n - 1), z95 = 1.959963984540054;
+  const seB = s / Math.sqrt(n), seL = s * Math.sqrt(3 / n), lo = bias - z95 * s, hi = bias + z95 * s, mm = mean(m);
+  const sxx = m.reduce((t, v) => t + (v - mm) ** 2, 0), slope = m.reduce((t, v, i) => t + (v - mm) * (d[i] - bias), 0) / sxx, rss = d.reduce((t, v, i) => t + (v - bias - slope * (m[i] - mm)) ** 2, 0), seS = Math.sqrt(rss / (n - 2) / sxx);
+  return { n, bias, sd: s, biasCI: [bias - q * seB, bias + q * seB], lo, hi, loCI: [lo - q * seL, lo + q * seL], hiCI: [hi - q * seL, hi + q * seL], slope, pSlope: tSf2(slope / seS, n - 2), d, m }; }

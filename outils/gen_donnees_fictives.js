@@ -41,3 +41,33 @@ const STR = [['< 20 ans', 90, -1.6, 0, 0.30], ['20–34 ans', 220, -1.0, 0.9, 0.
 STR.forEach(([st, n, b0, b1, pe]) => { for (let i = 0; i < n; i++) { const ex = rnd() < pe, ev = rnd() < 1 / (1 + Math.exp(-(b0 + b1 * ex))); mh.push([st, ex ? 'Oui' : 'Non', ev ? 'Oui' : 'Non']); } });
 fs.writeFileSync(path.join(ROOT, 'tests', 'donnees_mh_fictives.csv'), ['classe_age;exposition;evenement'].concat(mh.map(r => r.join(';'))).join('\n') + '\n');
 console.log(`donnees_mh_fictives.csv : ${mh.length} lignes (tests/)`);
+
+/* Étape B3a : enquête fictive avant-après auprès de 300 femmes (quatrième graine : les fichiers précédents restent identiques).
+   Format large : paires de colonnes nommées « _avant/_apres » (données appariées) et « _1/_2 » (deux lecteurs ou deux enquêteurs :
+   concordance) ; échelles de Likert au féminin, question à choix multiple. Format long : mêmes mesures, une ligne par femme et par temps.
+   Effets fixés à l'avance : connaissance des signes de 40 % à 62 % ; score + 2,5 points ; attente (asymétrique) − 15 % ;
+   TDR lus par deux lecteurs (accord élevé, « Négatif » dominant : paradoxe du Kappa) ; risque classé par deux enquêteurs (échelle ordonnée) ;
+   pression artérielle mesurée par deux infirmières (la seconde mesure 3 mmHg de plus en moyenne). */
+s = 20261219;
+const SAT_F = ['Pas du tout satisfaite', 'Peu satisfaite', 'Moyennement satisfaite', 'Satisfaite', 'Très satisfaite'], FREQ = ['Jamais', 'Parfois', 'Souvent', 'Toujours'], NIV = ['Faible', 'Moyen', 'Élevé'];
+const RAIS = [['cout', 0.45], ['distance', 0.35], ['attente', 0.3], ['accueil', 0.15]], lk = [], lg = [];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), shift = (lv, i, p) => lv[clamp(i + (rnd() < p ? 1 : 0) - (rnd() < p / 4 ? 1 : 0), 0, lv.length - 1)];
+for (let i = 1; i <= 300; i++) {
+  const age = Math.round(clamp(28 + 7 * nrm(), 15, 49)), zone = rnd() < 0.55 ? 'Urbain' : 'Rural', sat = pick(SAT_F, [5, 12, 28, 37, 18]), freq = pick(FREQ, [10, 25, 35, 30]);
+  let rs = RAIS.filter(([, p]) => rnd() < p).map(([c]) => c); const rais = rs.join(' ');
+  const cAv = rnd() < 0.40, cAp = cAv ? rnd() < 0.88 : rnd() < 0.45, nAv = pick([0, 1, 2], [45, 38, 17]), nAp = NIV.indexOf(shift(NIV, nAv, 0.45));
+  const base = 10 + 3 * nrm(), sAv = Math.round(clamp(base, 0, 20)), sAp = Math.round(clamp(base + 2.5 + 2 * nrm(), 0, 20));
+  const att = Math.exp(Math.log(45) + 0.6 * nrm()), aAv = Math.round(att), aAp = Math.round(att * Math.exp(-0.16 + 0.25 * nrm()));
+  const tdr = rnd() < 0.14 ? 'Positif' : 'Négatif', t2 = rnd() < 0.94 ? tdr : (tdr === 'Positif' ? 'Négatif' : 'Positif');
+  const rk = pick([0, 1, 2], [40, 40, 20]), r2 = clamp(rk + (rnd() < 0.18 ? (rnd() < 0.5 ? 1 : -1) : 0), 0, 2);
+  const pa = 125 + 15 * nrm(), p1 = Math.round(pa + 4 * nrm()), p2 = Math.round(pa + 3 + 4 * nrm());
+  const id = `F${String(i).padStart(3, '0')}`;
+  lk.push([id, age, zone, miss(sat, 0.03), freq, miss(rais, 0.02), cAv ? 'Oui' : 'Non', miss(cAp ? 'Oui' : 'Non', 0.03), NIV[nAv], NIV[nAp], sAv, miss(sAp, 0.03), aAv, aAp, tdr, miss(t2, 0.02), NIV[rk], NIV[r2], p1, miss(p2, 0.03)]);
+  const r = lk[lk.length - 1]; lg.push([id, 'Avant', r[6], r[8], r[10], r[12]], [id, 'Après', r[7], r[9], r[11], r[13]]);
+}
+const headL = ['id', 'age', 'zone', 'satisfaction', 'frequence_moustiquaire', 'raisons_absence', 'connait_signes_avant', 'connait_signes_apres', 'niveau_connaissance_avant', 'niveau_connaissance_apres',
+  'score_avant', 'score_apres', 'attente_min_avant', 'attente_min_apres', 'tdr_lecteur_1', 'tdr_lecteur_2', 'risque_enqueteur_1', 'risque_enqueteur_2', 'pas_mmhg_1', 'pas_mmhg_2'];
+const csvL = [headL.join(';')].concat(lk.map(r => r.join(';'))).join('\n') + '\n', csvG = ['id;temps;connait_signes;niveau_connaissance;score;attente_min'].concat(lg.map(r => r.join(';'))).join('\n') + '\n';
+fs.writeFileSync(path.join(ROOT, 'tests', 'donnees_likert_fictives.csv'), csvL); fs.writeFileSync(path.join(ROOT, 'exemples_de_test', 'exemple_likert_avant_apres_fictif.csv'), csvL);
+fs.writeFileSync(path.join(ROOT, 'tests', 'donnees_appariees_long_fictives.csv'), csvG); fs.writeFileSync(path.join(ROOT, 'exemples_de_test', 'exemple_avant_apres_long_fictif.csv'), csvG);
+console.log(`donnees_likert_fictives.csv : ${lk.length} lignes ; donnees_appariees_long_fictives.csv : ${lg.length} lignes (tests/ et exemples_de_test/)`);

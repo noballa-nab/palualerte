@@ -109,6 +109,21 @@ const REFS = [
  'Breslow NE, Day NE. Statistical methods in cancer research. Volume I: the analysis of case-control studies. Lyon: IARC; 1980. (IARC Scientific Publications, 32).',
  'Efron B. Better bootstrap confidence intervals. J Am Stat Assoc. 1987;82(397):171-185.',
  'Campbell MJ, Gardner MJ. Calculating confidence intervals for some non-parametric analyses. Br Med J (Clin Res Ed). 1988;296(6634):1454-1456.',
+ // 4.4, étape B3a : données appariées et concordance (vérifiées sur Crossref et PubMed, décembre 2026)
+ 'McNemar Q. Note on the sampling error of the difference between correlated proportions or percentages. Psychometrika. 1947;12(2):153-157.',
+ 'Stuart A. A test for homogeneity of the marginal distributions in a two-way classification. Biometrika. 1955;42(3-4):412-416.',
+ 'Maxwell AE. Comparing the classification of subjects by two independent judges. Br J Psychiatry. 1970;116(535):651-655.',
+ 'Wilcoxon F. Individual comparisons by ranking methods. Biometrics Bulletin. 1945;1(6):80-83.',
+ 'Cohen J. A coefficient of agreement for nominal scales. Educ Psychol Meas. 1960;20(1):37-46.',
+ 'Cohen J. Weighted kappa: nominal scale agreement with provision for scaled disagreement or partial credit. Psychol Bull. 1968;70(4):213-220.',
+ 'Fleiss JL, Cohen J, Everitt BS. Large sample standard errors of kappa and weighted kappa. Psychol Bull. 1969;72(5):323-327.',
+ 'Landis JR, Koch GG. The measurement of observer agreement for categorical data. Biometrics. 1977;33(1):159-174.',
+ 'Byrt T, Bishop J, Carlin JB. Bias, prevalence and kappa. J Clin Epidemiol. 1993;46(5):423-429.',
+ 'Feinstein AR, Cicchetti DV. High agreement but low kappa: I. The problems of two paradoxes. J Clin Epidemiol. 1990;43(6):543-549.',
+ 'McGraw KO, Wong SP. Forming inferences about some intraclass correlation coefficients. Psychol Methods. 1996;1(1):30-46.',
+ 'Koo TK, Li MY. A guideline of selecting and reporting intraclass correlation coefficients for reliability research. J Chiropr Med. 2016;15(2):155-163.',
+ 'Bland JM, Altman DG. Statistical methods for assessing agreement between two methods of clinical measurement. Lancet. 1986;1(8476):307-310.',
+ 'Bland JM, Altman DG. Measuring agreement in method comparison studies. Stat Methods Med Res. 1999;8(2):135-160.',
 ];
 function renderMethods() {
   const fr = LANG === 'fr';

@@ -1,0 +1,301 @@
+id;age;zone;satisfaction;frequence_moustiquaire;raisons_absence;connait_signes_avant;connait_signes_apres;niveau_connaissance_avant;niveau_connaissance_apres;score_avant;score_apres;attente_min_avant;attente_min_apres;tdr_lecteur_1;tdr_lecteur_2;risque_enqueteur_1;risque_enqueteur_2;pas_mmhg_1;pas_mmhg_2
+F001;31;Urbain;Très satisfaite;Toujours;distance;Non;Non;Faible;Moyen;12;;70;53;Négatif;Négatif;Moyen;Moyen;104;114
+F002;38;Rural;Satisfaite;Toujours;cout attente;Non;Oui;Faible;Faible;8;10;37;28;Négatif;Négatif;Faible;Faible;128;133
+F003;33;Rural;Satisfaite;Souvent;distance attente;Oui;Non;Moyen;Élevé;8;12;125;85;Positif;Positif;Moyen;Moyen;151;148
+F004;31;Rural;Satisfaite;Toujours;attente;Non;Non;Moyen;Élevé;7;6;62;50;Négatif;Négatif;Faible;Faible;141;143
+F005;30;Rural;Moyennement satisfaite;Parfois;distance;Oui;;Faible;Moyen;10;11;48;53;Négatif;Négatif;Moyen;Moyen;133;147
+F006;41;Urbain;Moyennement satisfaite;Souvent;;Non;Non;Élevé;Élevé;15;20;17;22;Positif;Positif;Faible;Faible;118;125
+F007;23;Urbain;Moyennement satisfaite;Souvent;cout accueil;Non;Non;Faible;Faible;11;12;101;88;Négatif;Négatif;Faible;Faible;148;157
+F008;40;Urbain;Très satisfaite;Toujours;cout distance;Oui;Oui;Faible;Moyen;8;10;98;112;Négatif;Négatif;Faible;Faible;127;122
+F009;16;Urbain;Moyennement satisfaite;Souvent;cout distance attente accueil;Non;Oui;Faible;Faible;12;13;41;35;Négatif;Négatif;Moyen;Moyen;111;119
+F010;36;Urbain;Peu satisfaite;Parfois;distance attente;Non;Non;Faible;Moyen;8;13;53;46;Négatif;Négatif;Moyen;Moyen;124;135
+F011;32;Rural;Moyennement satisfaite;Souvent;cout;Oui;Oui;Élevé;Élevé;9;11;27;23;Négatif;Négatif;Faible;Faible;141;149
+F012;17;Urbain;Satisfaite;Jamais;distance;Oui;Oui;Élevé;Élevé;10;8;32;34;Négatif;;Élevé;Élevé;106;108
+F013;22;Urbain;Satisfaite;Toujours;;Non;Non;Moyen;Moyen;11;10;17;13;Positif;Positif;Élevé;Élevé;110;118
+F014;18;Rural;;Souvent;distance accueil;Non;Oui;Moyen;Élevé;9;12;60;25;Négatif;Négatif;Faible;Faible;133;133
+F015;24;Rural;Moyennement satisfaite;Jamais;distance;Non;Oui;Moyen;Moyen;13;13;31;16;Positif;Positif;Élevé;Élevé;109;102
+F016;19;Rural;Très satisfaite;Toujours;cout;Non;Non;Faible;Faible;11;12;34;29;Négatif;Négatif;Moyen;Moyen;128;128
+F017;24;Urbain;Moyennement satisfaite;Souvent;cout distance;Non;Oui;Faible;Faible;10;12;55;38;Négatif;Négatif;Élevé;Élevé;104;99
+F018;29;Rural;Très satisfaite;Souvent;cout distance;Oui;Oui;Moyen;Élevé;17;19;60;68;Négatif;Négatif;Élevé;Moyen;121;125
+F019;21;Urbain;Peu satisfaite;Parfois;;Non;Oui;Faible;Faible;13;16;20;15;Négatif;Négatif;Élevé;Élevé;108;113
+F020;36;Urbain;Satisfaite;Parfois;cout accueil;Oui;;Élevé;Élevé;10;16;26;21;Positif;Positif;Faible;Faible;142;139
+F021;44;Urbain;Satisfaite;Souvent;cout attente;Non;Non;Moyen;Moyen;5;5;11;11;Négatif;Négatif;Faible;Moyen;133;143
+F022;15;Urbain;Moyennement satisfaite;Toujours;cout;Oui;Oui;Moyen;Élevé;11;13;74;51;Négatif;Négatif;Faible;Faible;104;105
+F023;23;Rural;Satisfaite;Toujours;attente;Non;Oui;Moyen;Élevé;8;11;65;58;Positif;Positif;Moyen;Faible;126;119
+F024;15;Rural;Satisfaite;Parfois;;Non;Oui;Faible;Faible;10;14;35;29;Positif;Positif;Moyen;Moyen;133;133
+F025;38;Urbain;Satisfaite;Toujours;cout attente;Non;Oui;Élevé;Élevé;9;13;52;68;Négatif;Négatif;Élevé;Élevé;136;144
+F026;39;Rural;Satisfaite;Souvent;;Non;Non;Faible;Faible;10;14;37;37;Négatif;Négatif;Faible;Faible;142;142
+F027;35;Urbain;Satisfaite;Souvent;;Non;Non;Élevé;Élevé;12;17;65;50;Négatif;Négatif;Faible;Faible;108;105
+F028;32;Urbain;Moyennement satisfaite;Souvent;distance;Non;Oui;Faible;Faible;12;17;33;19;Négatif;Négatif;Moyen;Élevé;112;108
+F029;27;Urbain;Satisfaite;Souvent;cout attente;Non;Oui;Moyen;Faible;10;14;97;58;Négatif;Négatif;Faible;Faible;106;122
+F030;32;Rural;Moyennement satisfaite;Souvent;cout distance;Non;Oui;Faible;Faible;12;13;73;44;Négatif;Négatif;Moyen;Moyen;112;104
+F031;28;Rural;Satisfaite;Souvent;;Non;Non;Moyen;Élevé;7;10;53;36;Négatif;Négatif;Élevé;Élevé;109;112
+F032;26;Urbain;Moyennement satisfaite;Parfois;cout accueil;Oui;Oui;Faible;Faible;4;7;36;32;Négatif;Négatif;Moyen;Moyen;90;
+F033;28;Urbain;Satisfaite;Parfois;distance;Oui;Non;Élevé;Élevé;7;7;43;46;Négatif;;Faible;Moyen;92;93
+F034;23;Urbain;Très satisfaite;Toujours;distance;Oui;Oui;Élevé;Élevé;10;;47;34;Positif;Positif;Élevé;Élevé;126;132
+F035;21;Rural;Satisfaite;Parfois;distance attente accueil;Oui;Oui;Faible;Moyen;12;15;63;59;Négatif;Négatif;Moyen;Moyen;118;131
+F036;15;Rural;Moyennement satisfaite;Souvent;distance;Non;Oui;Faible;Moyen;11;17;92;61;Négatif;Négatif;Faible;Faible;132;134
+F037;29;Urbain;Moyennement satisfaite;Toujours;;Oui;Oui;Faible;Faible;7;8;31;26;Négatif;Négatif;Élevé;Élevé;120;
+F038;19;Urbain;Moyennement satisfaite;Toujours;distance;Oui;Non;Faible;Faible;7;10;34;22;Négatif;Négatif;Faible;Faible;115;122
+F039;28;Urbain;Satisfaite;Parfois;distance;Non;Non;Faible;Faible;12;14;18;16;Négatif;Positif;Faible;Faible;103;111
+F040;29;Urbain;Moyennement satisfaite;Parfois;;Oui;Oui;Faible;Moyen;12;16;33;34;Positif;Positif;Faible;Faible;123;120
+F041;42;Rural;Satisfaite;Toujours;cout;Non;Non;Faible;Faible;14;17;59;30;Négatif;;Faible;Moyen;118;127
+F042;29;Rural;Peu satisfaite;Jamais;distance attente;Oui;Non;Faible;Moyen;12;17;20;24;Négatif;Négatif;Faible;Faible;129;134
+F043;25;Urbain;Moyennement satisfaite;Souvent;distance;Non;Oui;Moyen;Élevé;9;12;30;24;Négatif;Positif;Moyen;Moyen;132;133
+F044;32;Urbain;Peu satisfaite;Toujours;cout attente;Oui;Oui;Élevé;Élevé;11;13;47;22;Négatif;Négatif;Moyen;Moyen;114;117
+F045;28;Urbain;Satisfaite;Souvent;distance;Non;Non;Moyen;Élevé;4;4;28;29;Négatif;Négatif;Moyen;Moyen;113;118
+F046;25;Urbain;Moyennement satisfaite;Souvent;cout attente;Oui;Oui;Faible;Moyen;11;15;50;40;Négatif;Négatif;Faible;Moyen;108;116
+F047;33;Urbain;Satisfaite;Jamais;cout distance attente accueil;Non;Oui;Faible;Moyen;8;;85;96;Négatif;Négatif;Moyen;Moyen;154;156
+F048;15;Urbain;Moyennement satisfaite;Toujours;distance;Non;Oui;Faible;Moyen;10;13;39;38;Négatif;Négatif;Élevé;Élevé;157;161
+F049;23;Urbain;Satisfaite;Toujours;;Non;Oui;Élevé;Élevé;11;13;38;31;Négatif;Négatif;Faible;Faible;133;132
+F050;23;Rural;Satisfaite;Souvent;;Oui;Oui;Faible;Faible;10;9;30;20;Positif;Positif;Moyen;Élevé;128;126
+F051;25;Urbain;Satisfaite;Souvent;cout;Non;Oui;Faible;Faible;10;13;40;27;Positif;Positif;Faible;Faible;123;127
+F052;29;Urbain;;Parfois;cout attente accueil;Non;Non;Élevé;Élevé;13;16;23;23;Négatif;Négatif;Faible;Faible;137;
+F053;32;Urbain;Satisfaite;Souvent;cout distance;Non;;Faible;Moyen;2;1;17;15;Négatif;Négatif;Élevé;Élevé;113;117
+F054;31;Rural;Peu satisfaite;Souvent;distance;Oui;Oui;Faible;Faible;12;15;36;39;Positif;Positif;Faible;Faible;140;138
+F055;36;Rural;Satisfaite;Souvent;cout distance;Oui;Oui;Moyen;Élevé;12;13;33;26;Négatif;Négatif;Moyen;Élevé;132;136
+F056;34;Rural;Moyennement satisfaite;Toujours;;Non;Oui;Moyen;Moyen;14;19;30;29;Négatif;Négatif;Faible;Faible;127;136
+F057;32;Urbain;Moyennement satisfaite;Jamais;attente;Non;Oui;Élevé;Élevé;13;20;152;106;Négatif;Négatif;Faible;Moyen;104;109
+F058;37;Rural;Satisfaite;Souvent;;Oui;Oui;Faible;Faible;11;11;45;39;Négatif;Négatif;Élevé;Élevé;104;
+F059;23;Urbain;Très satisfaite;Souvent;cout attente;Oui;Oui;Moyen;Faible;8;10;104;167;Négatif;Négatif;Faible;Faible;133;134
+F060;34;Urbain;Satisfaite;Parfois;cout accueil;Non;Non;Faible;Faible;5;13;119;117;Négatif;Négatif;Moyen;Moyen;110;114
+F061;19;Urbain;Pas du tout satisfaite;Toujours;distance;Oui;Oui;Faible;Moyen;15;20;74;65;Négatif;Négatif;Faible;Faible;105;107
+F062;38;Rural;Peu satisfaite;Souvent;cout;Oui;Oui;Faible;Faible;17;18;127;124;Négatif;Négatif;Moyen;Moyen;153;159
+F063;28;Urbain;Très satisfaite;Parfois;cout;Non;Oui;Moyen;Élevé;12;12;26;18;Négatif;Positif;Moyen;Moyen;131;147
+F064;33;Rural;Satisfaite;Parfois;cout distance;Non;Non;Élevé;Élevé;7;8;77;67;Négatif;Positif;Élevé;Élevé;104;117
+F065;19;Urbain;Très satisfaite;Parfois;cout distance;Non;Oui;Faible;Moyen;8;11;56;53;Négatif;Négatif;Élevé;Élevé;139;139
+F066;25;Urbain;Peu satisfaite;Toujours;cout;Non;Non;Moyen;Moyen;9;11;77;70;Négatif;Négatif;Moyen;Moyen;140;141
+F067;25;Urbain;Très satisfaite;Souvent;distance;Non;Non;Moyen;Moyen;6;12;202;111;Négatif;Négatif;Moyen;Moyen;127;137
+F068;28;Rural;Satisfaite;Parfois;cout;Oui;Oui;Faible;Faible;9;13;13;14;Négatif;Négatif;Moyen;Moyen;148;
+F069;35;Rural;Pas du tout satisfaite;Souvent;cout distance;Oui;Oui;Moyen;Moyen;9;10;43;45;Négatif;Négatif;Moyen;Élevé;124;121
+F070;26;Urbain;;Souvent;distance attente;Oui;Oui;Faible;Faible;9;10;98;89;Négatif;Négatif;Moyen;Moyen;129;123
+F071;21;Rural;Moyennement satisfaite;Souvent;cout distance;Oui;Oui;Faible;Moyen;15;18;59;73;Négatif;Négatif;Moyen;Moyen;121;129
+F072;32;Urbain;Pas du tout satisfaite;Parfois;;Non;Non;Moyen;Élevé;14;14;47;53;Négatif;Négatif;Élevé;Élevé;147;143
+F073;23;Urbain;;Souvent;;Oui;Oui;Faible;Faible;10;16;27;21;Négatif;Négatif;Faible;Faible;120;120
+F074;29;Urbain;Satisfaite;Souvent;cout distance attente;Non;Non;Faible;Faible;7;6;79;52;Négatif;Négatif;Faible;Faible;128;130
+F075;26;Urbain;Moyennement satisfaite;Toujours;accueil;Non;Non;Moyen;Élevé;9;15;18;21;Négatif;Négatif;Élevé;Élevé;129;133
+F076;21;Urbain;Satisfaite;Souvent;cout;Oui;Oui;Élevé;Élevé;9;13;34;30;Négatif;Négatif;Moyen;Moyen;119;119
+F077;34;Rural;Satisfaite;Souvent;cout;Non;Oui;Faible;Faible;18;17;41;49;Négatif;Négatif;Moyen;Moyen;102;101
+F078;45;Rural;Peu satisfaite;Toujours;distance;Non;Oui;Faible;Faible;7;9;29;31;Positif;Positif;Moyen;Moyen;132;134
+F079;16;Rural;Très satisfaite;Souvent;cout;Oui;Oui;Faible;Faible;6;9;34;19;Négatif;Négatif;Élevé;Élevé;118;123
+F080;28;Urbain;Satisfaite;Jamais;cout;Non;Non;Moyen;Élevé;9;11;114;112;Négatif;Négatif;Faible;Faible;134;139
+F081;29;Urbain;;Souvent;attente;Non;Oui;Moyen;Moyen;10;15;29;30;Négatif;Négatif;Faible;Faible;123;117
+F082;28;Urbain;Très satisfaite;Jamais;;Oui;Oui;Moyen;Élevé;5;7;32;23;Négatif;Négatif;Moyen;Élevé;136;125
+F083;34;Rural;Satisfaite;Parfois;;Non;Oui;Moyen;Moyen;9;13;34;28;Négatif;Négatif;Moyen;Moyen;98;92
+F084;31;Urbain;Peu satisfaite;Souvent;cout;Non;Oui;Élevé;Élevé;10;10;36;31;Négatif;Négatif;Faible;Faible;128;133
+F085;21;Rural;Moyennement satisfaite;Parfois;cout distance accueil;Non;Non;Élevé;Élevé;6;10;78;71;Négatif;Négatif;Faible;Faible;144;149
+F086;28;Rural;Satisfaite;Parfois;distance;Oui;Oui;Moyen;Élevé;6;6;24;21;Négatif;Négatif;Faible;Faible;120;119
+F087;27;Urbain;Très satisfaite;Toujours;cout attente;Oui;Oui;Faible;Moyen;13;;63;56;Négatif;Négatif;Faible;Faible;129;129
+F088;21;Urbain;Moyennement satisfaite;Jamais;;Oui;Oui;Faible;Moyen;13;12;68;82;Négatif;Positif;Moyen;Moyen;111;114
+F089;30;Urbain;Très satisfaite;Parfois;accueil;Non;Oui;Faible;Moyen;12;15;23;20;Positif;Positif;Élevé;Élevé;140;148
+F090;25;Rural;Moyennement satisfaite;Souvent;distance attente;Non;Non;Faible;Moyen;12;12;70;93;Négatif;Négatif;Moyen;Moyen;107;109
+F091;29;Rural;Satisfaite;Toujours;distance attente;Non;Non;Élevé;Élevé;14;18;49;35;Négatif;Négatif;Faible;Faible;126;134
+F092;34;Urbain;Peu satisfaite;Souvent;distance;Oui;Oui;Faible;Moyen;4;6;184;172;Négatif;Négatif;Faible;Faible;122;128
+F093;19;Rural;Moyennement satisfaite;Toujours;;Non;Non;Élevé;Élevé;3;8;40;31;Négatif;Négatif;Faible;Faible;126;128
+F094;32;Rural;Peu satisfaite;Toujours;cout attente;Non;Oui;Moyen;Moyen;8;9;43;30;Négatif;Négatif;Élevé;Élevé;150;149
+F095;32;Rural;Moyennement satisfaite;Toujours;;Non;Oui;Faible;Faible;10;9;23;14;Négatif;Négatif;Moyen;Moyen;114;117
+F096;30;Rural;Pas du tout satisfaite;Jamais;;Non;Oui;Faible;Moyen;6;8;26;19;Négatif;Négatif;Faible;Faible;125;137
+F097;23;Rural;Moyennement satisfaite;Souvent;distance accueil;Oui;Non;Faible;Moyen;9;10;19;24;Négatif;Négatif;Faible;Faible;142;142
+F098;23;Rural;Peu satisfaite;Souvent;distance;Oui;Oui;Moyen;Moyen;9;12;50;46;Négatif;Négatif;Élevé;Élevé;126;119
+F099;24;Rural;Satisfaite;Toujours;;Non;Non;Faible;Moyen;10;13;68;36;Négatif;Négatif;Moyen;Moyen;131;135
+F100;34;Urbain;Moyennement satisfaite;Souvent;accueil;Non;Non;Faible;Faible;15;17;41;36;Négatif;Négatif;Faible;Faible;136;127
+F101;28;Urbain;Moyennement satisfaite;Souvent;distance;Oui;Non;Moyen;Moyen;10;11;23;20;Négatif;Négatif;Élevé;Élevé;117;117
+F102;26;Urbain;Satisfaite;Toujours;cout;Non;Non;Faible;Faible;8;11;55;57;Négatif;Négatif;Élevé;Élevé;155;152
+F103;42;Urbain;Très satisfaite;Parfois;cout attente;Oui;Oui;Moyen;Moyen;7;9;18;11;Positif;Positif;Élevé;Élevé;128;134
+F104;27;Rural;Peu satisfaite;Toujours;cout distance attente;Non;Non;Moyen;Élevé;13;18;30;37;Positif;Positif;Élevé;Élevé;116;115
+F105;42;Rural;Moyennement satisfaite;Souvent;cout attente;Oui;Oui;Moyen;Moyen;9;11;28;19;Négatif;Négatif;Faible;Faible;183;188
+F106;15;Urbain;;Jamais;distance;Oui;Oui;Faible;Faible;7;10;27;19;Positif;Positif;Faible;Faible;119;125
+F107;25;Urbain;Satisfaite;Souvent;distance accueil;Non;Oui;Moyen;Moyen;7;10;28;24;Positif;Positif;Moyen;Élevé;113;106
+F108;21;Urbain;Pas du tout satisfaite;Souvent;distance attente;Oui;Oui;Élevé;Élevé;13;13;29;18;Négatif;Négatif;Moyen;Élevé;151;158
+F109;32;Urbain;Très satisfaite;Jamais;cout;Non;Non;Faible;Moyen;18;20;38;22;Positif;Positif;Faible;Faible;126;140
+F110;23;Urbain;Très satisfaite;Toujours;cout;Oui;Oui;Moyen;Élevé;14;16;40;59;Négatif;Négatif;Moyen;Élevé;122;123
+F111;27;Urbain;Moyennement satisfaite;Souvent;cout accueil;Oui;Oui;Faible;Moyen;8;9;9;13;Négatif;Négatif;Faible;Faible;144;138
+F112;21;Urbain;Satisfaite;Parfois;cout;Oui;Oui;Faible;Moyen;12;15;33;20;Négatif;Négatif;Moyen;Moyen;135;134
+F113;24;Rural;Satisfaite;Souvent;;Non;Oui;Moyen;Moyen;11;11;42;32;Négatif;Négatif;Élevé;Élevé;138;149
+F114;22;Urbain;Satisfaite;Souvent;;Non;Oui;Élevé;Élevé;8;12;37;45;Négatif;Négatif;Moyen;Moyen;132;132
+F115;25;Urbain;Satisfaite;Parfois;;Non;Oui;Faible;Moyen;9;12;86;75;Négatif;Négatif;Moyen;Moyen;124;125
+F116;25;Rural;Très satisfaite;Toujours;cout distance;Oui;Oui;Faible;Faible;7;7;57;43;Positif;Positif;Faible;Faible;135;138
+F117;26;Rural;Satisfaite;Parfois;cout;Oui;Oui;Faible;Moyen;8;9;42;51;Négatif;Négatif;Faible;Faible;99;112
+F118;41;Rural;Pas du tout satisfaite;Toujours;;Non;Non;Moyen;Moyen;9;12;30;26;Négatif;Négatif;Moyen;Moyen;117;127
+F119;24;Urbain;Satisfaite;Jamais;cout attente;Oui;Oui;Faible;Moyen;10;8;50;40;Négatif;Négatif;Moyen;Moyen;100;114
+F120;42;Rural;Très satisfaite;Parfois;distance;Non;Non;Moyen;Élevé;12;12;84;74;Négatif;Négatif;Moyen;Moyen;103;107
+F121;49;Urbain;Peu satisfaite;Toujours;cout distance attente;Oui;Oui;Faible;Faible;10;13;15;9;Négatif;Négatif;Moyen;Moyen;123;122
+F122;30;Rural;Satisfaite;Souvent;attente;Oui;Oui;Moyen;Moyen;11;13;137;148;Négatif;Négatif;Moyen;Moyen;108;113
+F123;28;Urbain;Satisfaite;Parfois;cout distance accueil;Non;Oui;Faible;Moyen;10;10;26;33;Négatif;Négatif;Faible;Faible;128;138
+F124;33;Rural;Satisfaite;Jamais;cout;Non;Oui;Faible;Faible;8;10;39;30;Négatif;Négatif;Moyen;Moyen;141;134
+F125;31;Urbain;Satisfaite;Souvent;;Oui;Oui;Moyen;Élevé;8;16;42;37;Négatif;Négatif;Moyen;Moyen;139;132
+F126;33;Rural;Satisfaite;Parfois;cout;Non;Non;Moyen;Élevé;15;17;95;96;Négatif;Négatif;Élevé;Élevé;123;118
+F127;29;Urbain;Moyennement satisfaite;Toujours;;Non;Non;Faible;Faible;12;12;62;43;Négatif;Négatif;Élevé;Élevé;114;118
+F128;22;Urbain;Très satisfaite;Parfois;distance;Non;Non;Moyen;Moyen;10;12;40;33;Négatif;Négatif;Moyen;Moyen;90;101
+F129;15;Rural;Moyennement satisfaite;Parfois;;Non;Non;Faible;Faible;10;11;68;52;Négatif;Négatif;Faible;Faible;125;126
+F130;39;Urbain;Moyennement satisfaite;Parfois;cout distance;Non;Oui;Faible;Moyen;15;;46;43;Négatif;Négatif;Faible;Faible;113;119
+F131;15;Rural;Moyennement satisfaite;Toujours;cout accueil;Oui;Oui;Faible;Faible;5;7;48;49;Négatif;Négatif;Moyen;Moyen;127;133
+F132;28;Rural;Satisfaite;Toujours;;Non;Non;Faible;Moyen;8;11;40;31;Positif;Positif;Moyen;Moyen;134;135
+F133;26;Rural;Peu satisfaite;Souvent;cout;Oui;Oui;Faible;Faible;11;12;43;49;Négatif;Négatif;Faible;Faible;115;117
+F134;22;Urbain;Très satisfaite;Parfois;cout distance;Oui;Oui;Moyen;Élevé;13;13;28;21;Négatif;Négatif;Moyen;Moyen;133;131
+F135;34;Urbain;Très satisfaite;Souvent;;Oui;Oui;Faible;Moyen;12;14;48;47;Négatif;Négatif;Moyen;Moyen;138;132
+F136;29;Rural;Satisfaite;Toujours;;Oui;Oui;Moyen;Moyen;14;16;86;99;Positif;Négatif;Moyen;Moyen;110;117
+F137;36;Urbain;Moyennement satisfaite;Toujours;;Oui;Oui;Faible;Moyen;13;17;30;37;Négatif;Négatif;Élevé;Élevé;113;118
+F138;31;Rural;Moyennement satisfaite;Toujours;distance;Non;Oui;Moyen;Élevé;19;20;67;48;Négatif;Négatif;Faible;Faible;106;115
+F139;31;Urbain;Moyennement satisfaite;Parfois;cout distance;Non;Non;Faible;Moyen;15;19;111;111;Positif;Négatif;Élevé;Élevé;131;138
+F140;15;Urbain;Satisfaite;Toujours;accueil;Non;Non;Moyen;Élevé;10;12;36;43;Positif;Positif;Élevé;Élevé;145;147
+F141;26;Urbain;Satisfaite;Souvent;;Non;Non;Moyen;Élevé;10;11;57;56;Négatif;Négatif;Faible;Faible;112;119
+F142;27;Urbain;Satisfaite;Souvent;;Non;Non;Faible;Faible;3;;25;19;Négatif;Négatif;Moyen;Faible;122;126
+F143;31;Rural;Satisfaite;Toujours;cout;Non;Oui;Moyen;Élevé;7;13;46;41;Négatif;Négatif;Faible;Faible;108;113
+F144;31;Rural;Pas du tout satisfaite;Parfois;attente;Oui;Oui;Moyen;Faible;9;11;36;44;Négatif;Négatif;Faible;Faible;117;126
+F145;33;Rural;Très satisfaite;Souvent;;Oui;Oui;Élevé;Élevé;11;14;33;36;Négatif;Négatif;Faible;Faible;117;125
+F146;23;Rural;Peu satisfaite;Jamais;cout attente;Non;Oui;Moyen;Moyen;12;14;58;54;Négatif;Négatif;Faible;Moyen;139;136
+F147;30;Urbain;Pas du tout satisfaite;Toujours;cout;Non;Non;Faible;Faible;12;18;91;57;Négatif;Négatif;Moyen;Moyen;125;127
+F148;39;Urbain;Satisfaite;Toujours;;Non;Oui;Faible;Faible;11;16;38;51;Négatif;Négatif;Élevé;Élevé;115;108
+F149;15;Urbain;Satisfaite;Parfois;cout;Non;Non;Faible;Moyen;8;12;38;30;Négatif;Positif;Moyen;Moyen;126;127
+F150;23;Rural;Peu satisfaite;Toujours;cout distance;Non;Non;Moyen;Moyen;16;16;197;115;Positif;Positif;Moyen;Moyen;130;131
+F151;32;Rural;Satisfaite;Souvent;cout;Oui;Non;Élevé;Élevé;10;12;75;48;Négatif;Négatif;Faible;Faible;112;117
+F152;30;Rural;Très satisfaite;Toujours;distance;Non;Oui;Faible;Faible;8;13;39;27;Positif;Positif;Moyen;Moyen;115;119
+F153;31;Rural;Moyennement satisfaite;Toujours;;Non;Oui;Moyen;Moyen;14;20;63;38;Négatif;Négatif;Élevé;Élevé;164;166
+F154;19;Urbain;;Souvent;cout distance attente;Non;Non;Faible;Faible;13;13;35;37;Négatif;Négatif;Moyen;Moyen;127;114
+F155;27;Rural;Moyennement satisfaite;Jamais;;Non;Non;Élevé;Élevé;12;17;33;45;Négatif;Négatif;Faible;Faible;145;153
+F156;34;Urbain;Très satisfaite;Souvent;attente;Oui;Oui;Élevé;Élevé;8;13;79;65;Négatif;Négatif;Faible;Moyen;143;145
+F157;19;Rural;Satisfaite;Parfois;attente;Oui;Oui;Moyen;Moyen;9;14;74;38;Positif;Positif;Moyen;Moyen;132;127
+F158;35;Rural;Moyennement satisfaite;Souvent;cout;Non;Non;Élevé;Élevé;9;;29;14;Négatif;Négatif;Faible;Moyen;142;143
+F159;23;Rural;Moyennement satisfaite;Toujours;cout distance;Oui;Oui;Moyen;Moyen;9;11;70;67;Négatif;Négatif;Faible;Faible;111;110
+F160;23;Rural;Très satisfaite;Parfois;cout attente;Non;Oui;Faible;Moyen;11;12;73;49;Négatif;Négatif;Élevé;Élevé;136;141
+F161;33;Urbain;Satisfaite;Souvent;cout;Non;Non;Faible;Faible;11;17;27;34;Négatif;Négatif;Moyen;Moyen;105;105
+F162;35;Urbain;Satisfaite;Souvent;cout;Non;;Faible;Faible;11;12;61;46;Négatif;Négatif;Moyen;Moyen;129;126
+F163;31;Urbain;Très satisfaite;Parfois;;Oui;Oui;Moyen;Moyen;5;7;15;11;Négatif;Négatif;Élevé;Élevé;158;
+F164;26;Urbain;Satisfaite;Jamais;distance;Non;Non;Faible;Faible;16;17;107;131;Négatif;Négatif;Moyen;Faible;147;143
+F165;34;Rural;Moyennement satisfaite;Souvent;cout;Non;Oui;Moyen;Moyen;7;8;44;39;Négatif;Négatif;Faible;Faible;138;136
+F166;34;Urbain;Pas du tout satisfaite;Parfois;distance accueil;Non;Non;Faible;Faible;5;7;95;84;Positif;Positif;Faible;Faible;137;138
+F167;45;Urbain;Moyennement satisfaite;Toujours;;Non;Non;Faible;Faible;11;14;36;27;Négatif;Négatif;Moyen;Élevé;134;128
+F168;36;Rural;Satisfaite;Toujours;distance;Oui;Oui;Moyen;Moyen;5;7;135;113;Négatif;Positif;Faible;Faible;126;129
+F169;16;Urbain;Peu satisfaite;Parfois;;Oui;Non;Faible;Moyen;7;9;26;11;Négatif;Négatif;Faible;Faible;143;145
+F170;24;Urbain;Peu satisfaite;Parfois;cout distance;Non;Non;Faible;Faible;10;13;124;87;Négatif;Négatif;Moyen;Moyen;125;128
+F171;30;Rural;Moyennement satisfaite;Toujours;cout;Non;Oui;Moyen;Élevé;14;20;75;64;Négatif;Négatif;Moyen;Moyen;116;119
+F172;28;Urbain;Satisfaite;Toujours;cout distance;Oui;Oui;Élevé;Élevé;17;19;48;25;Négatif;Négatif;Faible;Faible;132;135
+F173;27;Rural;Moyennement satisfaite;Jamais;;Oui;Non;Faible;Moyen;11;16;22;15;Négatif;Négatif;Moyen;Moyen;113;122
+F174;27;Urbain;Très satisfaite;Parfois;attente;Non;Oui;Faible;Moyen;9;11;31;35;Négatif;Négatif;Faible;Moyen;109;121
+F175;23;Urbain;Satisfaite;Souvent;distance;Oui;Oui;Moyen;Moyen;8;13;108;73;Négatif;Négatif;Faible;Faible;108;112
+F176;34;Rural;Moyennement satisfaite;Souvent;cout attente accueil;Non;Oui;Faible;Faible;10;14;105;66;Positif;Positif;Faible;Faible;124;122
+F177;30;Urbain;Moyennement satisfaite;Souvent;attente;Non;Non;Faible;Moyen;10;14;20;20;Négatif;Négatif;Faible;Faible;142;142
+F178;23;Rural;Peu satisfaite;Souvent;attente;Non;Oui;Moyen;Moyen;11;;72;43;Négatif;Négatif;Moyen;Moyen;137;145
+F179;32;Urbain;Moyennement satisfaite;Parfois;cout;Oui;Oui;Faible;Faible;10;9;42;37;Négatif;Négatif;Élevé;Élevé;121;125
+F180;24;Urbain;Moyennement satisfaite;Parfois;;Non;Oui;Moyen;Moyen;15;18;34;23;Négatif;Négatif;Faible;Faible;135;131
+F181;19;Urbain;Moyennement satisfaite;Toujours;;Non;Non;Faible;Faible;6;10;31;16;Négatif;Négatif;Moyen;Moyen;145;153
+F182;34;Urbain;Moyennement satisfaite;Toujours;cout distance;Non;Non;Faible;Faible;13;15;53;56;Négatif;Négatif;Faible;Faible;130;139
+F183;26;Rural;Satisfaite;Toujours;;Oui;Oui;Faible;Faible;14;;31;18;Négatif;Négatif;Moyen;Moyen;140;154
+F184;27;Urbain;Très satisfaite;Parfois;cout distance;Non;Oui;Élevé;Élevé;14;18;112;101;Négatif;Négatif;Élevé;Élevé;119;124
+F185;36;Urbain;Peu satisfaite;Toujours;cout;Non;Oui;Moyen;Élevé;12;12;63;63;Négatif;Négatif;Moyen;Faible;118;132
+F186;20;Urbain;Moyennement satisfaite;Toujours;cout distance;Oui;Oui;Élevé;Moyen;11;17;60;62;Négatif;Négatif;Faible;Faible;134;135
+F187;27;Rural;Moyennement satisfaite;Parfois;cout;Oui;Oui;Faible;Faible;14;16;69;64;Négatif;Négatif;Faible;Faible;144;143
+F188;17;Urbain;Moyennement satisfaite;Jamais;attente;Oui;Oui;Moyen;Élevé;8;11;64;53;Négatif;Négatif;Élevé;Élevé;122;123
+F189;23;Rural;Très satisfaite;Souvent;distance;Non;Non;Faible;Moyen;6;7;34;41;Négatif;Négatif;Élevé;Élevé;127;127
+F190;21;Urbain;Pas du tout satisfaite;Toujours;cout;Non;Non;Faible;Moyen;15;15;49;26;Négatif;Négatif;Élevé;Élevé;139;138
+F191;23;Urbain;Moyennement satisfaite;Souvent;;Non;Oui;Moyen;Moyen;12;16;67;62;Négatif;Négatif;Moyen;Élevé;142;138
+F192;42;Rural;Moyennement satisfaite;Toujours;cout accueil;Oui;Non;Faible;Faible;8;9;39;35;Négatif;Négatif;Moyen;Moyen;139;136
+F193;24;Urbain;Satisfaite;Souvent;;Non;Non;Faible;Faible;15;16;34;29;Positif;Positif;Moyen;Moyen;125;136
+F194;32;Urbain;Peu satisfaite;Souvent;accueil;Oui;Oui;Faible;Faible;10;11;10;8;Négatif;Négatif;Faible;Faible;151;153
+F195;17;Rural;Satisfaite;Souvent;attente;Oui;Oui;Élevé;Élevé;10;8;38;31;Négatif;Négatif;Faible;Faible;134;138
+F196;28;Urbain;Satisfaite;Jamais;;Non;Oui;Moyen;Élevé;9;13;153;117;Négatif;Négatif;Élevé;Élevé;130;149
+F197;15;Urbain;Peu satisfaite;Souvent;accueil;Oui;Oui;Faible;Moyen;7;10;25;15;Négatif;Négatif;Faible;Faible;139;135
+F198;24;Urbain;Satisfaite;Parfois;attente;Non;Non;Faible;Faible;9;11;49;51;Négatif;Négatif;Moyen;Moyen;123;128
+F199;25;Rural;Satisfaite;Souvent;accueil;Non;Oui;Moyen;Élevé;11;13;93;136;Négatif;Négatif;Moyen;Moyen;110;121
+F200;20;Urbain;Satisfaite;Souvent;attente accueil;Non;Non;Faible;Moyen;5;;48;35;Négatif;;Élevé;Élevé;116;122
+F201;40;Rural;Moyennement satisfaite;Toujours;cout;Non;Non;Moyen;Élevé;14;18;40;22;Négatif;Négatif;Faible;Faible;114;110
+F202;34;Rural;Satisfaite;Souvent;distance;Oui;Oui;Élevé;Élevé;10;15;75;56;Positif;Positif;Faible;Faible;124;125
+F203;21;Urbain;Pas du tout satisfaite;Souvent;cout;Non;Non;Moyen;Élevé;5;10;53;47;Négatif;Négatif;Moyen;Moyen;117;131
+F204;23;Rural;Moyennement satisfaite;Toujours;cout distance;Non;Non;Moyen;Élevé;7;12;33;27;Négatif;Négatif;Élevé;Élevé;113;
+F205;17;Urbain;Moyennement satisfaite;Souvent;cout;Oui;Non;Moyen;Élevé;12;15;33;32;Négatif;Négatif;Moyen;Moyen;128;135
+F206;28;Rural;Satisfaite;Parfois;attente;Non;Oui;Moyen;Élevé;2;1;64;55;Négatif;Négatif;Faible;Faible;124;121
+F207;15;Rural;Très satisfaite;Toujours;distance attente accueil;Non;Non;Moyen;Élevé;10;12;108;117;Négatif;Négatif;Faible;Faible;130;142
+F208;33;Rural;Satisfaite;Parfois;cout attente;Non;Non;Faible;Faible;7;;33;26;Négatif;Négatif;Élevé;Élevé;126;126
+F209;31;Urbain;Satisfaite;Souvent;cout attente;Non;Oui;Moyen;Moyen;7;11;30;26;Positif;Positif;Moyen;Moyen;120;131
+F210;33;Rural;Satisfaite;Parfois;cout;Non;Oui;Moyen;Élevé;10;14;49;26;Négatif;Négatif;Faible;Faible;115;124
+F211;26;Rural;Satisfaite;Souvent;;Oui;Oui;Moyen;Moyen;13;17;32;30;Négatif;Négatif;Moyen;Moyen;123;123
+F212;17;Rural;Très satisfaite;Parfois;attente;Non;Non;Élevé;Élevé;6;11;68;55;Négatif;Négatif;Élevé;Élevé;131;139
+F213;20;Rural;Satisfaite;Souvent;distance accueil;Non;Non;Moyen;Moyen;10;13;24;27;Négatif;Négatif;Moyen;Moyen;140;132
+F214;31;Urbain;Moyennement satisfaite;Souvent;cout;Non;Oui;Moyen;Moyen;10;12;43;39;Négatif;Négatif;Faible;Faible;139;144
+F215;29;Urbain;Satisfaite;Toujours;distance attente;Non;Non;Moyen;Élevé;10;;31;25;Négatif;Négatif;Moyen;Moyen;121;126
+F216;30;Rural;Peu satisfaite;Toujours;cout;Non;Non;Faible;Faible;10;14;26;23;Négatif;Négatif;Faible;Faible;136;148
+F217;28;Rural;Moyennement satisfaite;Parfois;cout;Oui;Oui;Faible;Moyen;9;12;38;28;Négatif;Négatif;Moyen;Faible;165;172
+F218;30;Rural;Très satisfaite;Souvent;cout;Non;Non;Faible;Moyen;7;;65;94;Négatif;Négatif;Moyen;Moyen;130;137
+F219;27;Rural;Très satisfaite;Souvent;cout;Oui;Oui;Élevé;Élevé;11;13;83;84;Négatif;Négatif;Faible;Faible;130;135
+F220;32;Urbain;Très satisfaite;Parfois;accueil;Oui;Oui;Faible;Faible;11;12;57;51;Positif;Positif;Moyen;Moyen;125;128
+F221;19;Urbain;Satisfaite;Toujours;;Non;Non;Faible;Moyen;16;15;46;51;Négatif;Négatif;Faible;Faible;150;
+F222;30;Urbain;Pas du tout satisfaite;Toujours;;Oui;Oui;Faible;Faible;6;8;43;43;Négatif;Négatif;Moyen;Moyen;135;140
+F223;22;Urbain;;Toujours;accueil;Oui;Oui;Moyen;Moyen;8;11;39;36;Négatif;Négatif;Faible;Faible;141;136
+F224;15;Urbain;Satisfaite;Souvent;distance;Non;Non;Moyen;Élevé;11;14;36;23;Négatif;Négatif;Moyen;Élevé;123;137
+F225;34;Rural;Très satisfaite;Toujours;cout;Non;;Faible;Moyen;6;7;101;86;Négatif;Négatif;Moyen;Moyen;148;146
+F226;21;Rural;Satisfaite;Toujours;;Oui;Oui;Moyen;Élevé;11;14;90;77;Négatif;Négatif;Faible;Faible;131;132
+F227;28;Rural;Moyennement satisfaite;Jamais;cout;Non;Oui;Moyen;Moyen;10;16;56;56;Négatif;Négatif;Moyen;Faible;120;
+F228;34;Urbain;Moyennement satisfaite;Souvent;cout attente;Oui;Oui;Faible;Moyen;13;16;28;15;Négatif;Négatif;Faible;Faible;112;117
+F229;34;Urbain;Moyennement satisfaite;Souvent;;Non;Non;Moyen;Moyen;13;16;43;40;Négatif;Négatif;Faible;Faible;133;133
+F230;27;Urbain;Moyennement satisfaite;Toujours;cout;Non;Non;Faible;Faible;6;8;39;54;Négatif;Négatif;Faible;Faible;133;140
+F231;35;Urbain;Moyennement satisfaite;Parfois;;Non;Non;Faible;Faible;8;13;36;27;Négatif;Positif;Moyen;Élevé;118;129
+F232;24;Rural;Peu satisfaite;Parfois;cout distance accueil;Non;Oui;Moyen;Élevé;5;9;62;40;Négatif;Négatif;Faible;Faible;142;153
+F233;23;Rural;Satisfaite;Parfois;cout attente;Non;Non;Faible;Faible;11;17;187;235;Négatif;Négatif;Faible;Faible;169;159
+F234;27;Rural;Peu satisfaite;Jamais;distance accueil;Oui;Non;Élevé;Élevé;3;4;25;25;Négatif;Négatif;Élevé;Élevé;101;
+F235;33;Rural;Satisfaite;Souvent;cout distance attente;Oui;Oui;Faible;Faible;13;14;41;35;Négatif;Négatif;Faible;Faible;128;130
+F236;25;Urbain;Très satisfaite;Toujours;;Non;Oui;Faible;Faible;11;13;88;80;Positif;Positif;Moyen;Moyen;124;134
+F237;36;Urbain;Moyennement satisfaite;Parfois;cout attente;Non;Non;Moyen;Moyen;9;;120;138;Positif;Positif;Faible;Faible;133;128
+F238;39;Rural;Satisfaite;Toujours;cout;Oui;Oui;Moyen;Élevé;15;16;67;92;Négatif;Négatif;Élevé;Élevé;117;128
+F239;23;Urbain;Satisfaite;Toujours;;Oui;Oui;Faible;Moyen;14;18;60;37;Positif;Positif;Moyen;Moyen;128;141
+F240;42;Urbain;Satisfaite;Souvent;cout attente;Non;Non;Moyen;Moyen;10;12;10;7;Positif;Positif;Faible;Moyen;122;130
+F241;37;Rural;Peu satisfaite;Toujours;cout;Oui;Oui;Faible;Faible;11;10;49;46;Positif;Positif;Moyen;Faible;135;130
+F242;27;Urbain;Satisfaite;Parfois;accueil;Non;Non;Faible;Faible;4;8;27;32;Négatif;Négatif;Faible;Faible;144;147
+F243;29;Urbain;Très satisfaite;Toujours;;Non;Non;Faible;Faible;6;10;21;15;Négatif;Négatif;Moyen;Moyen;140;161
+F244;37;Urbain;Satisfaite;Parfois;cout distance;Non;Non;Moyen;Moyen;13;15;51;65;Négatif;Négatif;Moyen;Élevé;99;102
+F245;40;Rural;Très satisfaite;Parfois;cout attente;Non;Oui;Faible;Faible;12;14;61;41;Négatif;Négatif;Moyen;Élevé;112;121
+F246;27;Urbain;Moyennement satisfaite;Souvent;cout distance;Non;Non;Faible;Faible;14;19;26;18;Négatif;Négatif;Faible;Faible;131;134
+F247;40;Rural;Moyennement satisfaite;Toujours;cout attente;Oui;Oui;Moyen;Moyen;5;7;29;20;Positif;Positif;Moyen;Moyen;136;138
+F248;20;Urbain;Moyennement satisfaite;Toujours;;Oui;Oui;Faible;Faible;14;18;74;36;Positif;Positif;Élevé;Moyen;152;158
+F249;24;Urbain;Satisfaite;Jamais;distance;Non;Non;Élevé;Élevé;4;9;43;44;Négatif;Négatif;Moyen;Moyen;110;110
+F250;32;Urbain;Moyennement satisfaite;Toujours;cout accueil;Oui;Oui;Moyen;Élevé;10;17;55;29;Négatif;Négatif;Moyen;Moyen;134;138
+F251;32;Urbain;Très satisfaite;Parfois;;Oui;Non;Moyen;Élevé;9;13;36;27;Négatif;Négatif;Moyen;Moyen;120;123
+F252;27;Urbain;Très satisfaite;Toujours;distance;Oui;Oui;Moyen;Moyen;9;11;70;67;Négatif;Négatif;Faible;Moyen;107;103
+F253;29;Rural;Satisfaite;Jamais;distance;Oui;Oui;Moyen;Moyen;13;18;86;73;Négatif;Négatif;Faible;Faible;135;146
+F254;35;Urbain;Moyennement satisfaite;Souvent;attente;Oui;Oui;Moyen;Élevé;14;;23;20;Négatif;Négatif;Faible;Faible;131;129
+F255;19;Rural;Moyennement satisfaite;Souvent;cout distance;Non;Oui;Moyen;Moyen;8;10;48;47;Positif;Positif;Faible;Faible;129;124
+F256;22;Rural;Satisfaite;Toujours;;Non;Non;Moyen;Élevé;8;11;32;25;Négatif;Négatif;Élevé;Élevé;119;131
+F257;25;Rural;Satisfaite;Souvent;;Non;Oui;Faible;Moyen;7;8;16;14;Négatif;Négatif;Moyen;Moyen;117;115
+F258;21;Urbain;Très satisfaite;Souvent;;Non;Oui;Moyen;Moyen;9;15;31;22;Négatif;Négatif;Élevé;Moyen;133;
+F259;36;Urbain;Moyennement satisfaite;Souvent;cout;Non;Non;Moyen;Moyen;7;9;36;36;Négatif;Négatif;Élevé;Élevé;152;150
+F260;16;Rural;Moyennement satisfaite;Parfois;cout distance attente;Non;Non;Faible;Moyen;9;12;31;32;Négatif;Négatif;Faible;Faible;111;121
+F261;23;Rural;Pas du tout satisfaite;Toujours;;Oui;Non;Élevé;Élevé;9;13;49;39;Négatif;Négatif;Faible;Faible;95;95
+F262;20;Urbain;Satisfaite;Jamais;cout attente;Non;Non;Faible;Moyen;10;11;209;159;Positif;Positif;Moyen;Moyen;124;133
+F263;20;Urbain;Satisfaite;Souvent;cout distance;Non;Oui;Élevé;Élevé;9;15;30;24;Négatif;Négatif;Moyen;Moyen;131;137
+F264;37;Rural;Moyennement satisfaite;Souvent;cout;Non;Oui;Faible;Moyen;6;9;24;24;Négatif;Négatif;Moyen;Faible;142;135
+F265;34;Rural;Très satisfaite;Parfois;distance;Oui;Oui;Élevé;Élevé;15;18;18;17;Négatif;Négatif;Élevé;Élevé;150;156
+F266;27;Urbain;Très satisfaite;Parfois;;Non;Oui;Élevé;Élevé;7;9;74;57;Négatif;Négatif;Faible;Faible;114;113
+F267;29;Urbain;Satisfaite;Toujours;cout;Oui;Oui;Faible;Moyen;8;9;21;19;Négatif;Négatif;Faible;Faible;122;123
+F268;35;Rural;Peu satisfaite;Parfois;distance attente accueil;Oui;;Moyen;Moyen;14;19;36;25;Négatif;Positif;Moyen;Moyen;133;139
+F269;23;Rural;Satisfaite;Toujours;attente;Non;Oui;Faible;Faible;6;7;21;18;Positif;Positif;Moyen;Faible;107;125
+F270;15;Rural;Satisfaite;Parfois;cout distance;Non;Non;Moyen;Élevé;13;20;40;25;Négatif;Négatif;Élevé;Élevé;133;142
+F271;17;Urbain;Moyennement satisfaite;Souvent;cout;Non;Non;Faible;Moyen;12;15;52;44;Négatif;Négatif;Faible;Faible;136;132
+F272;19;Urbain;Très satisfaite;Souvent;cout;Non;Non;Faible;Faible;12;17;84;48;Positif;Positif;Élevé;Élevé;127;122
+F273;26;Urbain;Satisfaite;Toujours;;Non;Non;Moyen;Moyen;12;15;33;35;Négatif;Négatif;Moyen;Faible;76;84
+F274;15;Urbain;Moyennement satisfaite;Souvent;cout;Oui;Oui;Faible;Faible;10;14;22;34;Négatif;Négatif;Élevé;Moyen;135;133
+F275;38;Rural;Satisfaite;Toujours;distance;Non;Oui;Moyen;Moyen;14;15;83;89;Négatif;Négatif;Faible;Faible;102;108
+F276;19;Rural;Satisfaite;Toujours;cout distance accueil;Non;Oui;Moyen;Moyen;11;;40;51;Négatif;Négatif;Faible;Faible;132;140
+F277;30;Rural;Très satisfaite;Jamais;cout;Oui;Oui;Moyen;Moyen;8;12;60;59;Négatif;Négatif;Moyen;Moyen;124;123
+F278;42;Urbain;Satisfaite;Souvent;;Oui;Oui;Moyen;Moyen;10;17;50;31;Négatif;Négatif;Élevé;Élevé;144;137
+F279;30;Urbain;Satisfaite;Toujours;cout;Non;Oui;Moyen;Moyen;8;8;65;77;Négatif;Négatif;Faible;Faible;110;124
+F280;38;Rural;Satisfaite;Toujours;;Oui;Oui;Faible;Faible;7;7;111;67;Négatif;Négatif;Élevé;Élevé;121;128
+F281;26;Urbain;Moyennement satisfaite;Souvent;;Non;Oui;Moyen;Moyen;7;9;34;40;Négatif;Négatif;Faible;Faible;96;94
+F282;21;Urbain;Satisfaite;Souvent;attente;Oui;Oui;Élevé;Élevé;9;12;41;34;Négatif;Négatif;Faible;Faible;109;122
+F283;19;Urbain;Très satisfaite;Jamais;cout distance attente;Non;Non;Élevé;Élevé;10;11;42;34;Positif;Positif;Élevé;Élevé;121;124
+F284;17;Rural;Satisfaite;Parfois;cout distance;Non;Oui;Faible;Faible;13;17;27;15;Négatif;Négatif;Faible;Moyen;110;122
+F285;32;Rural;Moyennement satisfaite;Jamais;cout attente;Non;Oui;Élevé;Élevé;9;12;93;76;Négatif;Négatif;Moyen;Élevé;95;104
+F286;28;Rural;Moyennement satisfaite;Parfois;distance;Oui;Oui;Élevé;Élevé;9;7;22;18;Négatif;Négatif;Moyen;Faible;151;158
+F287;38;Urbain;Moyennement satisfaite;Parfois;accueil;Non;;Faible;Faible;8;9;28;39;Négatif;Négatif;Faible;Faible;111;102
+F288;16;Rural;Moyennement satisfaite;Souvent;attente;Non;Non;Faible;Faible;5;9;21;15;Négatif;Négatif;Faible;Faible;128;125
+F289;15;Rural;Très satisfaite;Souvent;distance;Oui;Oui;Moyen;Moyen;12;16;25;23;Négatif;Négatif;Moyen;Moyen;110;122
+F290;33;Urbain;Très satisfaite;Souvent;cout attente;Non;Non;Faible;Faible;10;11;64;42;Négatif;Négatif;Moyen;Moyen;139;142
+F291;30;Urbain;Pas du tout satisfaite;Souvent;cout accueil;Non;Oui;Élevé;Élevé;16;18;35;24;Négatif;Négatif;Moyen;Moyen;150;149
+F292;32;Urbain;Très satisfaite;Souvent;attente;Oui;Oui;Moyen;Moyen;9;15;37;47;Positif;Positif;Moyen;Moyen;144;139
+F293;22;Rural;Peu satisfaite;Toujours;distance attente;Oui;Oui;Faible;Faible;14;19;128;79;Négatif;Négatif;Moyen;Moyen;130;133
+F294;23;Urbain;Moyennement satisfaite;Jamais;cout attente accueil;Non;Oui;Faible;Faible;14;16;98;127;Négatif;Négatif;Moyen;Moyen;157;154
+F295;21;Rural;Satisfaite;Souvent;;Non;Oui;Faible;Faible;4;7;20;19;Négatif;Négatif;Moyen;Moyen;145;151
+F296;35;Urbain;Satisfaite;Toujours;cout distance;Oui;Oui;Faible;Faible;15;19;50;45;Négatif;Négatif;Faible;Faible;143;137
+F297;43;Urbain;Moyennement satisfaite;Souvent;distance accueil;Non;Non;Faible;Moyen;7;10;69;49;Négatif;Négatif;Faible;Faible;132;119
+F298;35;Urbain;Satisfaite;Toujours;cout attente accueil;Non;Oui;Faible;Moyen;14;;28;36;Négatif;Négatif;Faible;Faible;133;141
+F299;39;Rural;Moyennement satisfaite;Souvent;distance;Non;Non;Élevé;Élevé;12;11;82;69;Négatif;Positif;Faible;Faible;126;138
+F300;36;Rural;Satisfaite;Toujours;attente;Non;Non;Moyen;Moyen;13;17;34;25;Négatif;Négatif;Faible;Faible;126;123
