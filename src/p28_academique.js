@@ -410,7 +410,35 @@ function acadSurvey(o) { // o : { DS, Y, yType, ev, Xs, Wc, Kc, Sc, pw, clu, stv
   const results = { title: L('Résultats', 'Results'), role: 'results', blocks: [], _src: [{ h: L('Description de l\'échantillon', 'Description of the sample') }, { p: intro }, { lazy: desc }].concat(o.biv ? o.biv.src : []).concat(o.mdl ? o.mdl.src : []) };
   // Références qui dépendent des réglages faits dans le rapport (modèle, Mantel-Haenszel, bootstrap)
   const refFn = () => [].concat(o.mdl ? o.mdl.refs() : [], o.biv && typeof acadBootOn === 'function' && acadBootOn(o.biv.procs) ? ['efron'] : []);
-  return { methods, results, refKeys: [...refs], refFn, vars: all }; }
+  return { methods, results, refKeys: [...refs], refFn, vars: all, limits: () => acadLimits(o, SVY) }; }
+
+/* ===== Limites (cahier des charges § 6) : seulement les phrases dont la règle se déclenche, recalculées à chaque affichage ===== */
+function acadLimits(o, SVY) { const { DS, Y } = o, out = [], QQ = s => aQ(esc(s)), lst = a => { const u = [...new Set(a)]; return u.slice(0, 6).map(QQ).join(', ') + (u.length > 6 ? L(' et d\'autres', ' and others') : ''); };
+  const B = o.biv && o.biv.stats, R = B ? B.res.filter(r => !r.skip && r.test && Number.isFinite(r.test.p)) : [], st = o.mdl && o.mdl.state ? o.mdl.state() : null, M = st && !st.cur.empty ? st.cur : null;
+  // Devis transversal : vocabulaire d'association
+  out.push(L('Étude transversale : les associations observées ne permettent pas de conclure à une relation de cause à effet.', 'Cross-sectional study: the associations observed do not establish cause and effect.'));
+  // Plus de 5 % de données manquantes sur une variable du modèle (ou de l'analyse, s'il n'y a pas de modèle)
+  const vars = M ? [Y].concat(M.design.map(d => d.c)) : [Y].concat(o.Xs), mp = c => c.raw.filter(v => !aFilled(v)).length / DS.n, hiM = vars.filter(c => mp(c) > 0.05);
+  if (hiM.length) out.push(L(`Plus de 5 % de données manquantes pour ${hiM.map(c => `${QQ(acadLab(c))} (${aPc(mp(c))})`).join(', ')}${M ? ` : le modèle porte sur les cas complets (${fmt(M.n, 0)} observations sur ${fmt(DS.n, 0)})` : ''} ; si ces données ne manquent pas au hasard, les résultats peuvent être biaisés.`,
+    `More than 5% missing data for ${hiM.map(c => `${QQ(acadLab(c))} (${aPc(mp(c))})`).join(', ')}${M ? `: the model uses complete cases (${fmt(M.n, 0)} of ${fmt(DS.n, 0)} observations)` : ''}; if these data are not missing at random, results may be biased.`));
+  // Plan de sondage : pris en compte, ou colonnes qui y ressemblent sans plan déclaré
+  if (SVY) out.push(o.Sc ? L('Le plan de sondage (poids, grappes, strates) a été pris en compte ; une strate ne comptant qu\'une grappe ne contribue pas à la variance.', 'The survey design (weights, clusters, strata) was accounted for; a stratum with a single cluster does not contribute to the variance.')
+    : L('Le plan de sondage a été pris en compte par les poids et les grappes ; aucune strate n\'a été indiquée, ce qui rend les intervalles légèrement conservateurs.', 'Weights and clusters were accounted for; no strata were given, so intervals are slightly conservative.'));
+  else { const dz = DS.cols.filter(c => /^(m|h)?v0(01|05|21|22|23)$|^(poids|weight|wt|ponderation|pond|psu|grappe|cluster)$/i.test(String(c.name).trim()));
+    if (dz.length) out.push(L(`Le fichier contient des colonnes qui ressemblent à un plan de sondage (${lst(dz.map(c => c.name))}) : si les données viennent d'une enquête à plan de sondage complexe (EDS, MICS), il faut déclarer les poids, les grappes et les strates, faute de quoi les intervalles de confiance sont trop étroits.`,
+      `The file contains columns that look like a survey design (${lst(dz.map(c => c.name))}): if the data come from a complex survey (DHS, MICS), weights, clusters and strata must be declared, otherwise confidence intervals are too narrow.`)); }
+  // Effectifs faibles : moins de 30 observations dans un groupe, ou effectif attendu < 5 (test exact)
+  const small = R.filter(r => ['fisher', 'ffh'].includes(r.test.name) || (r.rows || []).some(q => q.n < 30) || (r.groups || []).some(g => g.d.n < 30) || (r.kind === 'num' && B.bin && Math.min(r.g1.n, r.g0.n) < 30));
+  if (small.length) out.push(L(`Effectifs faibles (moins de 30 observations dans un groupe, ou effectif attendu inférieur à 5) pour ${lst(small.map(r => acadLab(r.c)))} : estimations imprécises.`, `Small numbers (fewer than 30 observations in a group, or an expected count below 5) for ${lst(small.map(r => acadLab(r.c)))}: imprecise estimates.`));
+  // IC très larges : amplitude > 30 points de % ou rapport borne supérieure / borne inférieure d'un OR > 10 (analyse bivariée et modèle)
+  const wide = R.filter(r => (r.rows || []).some(q => q.hi - q.lo > 0.30 || (!q.ref && q.orHi / q.orLo > 10))).map(r => acadLab(r.c));
+  if (M && M.main && (M.main.fam === 'binomial' || M.main.fam === 'poisson')) M.terms.forEach((tm, k) => { const se = M.main.fit.se[k + 1]; if (!M.sep.has(k) && Number.isFinite(se) && Math.exp(2 * M.main.q * se) > 10) wide.push(acadLab(tm.d.c)); });
+  if (wide.length) out.push(L(`Intervalles de confiance très larges pour ${lst(wide)} (amplitude de plus de 30 points de pourcentage, ou borne supérieure de l'OR plus de 10 fois la borne inférieure) : ces estimations sont peu précises.`, `Very wide confidence intervals for ${lst(wide)} (more than 30 percentage points, or an OR upper bound more than 10 times the lower bound): these estimates are imprecise.`));
+  // Résultats non significatifs
+  const ns = R.filter(r => r.test.p >= 0.05); if (ns.length) out.push(L(`L'absence de différence significative pour ${lst(ns.map(r => acadLab(r.c)))} ne prouve pas l'absence d'association (puissance limitée).`, `The absence of a significant difference for ${lst(ns.map(r => acadLab(r.c)))} does not prove the absence of an association (limited power).`));
+  // Plus de 5 tests sur la même question : corrections de Holm ou de Benjamini-Hochberg
+  if (R.length > 5) out.push(L(`${R.length} tests bivariés ont porté sur la même variable dépendante : le risque de faux positifs augmente ; une correction de Holm ou de Benjamini-Hochberg peut être appliquée, et les hypothèses définies avant l'analyse doivent être privilégiées.`, `${R.length} bivariate tests addressed the same outcome: the risk of false positives increases; a Holm or Benjamini-Hochberg correction can be applied, and hypotheses set before the analysis should be favoured.`));
+  return out; }
 
 /* ===== Projet d'analyse guidé : Méthodes, description de l'échantillon et échelles ===== */
 function acadProjetParts(o) { // o : { M, D, nat, dictDefs }
