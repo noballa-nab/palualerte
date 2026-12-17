@@ -1,0 +1,441 @@
+classe_age;exposition;evenement
+< 20 ans;Non;Non
+< 20 ans;Oui;Non
+< 20 ans;Oui;Non
+< 20 ans;Oui;Non
+< 20 ans;Non;Non
+< 20 ans;Non;Non
+< 20 ans;Non;Non
+< 20 ans;Non;Non
+< 20 ans;Oui;Non
+< 20 ans;Non;Non
+< 20 ans;Non;Non
+< 20 ans;Oui;Non
+< 20 ans;Non;Non
+< 20 ans;Non;Non
+< 20 ans;Non;Non
+< 20 ans;Non;Oui
+< 20 ans;Non;Non
+< 20 ans;Oui;Non
+< 20 ans;Non;Non
+< 20 ans;Non;Non
+< 20 ans;Oui;Non
+< 20 ans;Non;Non
+< 20 ans;Oui;Non
+< 20 ans;Oui;Non
+< 20 ans;Non;Non
+< 20 ans;Non;Non
+< 20 ans;Non;Non
+< 20 ans;Oui;Oui
+< 20 ans;Oui;Non
+< 20 ans;Non;Non
+< 20 ans;Non;Non
+< 20 ans;Non;Oui
+< 20 ans;Non;Non
+< 20 ans;Non;Oui
+< 20 ans;Non;Non
+< 20 ans;Non;Non
+< 20 ans;Oui;Non
+< 20 ans;Oui;Oui
+< 20 ans;Oui;Non
+< 20 ans;Oui;Non
+< 20 ans;Non;Non
+< 20 ans;Oui;Non
+< 20 ans;Non;Non
+< 20 ans;Non;Non
+< 20 ans;Non;Non
+< 20 ans;Oui;Non
+< 20 ans;Oui;Non
+< 20 ans;Oui;Non
+< 20 ans;Non;Oui
+< 20 ans;Oui;Oui
+< 20 ans;Oui;Non
+< 20 ans;Non;Non
+< 20 ans;Non;Non
+< 20 ans;Oui;Oui
+< 20 ans;Non;Non
+< 20 ans;Oui;Non
+< 20 ans;Non;Non
+< 20 ans;Oui;Non
+< 20 ans;Oui;Non
+< 20 ans;Non;Oui
+< 20 ans;Non;Non
+< 20 ans;Oui;Non
+< 20 ans;Non;Oui
+< 20 ans;Non;Non
+< 20 ans;Non;Non
+< 20 ans;Oui;Non
+< 20 ans;Non;Non
+< 20 ans;Non;Oui
+< 20 ans;Non;Non
+< 20 ans;Non;Non
+< 20 ans;Oui;Non
+< 20 ans;Non;Non
+< 20 ans;Non;Non
+< 20 ans;Non;Non
+< 20 ans;Non;Non
+< 20 ans;Oui;Non
+< 20 ans;Oui;Non
+< 20 ans;Non;Non
+< 20 ans;Oui;Non
+< 20 ans;Non;Non
+< 20 ans;Non;Oui
+< 20 ans;Oui;Non
+< 20 ans;Non;Non
+< 20 ans;Non;Non
+< 20 ans;Oui;Non
+< 20 ans;Oui;Non
+< 20 ans;Non;Non
+< 20 ans;Oui;Non
+< 20 ans;Non;Non
+< 20 ans;Non;Non
+20–34 ans;Non;Non
+20–34 ans;Oui;Non
+20–34 ans;Oui;Oui
+20–34 ans;Oui;Non
+20–34 ans;Oui;Non
+20–34 ans;Oui;Non
+20–34 ans;Non;Non
+20–34 ans;Oui;Oui
+20–34 ans;Non;Non
+20–34 ans;Oui;Non
+20–34 ans;Non;Non
+20–34 ans;Non;Oui
+20–34 ans;Non;Oui
+20–34 ans;Non;Non
+20–34 ans;Oui;Non
+20–34 ans;Non;Oui
+20–34 ans;Non;Non
+20–34 ans;Oui;Non
+20–34 ans;Oui;Oui
+20–34 ans;Oui;Non
+20–34 ans;Oui;Oui
+20–34 ans;Non;Non
+20–34 ans;Non;Non
+20–34 ans;Oui;Non
+20–34 ans;Oui;Non
+20–34 ans;Non;Non
+20–34 ans;Oui;Non
+20–34 ans;Oui;Non
+20–34 ans;Non;Oui
+20–34 ans;Oui;Oui
+20–34 ans;Non;Non
+20–34 ans;Oui;Non
+20–34 ans;Non;Non
+20–34 ans;Oui;Oui
+20–34 ans;Non;Non
+20–34 ans;Non;Non
+20–34 ans;Oui;Non
+20–34 ans;Non;Non
+20–34 ans;Oui;Oui
+20–34 ans;Oui;Non
+20–34 ans;Non;Oui
+20–34 ans;Non;Non
+20–34 ans;Oui;Oui
+20–34 ans;Non;Non
+20–34 ans;Non;Oui
+20–34 ans;Oui;Oui
+20–34 ans;Non;Oui
+20–34 ans;Non;Non
+20–34 ans;Non;Non
+20–34 ans;Non;Non
+20–34 ans;Non;Oui
+20–34 ans;Oui;Non
+20–34 ans;Oui;Oui
+20–34 ans;Non;Non
+20–34 ans;Non;Non
+20–34 ans;Oui;Non
+20–34 ans;Non;Non
+20–34 ans;Non;Non
+20–34 ans;Non;Non
+20–34 ans;Oui;Non
+20–34 ans;Oui;Oui
+20–34 ans;Oui;Non
+20–34 ans;Oui;Oui
+20–34 ans;Oui;Oui
+20–34 ans;Oui;Oui
+20–34 ans;Non;Non
+20–34 ans;Non;Non
+20–34 ans;Non;Non
+20–34 ans;Non;Non
+20–34 ans;Non;Non
+20–34 ans;Oui;Non
+20–34 ans;Non;Non
+20–34 ans;Non;Non
+20–34 ans;Non;Non
+20–34 ans;Oui;Non
+20–34 ans;Oui;Oui
+20–34 ans;Non;Non
+20–34 ans;Oui;Oui
+20–34 ans;Non;Non
+20–34 ans;Oui;Oui
+20–34 ans;Non;Non
+20–34 ans;Non;Non
+20–34 ans;Non;Non
+20–34 ans;Oui;Oui
+20–34 ans;Oui;Oui
+20–34 ans;Oui;Non
+20–34 ans;Oui;Non
+20–34 ans;Non;Non
+20–34 ans;Oui;Non
+20–34 ans;Non;Non
+20–34 ans;Non;Non
+20–34 ans;Oui;Oui
+20–34 ans;Non;Oui
+20–34 ans;Non;Non
+20–34 ans;Oui;Non
+20–34 ans;Oui;Oui
+20–34 ans;Oui;Oui
+20–34 ans;Oui;Non
+20–34 ans;Non;Non
+20–34 ans;Non;Non
+20–34 ans;Oui;Oui
+20–34 ans;Non;Non
+20–34 ans;Oui;Non
+20–34 ans;Oui;Non
+20–34 ans;Non;Non
+20–34 ans;Non;Non
+20–34 ans;Non;Non
+20–34 ans;Oui;Oui
+20–34 ans;Oui;Oui
+20–34 ans;Non;Non
+20–34 ans;Non;Non
+20–34 ans;Non;Non
+20–34 ans;Oui;Non
+20–34 ans;Non;Oui
+20–34 ans;Non;Non
+20–34 ans;Oui;Oui
+20–34 ans;Oui;Oui
+20–34 ans;Oui;Non
+20–34 ans;Non;Non
+20–34 ans;Oui;Non
+20–34 ans;Non;Non
+20–34 ans;Oui;Non
+20–34 ans;Oui;Non
+20–34 ans;Non;Non
+20–34 ans;Oui;Oui
+20–34 ans;Non;Oui
+20–34 ans;Oui;Non
+20–34 ans;Non;Non
+20–34 ans;Non;Non
+20–34 ans;Non;Oui
+20–34 ans;Non;Non
+20–34 ans;Non;Non
+20–34 ans;Oui;Non
+20–34 ans;Non;Non
+20–34 ans;Non;Oui
+20–34 ans;Non;Non
+20–34 ans;Oui;Non
+20–34 ans;Non;Oui
+20–34 ans;Non;Non
+20–34 ans;Oui;Non
+20–34 ans;Oui;Non
+20–34 ans;Oui;Oui
+20–34 ans;Oui;Non
+20–34 ans;Non;Oui
+20–34 ans;Non;Non
+20–34 ans;Oui;Non
+20–34 ans;Oui;Non
+20–34 ans;Oui;Non
+20–34 ans;Oui;Oui
+20–34 ans;Oui;Oui
+20–34 ans;Oui;Non
+20–34 ans;Oui;Oui
+20–34 ans;Oui;Oui
+20–34 ans;Non;Non
+20–34 ans;Oui;Oui
+20–34 ans;Oui;Non
+20–34 ans;Oui;Oui
+20–34 ans;Oui;Oui
+20–34 ans;Oui;Oui
+20–34 ans;Non;Non
+20–34 ans;Non;Non
+20–34 ans;Oui;Oui
+20–34 ans;Oui;Oui
+20–34 ans;Non;Non
+20–34 ans;Non;Non
+20–34 ans;Oui;Oui
+20–34 ans;Non;Non
+20–34 ans;Oui;Non
+20–34 ans;Non;Non
+20–34 ans;Non;Non
+20–34 ans;Non;Non
+20–34 ans;Non;Non
+20–34 ans;Oui;Oui
+20–34 ans;Oui;Oui
+20–34 ans;Oui;Non
+20–34 ans;Non;Non
+20–34 ans;Oui;Non
+20–34 ans;Non;Oui
+20–34 ans;Oui;Non
+20–34 ans;Non;Non
+20–34 ans;Non;Non
+20–34 ans;Oui;Oui
+20–34 ans;Oui;Oui
+20–34 ans;Non;Oui
+20–34 ans;Oui;Oui
+20–34 ans;Non;Oui
+20–34 ans;Oui;Oui
+20–34 ans;Non;Non
+20–34 ans;Oui;Oui
+20–34 ans;Oui;Oui
+20–34 ans;Non;Non
+20–34 ans;Oui;Oui
+20–34 ans;Oui;Oui
+20–34 ans;Oui;Non
+20–34 ans;Oui;Oui
+20–34 ans;Non;Non
+20–34 ans;Non;Non
+20–34 ans;Non;Non
+20–34 ans;Non;Non
+20–34 ans;Oui;Oui
+20–34 ans;Oui;Non
+20–34 ans;Oui;Oui
+20–34 ans;Oui;Non
+20–34 ans;Non;Oui
+20–34 ans;Oui;Oui
+20–34 ans;Non;Oui
+20–34 ans;Non;Oui
+20–34 ans;Oui;Oui
+20–34 ans;Non;Oui
+20–34 ans;Non;Non
+20–34 ans;Oui;Non
+20–34 ans;Non;Non
+20–34 ans;Oui;Non
+20–34 ans;Non;Non
+20–34 ans;Oui;Oui
+20–34 ans;Oui;Non
+20–34 ans;Non;Oui
+20–34 ans;Oui;Non
+20–34 ans;Oui;Oui
+20–34 ans;Non;Non
+≥ 35 ans;Non;Non
+≥ 35 ans;Non;Oui
+≥ 35 ans;Oui;Oui
+≥ 35 ans;Oui;Oui
+≥ 35 ans;Non;Oui
+≥ 35 ans;Non;Non
+≥ 35 ans;Oui;Oui
+≥ 35 ans;Non;Oui
+≥ 35 ans;Oui;Oui
+≥ 35 ans;Non;Oui
+≥ 35 ans;Oui;Oui
+≥ 35 ans;Oui;Non
+≥ 35 ans;Oui;Non
+≥ 35 ans;Oui;Non
+≥ 35 ans;Non;Oui
+≥ 35 ans;Oui;Oui
+≥ 35 ans;Oui;Oui
+≥ 35 ans;Non;Non
+≥ 35 ans;Oui;Oui
+≥ 35 ans;Non;Oui
+≥ 35 ans;Oui;Oui
+≥ 35 ans;Oui;Oui
+≥ 35 ans;Oui;Oui
+≥ 35 ans;Oui;Oui
+≥ 35 ans;Oui;Oui
+≥ 35 ans;Oui;Oui
+≥ 35 ans;Oui;Oui
+≥ 35 ans;Oui;Oui
+≥ 35 ans;Oui;Oui
+≥ 35 ans;Oui;Oui
+≥ 35 ans;Oui;Oui
+≥ 35 ans;Oui;Oui
+≥ 35 ans;Non;Oui
+≥ 35 ans;Oui;Oui
+≥ 35 ans;Oui;Oui
+≥ 35 ans;Oui;Oui
+≥ 35 ans;Non;Oui
+≥ 35 ans;Non;Non
+≥ 35 ans;Oui;Oui
+≥ 35 ans;Non;Non
+≥ 35 ans;Non;Non
+≥ 35 ans;Non;Oui
+≥ 35 ans;Oui;Non
+≥ 35 ans;Oui;Oui
+≥ 35 ans;Non;Non
+≥ 35 ans;Oui;Oui
+≥ 35 ans;Non;Non
+≥ 35 ans;Oui;Oui
+≥ 35 ans;Non;Non
+≥ 35 ans;Oui;Oui
+≥ 35 ans;Non;Non
+≥ 35 ans;Non;Non
+≥ 35 ans;Non;Oui
+≥ 35 ans;Oui;Oui
+≥ 35 ans;Non;Oui
+≥ 35 ans;Oui;Oui
+≥ 35 ans;Non;Oui
+≥ 35 ans;Oui;Oui
+≥ 35 ans;Oui;Oui
+≥ 35 ans;Oui;Oui
+≥ 35 ans;Non;Oui
+≥ 35 ans;Non;Non
+≥ 35 ans;Oui;Oui
+≥ 35 ans;Oui;Oui
+≥ 35 ans;Oui;Oui
+≥ 35 ans;Non;Oui
+≥ 35 ans;Oui;Oui
+≥ 35 ans;Oui;Oui
+≥ 35 ans;Oui;Oui
+≥ 35 ans;Oui;Oui
+≥ 35 ans;Oui;Non
+≥ 35 ans;Non;Non
+≥ 35 ans;Oui;Oui
+≥ 35 ans;Non;Oui
+≥ 35 ans;Non;Oui
+≥ 35 ans;Non;Non
+≥ 35 ans;Non;Oui
+≥ 35 ans;Non;Oui
+≥ 35 ans;Oui;Oui
+≥ 35 ans;Oui;Oui
+≥ 35 ans;Oui;Oui
+≥ 35 ans;Oui;Non
+≥ 35 ans;Oui;Non
+≥ 35 ans;Oui;Oui
+≥ 35 ans;Oui;Oui
+≥ 35 ans;Oui;Oui
+≥ 35 ans;Oui;Oui
+≥ 35 ans;Oui;Oui
+≥ 35 ans;Non;Non
+≥ 35 ans;Non;Oui
+≥ 35 ans;Non;Oui
+≥ 35 ans;Non;Non
+≥ 35 ans;Non;Non
+≥ 35 ans;Oui;Oui
+≥ 35 ans;Oui;Oui
+≥ 35 ans;Non;Non
+≥ 35 ans;Oui;Oui
+≥ 35 ans;Oui;Oui
+≥ 35 ans;Non;Non
+≥ 35 ans;Non;Non
+≥ 35 ans;Non;Oui
+≥ 35 ans;Non;Non
+≥ 35 ans;Oui;Non
+≥ 35 ans;Oui;Oui
+≥ 35 ans;Oui;Oui
+≥ 35 ans;Oui;Non
+≥ 35 ans;Non;Non
+≥ 35 ans;Oui;Oui
+≥ 35 ans;Non;Non
+≥ 35 ans;Oui;Oui
+≥ 35 ans;Oui;Oui
+≥ 35 ans;Oui;Oui
+≥ 35 ans;Non;Non
+≥ 35 ans;Non;Oui
+≥ 35 ans;Oui;Oui
+≥ 35 ans;Non;Oui
+≥ 35 ans;Oui;Oui
+≥ 35 ans;Oui;Oui
+≥ 35 ans;Non;Non
+≥ 35 ans;Oui;Oui
+≥ 35 ans;Non;Oui
+≥ 35 ans;Non;Oui
+≥ 35 ans;Oui;Oui
+≥ 35 ans;Non;Oui
+≥ 35 ans;Non;Non
+≥ 35 ans;Oui;Oui
+≥ 35 ans;Non;Non
+≥ 35 ans;Oui;Oui
+≥ 35 ans;Oui;Non
+≥ 35 ans;Oui;Oui

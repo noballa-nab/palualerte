@@ -84,5 +84,18 @@ const I = A.ineq([40, 33, 27, 20, 12].map((v, k) => ({ Value: v, CharacteristicO
   vm.runInContext(cut(fs.readFileSync(path.join(SRC, 'p30_multivarie.js'), 'utf8'), 'function acadUnitAuto', 'function acadUnit(') + ';this.U={acadUnitAuto}', ctx);
   const ok = ces.slice(1).map((_, i) => i).filter(i => ind[i] && Number.isFinite(age[i]) && niv[i] && raw('uterus_cicatriciel')[i]), ucic = raw('uterus_cicatriciel');
   const Xr = ok.map(i => [1, ucic[i] === 'Oui' ? 1 : 0, age[i], ...LV.slice(1).map(l => niv[i] === l ? 1 : 0)]), yr = ok.map(i => ind[i] === 'Non' ? 1 : 0), hc = ctx.glmHC0(Xr, yr, 'poisson');
-  R.b2a = { prBeta: hc.beta, prSe: hc.se, prP: hc.pval, n: ok.length, units: [age, cout, poids, raw('parite').map(num)].map(v => ctx.U.acadUnitAuto(v.filter(Number.isFinite))) }; }
+  R.b2a = { prBeta: hc.beta, prSe: hc.se, prP: hc.pval, n: ok.length, units: [age, cout, poids, raw('parite').map(num)].map(v => ctx.U.acadUnitAuto(v.filter(Number.isFinite))) };
+  // Étape B2b : effectifs attendus, Mantel-Haenszel (deux jeux de strates), IC exact de la médiane, IC de la moyenne, bootstrap BCa
+  const mom = raw('moment_intervention'), prov = raw('provenance'), mhOf = (ex, ev, st, lv) => lv.map(l => { const ii = ex.map((_, i) => i).filter(i => st[i] === l && ex[i] && ev[i]);
+    return [[ii.filter(i => ex[i] === 'Oui' && ev[i] === 'Oui').length, ii.filter(i => ex[i] === 'Oui' && ev[i] === 'Non').length], [ii.filter(i => ex[i] === 'Non' && ev[i] === 'Oui').length, ii.filter(i => ex[i] === 'Non' && ev[i] === 'Non').length]]; });
+  const mhv = o => [o.or, o.lo, o.hi, o.chi, o.p, o.crude.or, o.crude.lo, o.crude.hi, o.bd.stat, o.bd.tarone, o.bd.p], wv = o => o.woolf.flatMap(w => [w.or, w.lo, w.hi]);
+  const evN = ind.map(v => v === 'Non' ? 'Oui' : v === 'Oui' ? 'Non' : ''), t1 = mhOf(ucic, evN, mom, ['Jour', 'Nuit']), m1 = ctx.mantelHaenszel(t1);
+  const mf = fs.readFileSync(D('donnees_mh_fictives.csv'), 'utf8').trim().split(/\r?\n/).slice(1).map(l => l.split(';')), SL = ['< 20 ans', '20–34 ans', '≥ 35 ans'];
+  const t2 = mhOf(mf.map(r => r[1]), mf.map(r => r[2]), mf.map(r => r[0]), SL), m2 = ctx.mantelHaenszel(t2), ei = ctx.expectedInfo(xtab(mot, ind60, MOT, ['Non', 'Oui']));
+  const cf = cout.filter(Number.isFinite), cR = cout.filter((v, i) => Number.isFinite(v) && prov[i] === 'Rural'), cU = cout.filter((v, i) => Number.isFinite(v) && prov[i] === 'Urbain'), a12 = age.filter(Number.isFinite).slice(0, 12);
+  const mci = v => { const m = ctx.medianCI(v); return [m.med, m.lo, m.hi, m.k, m.cover]; }, mc = ctx.meanCI(cf), med = v => ctx.quantile(v, 0.5), mean = v => v.reduce((s, x) => s + x, 0) / v.length;
+  const bd = ctx.bootBCa([cU, cR], g => med(g[0]) - med(g[1])), bm = ctx.bootBCa([cf], g => mean(g[0]));
+  R.b2b = { exp: [ei.min, ei.lt5, ei.share], t1: t1.flat(2), mh1: mhv(m1), w1: wv(m1), t2: t2.flat(2), mh2: mhv(m2), w2: wv(m2), sl: SL,
+    medAll: mci(cf), medRural: mci(cR), med12: mci(a12), a12, mean: [mc.mean, mc.lo, mc.hi], bootMed: [bd.est, bd.lo, bd.hi], bootMean: [bm.est, bm.lo, bm.hi],
+    bootMedZA: [bd.z0, bd.a], bootMeanZA: [bm.z0, bm.a], bootMedT: bd.t, bootMeanT: bm.t }; }
 fs.writeFileSync(D('resultats_js.json'), JSON.stringify(R, null, 1)); console.log('Calculs JavaScript terminés : resultats_js.json. Lancez maintenant : Rscript verifier_contre_R.R');

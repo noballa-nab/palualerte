@@ -847,6 +847,49 @@ function pearsonCI(x, y) { const n = x.length, r = corr(x, y), t = r * Math.sqrt
 // Corrélation de Spearman : Pearson sur les rangs ; p par l'approximation t (comme cor.test(method = "spearman", exact = FALSE))
 function spearmanRho(x, y) { const rx = ranks(x).r, ry = ranks(y).r, n = x.length, rho = corr(rx, ry), t = rho * Math.sqrt((n - 2) / (1 - rho * rho)); return { rho, p: tSf2(t, n - 2), n }; }
 
+/* ===== Étape B2b : choix du test, Mantel-Haenszel, IC de la médiane, bootstrap BCa (vérifiés contre R) ===== */
+// Effectifs attendus d'un tableau de contingence : minimum, nombre et part des cases < 5
+function expectedInfo(tab) { const R = tab.map(r => r.reduce((s, v) => s + v, 0)), C = tab[0].map((_, j) => tab.reduce((s, r) => s + r[j], 0)), N = R.reduce((s, v) => s + v, 0), E = [];
+  tab.forEach((r, i) => r.forEach((_, j) => E.push(R[i] * C[j] / N))); const lt5 = E.filter(e => e < 5).length; return { min: Math.min(...E), lt5, cells: E.length, share: lt5 / E.length }; }
+// Loi binomiale : P(X ≤ k) et quantile (comme pbinom et qbinom)
+function pbinom(k, n, p) { if (k < 0) return 0; if (k >= n) return 1; let s = 0; for (let j = 0; j <= k; j++) s += Math.exp(lgamma(n + 1) - lgamma(j + 1) - lgamma(n - j + 1) + j * Math.log(p) + (n - j) * Math.log(1 - p)); return Math.min(1, s); }
+function qbinom(q, n, p) { let s = 0; for (let k = 0; k <= n; k++) { s += Math.exp(lgamma(n + 1) - lgamma(k + 1) - lgamma(n - k + 1) + k * Math.log(p) + (n - k) * Math.log(1 - p)); if (s >= q * (1 - 64 * Number.EPSILON)) return k; } return n; }
+// IC 95 % exact de la médiane, sans hypothèse de distribution : statistiques d'ordre x(k) et x(n − k + 1), k = qbinom(0,025 ; n ; 0,5)
+function medianCI(x, conf = 0.95) { const s = x.filter(Number.isFinite).sort((a, b) => a - b), n = s.length; if (n < 6) return null; const k = Math.max(1, qbinom((1 - conf) / 2, n, 0.5));
+  return { med: quantile(s, 0.5), lo: s[k - 1], hi: s[n - k], k, n, cover: 1 - 2 * pbinom(k - 1, n, 0.5) }; }
+// IC 95 % de la moyenne par la loi de Student (comme t.test)
+function meanCI(x) { const d = describe(x), q = tInv975(d.n - 1), h = q * d.sd / Math.sqrt(d.n); return { mean: d.mean, lo: d.mean - h, hi: d.mean + h, n: d.n }; }
+// OR de Mantel et Haenszel (1959), IC par la variance de Robins, Breslow et Greenland (1986), test de Mantel-Haenszel (correction de continuité,
+// comme mantelhaen.test), OR de Woolf par strate, test d'homogénéité de Breslow et Day avec la correction de Tarone (1985).
+// tabs : [[a, b], [c, d]] par strate (a : exposés avec événement, b : exposés sans, c : non exposés avec, d : non exposés sans)
+function mantelHaenszel(tabs) { const T = tabs.map(([[a, b], [c, d]]) => ({ a, b, c, d, n: a + b + c + d })).filter(t => t.n > 1); let sR = 0, sS = 0, sPR = 0, sPSQR = 0, sQS = 0, sA = 0, sE0 = 0, sV0 = 0;
+  T.forEach(t => { const R = t.a * t.d / t.n, S = t.b * t.c / t.n, P = (t.a + t.d) / t.n, Q = (t.b + t.c) / t.n, n1 = t.a + t.b, n0 = t.c + t.d, m1 = t.a + t.c, m0 = t.b + t.d;
+    sR += R; sS += S; sPR += P * R; sPSQR += P * S + Q * R; sQS += Q * S; sA += t.a; sE0 += n1 * m1 / t.n; sV0 += n1 * n0 * m1 * m0 / (t.n * t.n * (t.n - 1)); });
+  const or = sR / sS, v = sPR / (2 * sR * sR) + sPSQR / (2 * sR * sS) + sQS / (2 * sS * sS), z = 1.959963984540054, dA = Math.abs(sA - sE0), chi = (dA >= 0.5 ? dA - 0.5 : dA) ** 2 / sV0;
+  const woolf = T.map(t => { const ne = !t.a || !t.b || !t.c || !t.d, l = Math.log(t.a * t.d / (t.b * t.c)), s = Math.sqrt(1 / t.a + 1 / t.b + 1 / t.c + 1 / t.d); return { n: t.n, or: ne ? NaN : Math.exp(l), lo: ne ? NaN : Math.exp(l - z * s), hi: ne ? NaN : Math.exp(l + z * s), ne }; });
+  // Breslow-Day : effectif attendu de a sous l'OR commun (racine de l'équation du second degré comprise entre les bornes permises par les marges)
+  let bd = 0, sEa = 0, sVa = 0; T.forEach(t => { const n1 = t.a + t.b, n0 = t.c + t.d, m1 = t.a + t.c, lo = Math.max(0, m1 - n0), hi = Math.min(n1, m1), A = 1 - or, Bq = n0 - m1 + or * (n1 + m1), C = -or * n1 * m1;
+    let e; if (Math.abs(A) < 1e-12) e = -C / Bq; else { const dl = Math.sqrt(Bq * Bq - 4 * A * C), r1 = (-Bq + dl) / (2 * A), r2 = (-Bq - dl) / (2 * A); e = r1 >= lo - 1e-9 && r1 <= hi + 1e-9 ? r1 : r2; }
+    const va = 1 / (1 / e + 1 / (n1 - e) + 1 / (m1 - e) + 1 / (n0 - m1 + e)); bd += (t.a - e) ** 2 / va; sEa += e; sVa += va; });
+  const tarone = bd - (sA - sEa) ** 2 / sVa, df = T.length - 1;
+  const ct = tabs.reduce((s, [[a, b], [c, d]]) => [s[0] + a, s[1] + b, s[2] + c, s[3] + d], [0, 0, 0, 0]), lc = Math.log(ct[0] * ct[3] / (ct[1] * ct[2])), sc = Math.sqrt(ct.reduce((s, v) => s + 1 / v, 0));
+  return { or, lo: Math.exp(Math.log(or) - z * Math.sqrt(v)), hi: Math.exp(Math.log(or) + z * Math.sqrt(v)), chi, p: chi2Sf(chi, 1), woolf, k: T.length,
+    crude: { or: Math.exp(lc), lo: Math.exp(lc - z * sc), hi: Math.exp(lc + z * sc) }, bd: { stat: bd, tarone, df, p: df > 0 ? chi2Sf(tarone, df) : NaN } }; }
+// Bootstrap BCa (Efron, 1987) : groups = un ou plusieurs échantillons rééchantillonnés séparément ; stat(groups) ; accélération par le jackknife
+function bootBCa(groups, stat, B = 2000, seed = 2026, conf = 0.95) { const rnd = rngSeed(seed), t0 = stat(groups), t = new Float64Array(B);
+  for (let b = 0; b < B; b++) t[b] = stat(groups.map(g => { const n = g.length, r = new Array(n); for (let i = 0; i < n; i++) r[i] = g[Math.floor(rnd() * n)]; return r; }));
+  const ok = [...t].filter(Number.isFinite).sort((a, b) => a - b), z0 = normInv(ok.filter(v => v < t0).length / ok.length), Lj = [];
+  // Jackknife stratifié : dans chaque groupe, L_i = (n_g − 1)(moyenne des t(−i) du groupe − t(−i)) (comme boot::empinf(type = "jack"))
+  groups.forEach((g, gi) => { const J = g.map((_, i) => stat(groups.map((h, hj) => hj === gi ? h.filter((_, k) => k !== i) : h))), jm = J.reduce((s, v) => s + v, 0) / J.length; J.forEach(v => Lj.push((g.length - 1) * (jm - v))); });
+  const sL2 = Lj.reduce((s, v) => s + v * v, 0), a = sL2 > 0 ? Lj.reduce((s, v) => s + v ** 3, 0) / (6 * Math.pow(sL2, 1.5)) : 0;
+  // Distribution bootstrap dégénérée (toutes les répliques du même côté de t0) : BCa non calculable
+  if (!Number.isFinite(z0)) return { est: t0, lo: NaN, hi: NaN, z0, a, B: ok.length, seed, t: [...t], degenerate: true };
+  const adj = al => { const z = normInv(al); return normCdf(z0 + (z0 + z) / (1 - a * (z0 + z))); }, q = (1 - conf) / 2;
+  // Borne : statistique d'ordre de rang (B + 1)α, interpolée sur l'échelle normale entre deux rangs (comme norm.inter de boot.ci)
+  const R = ok.length, inter = al => { const rk = (R + 1) * al, k = Math.trunc(rk); if (k === rk && k >= 1 && k <= R) return ok[k - 1]; if (k <= 0) return ok[0]; if (k >= R) return ok[R - 1];
+    const z1 = normInv(al), z2 = normInv(k / (R + 1)), z3 = normInv((k + 1) / (R + 1)); return ok[k - 1] + (z1 - z2) / (z3 - z2) * (ok[k] - ok[k - 1]); };
+  return { est: t0, lo: inter(adj(q)), hi: inter(adj(1 - q)), z0, a, B: R, seed, t: [...t] }; }
+
 // Modèles linéaires généralisés (IRLS) : binomial (logit), Poisson (log), gaussien (identité)
 function glm(X, y, family = 'binomial', off = null, pw = null, cl = null, st = null) {
   const n = y.length, p = X[0].length; off = off || new Array(n).fill(0); pw = pw || null; let beta = new Array(p).fill(0);
@@ -1938,7 +1981,7 @@ function anaSurvey() { const fr = LANG === 'fr', Y = col($('xY').value), ev = $(
       ySkew: yType !== 'bin' && Math.abs(describe(yv.filter(Number.isFinite)).skew) > 1, yLab: () => yOpt !== null ? acadMQ(gY) + ' : ' + acadMOpt(gY, yOpt) : acadLab(Y), evLab: () => yl(ev), nonLab: () => non.length === 1 ? yl(non[0]) : L('autre', 'other') }); }
   let mdl = null; if (biv && typeof acadModel === 'function' && design.length) mdl = acadModel({ Y, yv, fam, ev, Xs, S: SVY ? { w: pw, cl: clu, st: stv } : null, biv: biv.stats, nTot: DS.n, yLab: biv.yLab, evLab: biv.evLab, nonLab: biv.nonLab });
   if (typeof acadSurvey === 'function') { acad = acadSurvey({ DS, Y, yType, ev, Xs: Xs0, biv, mdl, Wc, Kc, Sc, pw, clu, stv, tests: [...tests], fam: design.length && idx.length > 10 ? fam : null, nModel: idx.length }); sec.splice(0, biv ? 3 : 2, acad.methods, acad.results); if (mdl) { const iM = sec.findIndex(s => s.title === L('Analyse multivariée', 'Multivariable analysis')); if (iM >= 0) sec.splice(iM, 1); } }
-  return withMethods({ title: (fr ? 'Rapport d\'analyse : ' : 'Analysis report: ') + Y.name, subtitle: `${DS.name} · ${L('produit le', 'produced on')} ${new Date().toLocaleDateString(fr ? 'fr-FR' : 'en-GB')} · PaluAlerte ${CONFIG.version}`, sections: sec, academic: !!acad, refKeys: acad ? acad.refKeys : [], acadVars: acad ? acad.vars : null,
+  return withMethods({ title: (fr ? 'Rapport d\'analyse : ' : 'Analysis report: ') + Y.name, subtitle: `${DS.name} · ${L('produit le', 'produced on')} ${new Date().toLocaleDateString(fr ? 'fr-FR' : 'en-GB')} · PaluAlerte ${CONFIG.version}`, sections: sec, academic: !!acad, refKeys: acad ? acad.refKeys : [], refFn: acad ? acad.refFn : null, acadVars: acad ? acad.vars : null,
     traceExtra: [[L('Variable dépendante', 'Outcome'), esc(Y.name) + (yType === 'bin' ? ` (${L('événement : ', 'event: ')}${esc(ev)})` : '')], [L('Variables explicatives', 'Explanatory variables'), Xs0.map(c => esc(c.name)).join(', ') || '–'],
       [L('Plan de sondage', 'Survey design'), SVY ? [Wc ? L('poids : ', 'weight: ') + esc(Wc.name) : '', Kc ? L('grappes : ', 'clusters: ') + esc(Kc.name) : '', Sc ? L('strates : ', 'strata: ') + esc(Sc.name) : ''].filter(Boolean).join(aFr() ? ' ; ' : '; ') : L('aucun (échantillon simple)', 'none (simple sample)')],
       [L('Seuil de signification', 'Significance level'), L('5 % (tests bilatéraux)', '5% (two-sided tests)')], [L('Données manquantes', 'Missing data'), L('non imputées (cas complets pour le modèle)', 'not imputed (complete cases for the model)')]] }, 'enquete');
@@ -4496,19 +4539,22 @@ function ptDescQuant(c, o = {}) { const fr = aFr(), x = c.raw.map(numv).filter(N
   const isInt = x.every(Number.isInteger) && d.max - d.min <= 20 && d.max > d.min;
   const amt = amtDec(x, 1) === 0, fq = v => fmt(v, amt ? 0 : Math.abs(v * Math.pow(10, dd) - Math.round(v * Math.pow(10, dd))) < 1e-9 ? dd : dd + 1), fm = v => fmt(v, amt ? 0 : dd + 1), sk = fmt(d.skew, 2);
   const swTxt = sw ? (fr ? `test de Shapiro-Wilk : W = ${fmt(sw.W, 3)} ; ${aP(sw.p)}` : `Shapiro-Wilk test: W = ${fmt(sw.W, 3)}; ${aP(sw.p)}`) : '';
-  const r1 = sym ? (fr ? `Pour ${aQ(name)}, la moyenne était de ${fm(d.mean)} (écart-type : ${fm(d.sd)} ; étendue : ${fq(d.min)}–${fq(d.max)} ; n = ${fmt(N, 0)}).` : `For ${aQ(name)}, the mean was ${fm(d.mean)} (standard deviation: ${fm(d.sd)}; range: ${fq(d.min)}–${fq(d.max)}; n = ${fmt(N, 0)}).`)
-    : (fr ? `Pour ${aQ(name)}, la médiane était de ${fq(d.median)} (EIQ : ${fq(d.q1)}–${fq(d.q3)} ; étendue : ${fq(d.min)}–${fq(d.max)} ; n = ${fmt(N, 0)}).` : `For ${aQ(name)}, the median was ${fq(d.median)} (IQR: ${fq(d.q1)}–${fq(d.q3)}; range: ${fq(d.min)}–${fq(d.max)}; n = ${fmt(N, 0)}).`);
+  // Étape B2b (avenant n° 1, § 2.3) : IC 95 % exact de la médiane (statistiques d'ordre, loi binomiale) ; IC 95 % de la moyenne (loi de Student)
+  const mc = medianCI(x), mci = mc ? `${L('IC 95 % : ', '95% CI: ')}${fq(mc.lo)}–${fq(mc.hi)}${aSemi()}` : '', mn = N > 1 ? meanCI(x) : null, mni = mn ? `${L('IC 95 % : ', '95% CI: ')}${fm(mn.lo)}–${fm(mn.hi)}${aSemi()}` : '';
+  const r1 = sym ? (fr ? `Pour ${aQ(name)}, la moyenne était de ${fm(d.mean)} (${mni}écart-type : ${fm(d.sd)} ; étendue : ${fq(d.min)}–${fq(d.max)} ; n = ${fmt(N, 0)}).` : `For ${aQ(name)}, the mean was ${fm(d.mean)} (${mni}standard deviation: ${fm(d.sd)}; range: ${fq(d.min)}–${fq(d.max)}; n = ${fmt(N, 0)}).`)
+      + (amt && mc ? ' ' + L(`La médiane était de ${fq(d.median)} (${mci}EIQ : ${fq(d.q1)}–${fq(d.q3)}).`, `The median was ${fq(d.median)} (${mci}IQR: ${fq(d.q1)}–${fq(d.q3)}).`) : '')
+    : (fr ? `Pour ${aQ(name)}, la médiane était de ${fq(d.median)} (${mci}EIQ : ${fq(d.q1)}–${fq(d.q3)} ; étendue : ${fq(d.min)}–${fq(d.max)} ; n = ${fmt(N, 0)}).` : `For ${aQ(name)}, the median was ${fq(d.median)} (${mci}IQR: ${fq(d.q1)}–${fq(d.q3)}; range: ${fq(d.min)}–${fq(d.max)}; n = ${fmt(N, 0)}).`);
   let r2; if (!sw) r2 = L(`La distribution était ${sym ? 'à peu près symétrique' : 'asymétrique'} (coefficient d'asymétrie : ${sk}) ; ${N > 5000 ? 'au-delà de 5 000 observations, la normalité a été appréciée sur l\'histogramme' : 'le test de normalité n\'a pas pu être calculé'}.`, `The distribution was ${sym ? 'roughly symmetric' : 'skewed'} (skewness: ${sk}); ${N > 5000 ? 'above 5,000 observations, normality was judged from the histogram' : 'the normality test could not be computed'}.`);
   else if (sym) r2 = sw.p >= 0.05 ? L(`La distribution était à peu près symétrique (coefficient d'asymétrie : ${sk}) et compatible avec une loi normale (${swTxt}).`, `The distribution was roughly symmetric (skewness: ${sk}) and compatible with a normal distribution (${swTxt}).`) : L(`La distribution était à peu près symétrique (coefficient d'asymétrie : ${sk}), mais s'écartait de la loi normale (${swTxt}).`, `The distribution was roughly symmetric (skewness: ${sk}) but departed from normality (${swTxt}).`);
   else r2 = sw.p < 0.05 ? L(`La distribution était asymétrique (coefficient d'asymétrie : ${sk}) et s'écartait de la loi normale (${swTxt}).`, `The distribution was skewed (skewness: ${sk}) and departed from normality (${swTxt}).`) : L(`La distribution était asymétrique (coefficient d'asymétrie : ${sk}) ; le test de Shapiro-Wilk, peu puissant sur de petits effectifs, ne mettait pas en évidence d'écart à la loi normale (${swTxt}).`, `The distribution was skewed (skewness: ${sk}); the Shapiro-Wilk test, which has little power in small samples, did not detect a departure from normality (${swTxt}).`);
   const id = (o.pre || 'ac') + '_n_' + norm(c.key), cap = `${L('Description de', 'Description of')} ${aQ(name)} (n = ${fmt(N, 0)})`;
   const fcap = isInt ? `${L('Répartition de', 'Distribution of')} ${aQ(name)} ${L('par valeur', 'by value')} (n = ${fmt(N, 0)}) ; ${L('en foncé : médiane', 'dark bar: median')} (${fq(d.median)})` : `${L('Distribution de', 'Distribution of')} ${aQ(name)} (n = ${fmt(N, 0)})${L(' ; classes de Freedman-Diaconis', '; Freedman-Diaconis bins')}`;
-  const note = [L('ET : écart-type ; EIQ : écart interquartile.', 'SD: standard deviation; IQR: interquartile range.'), amt ? L('Montants arrondis à l\'unité.', 'Amounts rounded to the unit.') : '', sw ? L('Normalité : test de Shapiro-Wilk (W et valeur p).', 'Normality: Shapiro-Wilk test (W and p value).') : '', acadMissNote(nMiss), o.svy ? L('Description non pondérée.', 'Unweighted description.') : ''].filter(Boolean).join(' ');
+  const note = [L('ET : écart-type ; EIQ : écart interquartile.', 'SD: standard deviation; IQR: interquartile range.'), mc ? L(`IC 95 % de la médiane : méthode exacte par les statistiques d'ordre (rangs ${mc.k} et ${N - mc.k + 1}, couverture réelle ${fmt(100 * mc.cover, 1)} %).`, `95% CI of the median: exact order-statistic method (ranks ${mc.k} and ${N - mc.k + 1}, actual coverage ${fmt(100 * mc.cover, 1)}%).`) : '', amt ? L('Montants arrondis à l\'unité.', 'Amounts rounded to the unit.') : '', sw ? L('Normalité : test de Shapiro-Wilk (W et valeur p).', 'Normality: Shapiro-Wilk test (W and p value).') : '', acadMissNote(nMiss), o.svy ? L('Description non pondérée.', 'Unweighted description.') : ''].filter(Boolean).join(' ');
   return acadPoint({ id: (o.pre || 'ac') + ':' + c.key, titre: o.titre || name, level: o.level || 3, resultats: [r1, r2], def: 'fig',
-    table: { caption: cap, head: [L('Variable', 'Variable'), 'n', L('Moyenne (ET)', 'Mean (SD)'), L('Médiane [EIQ]', 'Median [IQR]'), L('Min–max', 'Min–max'), L('Asymétrie', 'Skewness'), 'Shapiro-Wilk'],
-      rows: [[name, fmt(N, 0), `${fm(d.mean)} (${fm(d.sd)})`, `${fq(d.median)} [${fq(d.q1)}–${fq(d.q3)}]`, `${fq(d.min)}–${fq(d.max)}`, sk, sw ? `W = ${fmt(sw.W, 3)}${aSemi()}${aP(sw.p)}` : '–']], note },
+    table: { caption: cap, head: [L('Variable', 'Variable'), 'n', L('Moyenne (ET)', 'Mean (SD)'), L('Médiane [EIQ]', 'Median [IQR]'), L('IC 95 % de la médiane', '95% CI of the median'), L('Min–max', 'Min–max'), L('Asymétrie', 'Skewness'), 'Shapiro-Wilk'],
+      rows: [[name, fmt(N, 0), `${fm(d.mean)} (${fm(d.sd)})`, `${fq(d.median)} [${fq(d.q1)}–${fq(d.q3)}]`, mc ? `${fq(mc.lo)}–${fq(mc.hi)}` : '–', `${fq(d.min)}–${fq(d.max)}`, sk, sw ? `W = ${fmt(sw.W, 3)}${aSemi()}${aP(sw.p)}` : '–']], note },
     fig: { id, caption: fcap, html: acadFigBox(id, 260), make: () => isInt ? acadIntBar(id, x, rawName, d.median) : acadHist(id, x, rawName, k) },
-    procs: [sym ? 'meanSD' : 'medIQR', sw ? 'shapiro' : 'normGraph', isInt ? 'intBar' : 'fd'], refs: ['shapiro', 'royston'].concat(isInt ? [] : ['freedman']) }); }
+    procs: [sym ? 'meanSD' : 'medIQR', sw ? 'shapiro' : 'normGraph', isInt ? 'intBar' : 'fd'].concat(mc && (!sym || amt) ? ['medCI'] : [], sym && mn ? ['meanCI'] : []), refs: ['shapiro', 'royston'].concat(isInt ? [] : ['freedman'], mc && (!sym || amt) ? ['campbell'] : []) }); }
 
 // § 5.5 Échelle de plusieurs items : alpha de Cronbach et IC 95 % de Feldt, corrélation item-reste corrigée, alpha si l'item est supprimé, score
 const acadAlphaJudge = a => a >= 0.9 ? L('très élevée (redondance possible entre items)', 'very high (items may be redundant)') : a >= 0.8 ? L('bonne', 'good') : a >= 0.7 ? L('acceptable', 'acceptable') : a >= 0.6 ? L('discutable', 'questionable') : L('insuffisante', 'poor');
@@ -4556,6 +4602,8 @@ function acadDescMethods(P, svy) { const out = [];
   if (ms || mi) out.push(ms && mi ? L('Les variables quantitatives ont été décrites par la moyenne et l\'écart-type lorsque leur distribution était à peu près symétrique (coefficient d\'asymétrie compris entre −1 et 1), sinon par la médiane et l\'écart interquartile (EIQ) ; l\'étendue a toujours été indiquée.', 'Quantitative variables were described by mean and standard deviation when roughly symmetric (skewness between −1 and 1), otherwise by median and interquartile range (IQR); the range was always reported.')
     : ms ? L('Les variables quantitatives, de distribution à peu près symétrique (coefficient d\'asymétrie compris entre −1 et 1), ont été décrites par la moyenne, l\'écart-type et l\'étendue.', 'Quantitative variables, roughly symmetric (skewness between −1 and 1), were described by mean, standard deviation and range.')
     : L('Les variables quantitatives, de distribution asymétrique (coefficient d\'asymétrie supérieur à 1 en valeur absolue), ont été décrites par la médiane, l\'écart interquartile (EIQ) et l\'étendue.', 'Quantitative variables, skewed (absolute skewness above 1), were described by median, interquartile range (IQR) and range.'));
+  if (P.has('medCI') || P.has('meanCI')) out.push([P.has('meanCI') ? L('L\'intervalle de confiance à 95 % de la moyenne a été calculé par la loi de Student', 'The 95% confidence interval of the mean was computed from the t distribution') : '',
+    P.has('medCI') ? L(`${P.has('meanCI') ? 'celui' : 'L\'intervalle de confiance à 95 %'} de la médiane, sans hypothèse sur la distribution, par la méthode exacte fondée sur les statistiques d'ordre et la loi binomiale (Campbell et Gardner, 1988)`, `${P.has('meanCI') ? 'that' : 'The 95% confidence interval'} of the median, without distributional assumption, by the exact method based on order statistics and the binomial distribution (Campbell and Gardner, 1988)`) : ''].filter(Boolean).join(aSemi()) + '.');
   if (P.has('shapiro') || P.has('normGraph')) { const fd = P.has('fd'), ib = P.has('intBar');
     out.push((P.has('shapiro') ? L('L\'écart à la loi normale a été apprécié par le test de Shapiro-Wilk (Shapiro et Wilk, 1965 ; Royston, 1995)', 'Departure from normality was assessed with the Shapiro-Wilk test (Shapiro and Wilk, 1965; Royston, 1995)') : L('La normalité a été appréciée graphiquement', 'Normality was assessed graphically'))
       + (fd && ib ? L(' et sur un histogramme dont le nombre de classes suit la règle de Freedman et Diaconis (1981) ou, pour les variables entières à peu de valeurs, sur un diagramme en barres par valeur.', ' and on a histogram whose number of bins follows the Freedman-Diaconis rule (1981) or, for integer variables with few values, on a bar chart by value.')
@@ -4569,7 +4617,7 @@ function acadMethodsSection(o) { // o : { nat, design, pop: [phrases], dict: () 
   const soft = fr ? `Les calculs ont été réalisés avec PaluAlerte ${CONFIG.version} (Maomou, ${yr} ; doi : ${CONFIG.doi}), outil libre dont les procédures statistiques sont vérifiées contre le logiciel R.` : `Computations were performed with PaluAlerte ${CONFIG.version} (Maomou, ${yr}; doi: ${CONFIG.doi}), an open tool whose statistical procedures are checked against R.`;
   const eth = acadTodo(L('À compléter par l\'auteur : avis du comité d\'éthique (nom, numéro, date), autorisations obtenues, consentement des participants, anonymisation des données.', 'To be completed by the author: ethics committee approval (name, number, date), permissions, participant consent, data anonymisation.'));
   return { title: ['memoire', 'these'].includes(o.nat) ? L('Méthodologie', 'Methodology') : L('Méthodes', 'Methods'), role: 'methods', blocks: [], _src: [
-    { h: L('Type d\'étude', 'Study design') }, { p: o.design }, { h: L('Population et échantillon', 'Population and sample') }, { p: o.pop.filter(Boolean).join(' ') },
+    { h: L('Type d\'étude', 'Study design') }, { p: o.design }, { h: L('Population et échantillon', 'Population and sample') }, { pf: () => o.pop.map(x => typeof x === 'function' ? x() : x).filter(Boolean).join(' ') },
     { h: L('Variables', 'Variables') }, { tf: o.dict },
     { h: L('Analyse statistique', 'Statistical analysis') }, { pf: () => o.analysis().filter(Boolean).join(' ') }, { h: L('Logiciels', 'Software') }, { p: soft }, { h: L('Considérations éthiques', 'Ethical considerations') }, { p: eth }] }; }
 // Dictionnaire des variables : nom, libellé, type, modalités ou étendue, % manquants (recalculé : libellés, ordre, choix multiples)
@@ -4591,6 +4639,7 @@ function acadShow(pt) { const c = (ACAD.pt[pt.id] || {}).show, want = c && c !==
 // Titre du rapport : modifiable, mémorisé par rapport (clé tirée du titre d'origine)
 function acadTitle(rep) { if (rep._title0 === undefined) rep._title0 = rep.title; rep._tkey = norm(stripTags(rep._title0)).slice(0, 80); rep.title = (ACAD.titles[rep._tkey] || '').trim() ? esc(ACAD.titles[rep._tkey].trim()) : rep._title0; }
 function acadRefresh(rep, early) { if (!rep || !rep.academic) return rep; ACAD_GEN++; if (!early) acadTitle(rep);
+  if (rep._refBuild && rep._refBlock && !early) try { rep._refBlock.ul = rep._refBuild(); } catch (e) { console.warn(e); }
   const S = rep.sections, ri = S.findIndex(s => s.role === 'results'), ch = parseInt(ACAD.chap, 10);
   rep._t0 = Math.max(1, parseInt(ACAD.t0, 10) || 1); rep._f0 = Math.max(1, parseInt(ACAD.f0, 10) || 1);
   const src = String(ACAD.src || '').trim(), srcTxt = src ? ' ' + L('Source : ', 'Source: ') + esc(src) + '.' : '';
@@ -4693,8 +4742,10 @@ const withMethods0_std = withMethods0;
 const acadStdMethodsTxt = kind => { const t = withMethods0_std({ sections: [] }, kind); return (t.sections[0] && t.sections[0].blocks[0].p) || ''; };
 withMethods0 = function (rep, kind, extra) { if (!rep || !rep.academic) return withMethods0_std(rep, kind, extra);
   const tmp = withMethods0_std({ sections: [] }, kind, extra), stdRefs = (tmp.sections[1] && tmp.sections[1].blocks[0].ul) || [];
-  const mine = (rep.refKeys || []).map(k => REFKEY[k] && REFS.find(r => r.startsWith(REFKEY[k]))).filter(Boolean);
-  rep.sections.push({ title: L('Références', 'References'), blocks: [{ ul: [...new Set(mine.concat(rep.refMerge ? stdRefs : []))].sort((a, b) => a.localeCompare(b)) }] });
+  // Liste recalculée à chaque affichage : des références s'ajoutent quand l'auteur active une option (Mantel-Haenszel, bootstrap…)
+  rep._refBuild = () => { const keys = [...new Set((rep.refKeys || []).concat(rep.refFn ? rep.refFn() : []))], mine = keys.map(k => REFKEY[k] && REFS.find(r => r.startsWith(REFKEY[k]))).filter(Boolean);
+    return [...new Set(mine.concat(rep.refMerge ? stdRefs : []))].sort((a, b) => a.localeCompare(b)); };
+  rep._refBlock = { ul: rep._refBuild() }; rep.sections.push({ title: L('Références', 'References'), blocks: [rep._refBlock] });
   rep.sections.push(traceSection(kind, rep)); acadRefresh(rep, true); return rep; };
 
 /* ===== Analyse libre (« Analyse statistique et rapport », enquête) : Méthodes et description de l'échantillon ===== */
@@ -4705,7 +4756,11 @@ function acadSurvey(o) { // o : { DS, Y, yType, ev, Xs, Wc, Kc, Sc, pw, clu, stv
   const design = (fr ? `Il s'agissait d'une étude transversale à visée analytique, fondée sur des données individuelles (une ligne par personne ou par unité observée) issues du fichier ${aQ(esc(DS.name))}. ` : `This was an analytical cross-sectional study based on individual data (one row per person or observed unit) from the file ${aQ(esc(DS.name))}. `)
     + acadTodo(L('Type d\'étude déduit du plan d\'analyse choisi : à confirmer, et à compléter par le lieu, la période et le mode de recrutement.', 'Design inferred from the chosen analysis plan: to be confirmed and completed with setting, period and recruitment.'));
   const pop = [fr ? `Le fichier comptait ${fmt(DS.n, 0)} observations. La variable dépendante ${aQ(esc(Y.name))} était renseignée pour ${fmt(nY, 0)} d'entre elles${DS.n - nY ? ` ; ${fmt(DS.n - nY, 0)} observation(s) sans valeur pour cette variable ont été exclues des analyses qui la concernent` : ''}.` : `The file contained ${fmt(DS.n, 0)} observations. The outcome ${aQ(esc(Y.name))} was available for ${fmt(nY, 0)}${DS.n - nY ? `; ${fmt(DS.n - nY, 0)} observation(s) without a value were excluded from the analyses involving it` : ''}.`,
-    o.fam && o.nModel ? L(`Le modèle multivarié a porté sur les ${fmt(o.nModel, 0)} observations complètes pour l'ensemble des variables retenues (${fmt(DS.n - o.nModel, 0)} exclues).`, `The multivariable model used the ${fmt(o.nModel, 0)} observations complete for all selected variables (${fmt(DS.n - o.nModel, 0)} excluded).`) : '',
+    // Effectif de chaque modèle (complet et, s'il est présenté, réduit) ; recalculé quand l'auteur change de modèle
+    () => { const st = o.mdl && o.mdl.state ? o.mdl.state() : null, nF = st && !st.full.empty ? st.full.n : o.nModel; if (!(o.fam && nF)) return '';
+      const red = st && st.reduced && st.cur === st.reduced ? st.reduced : null;
+      return red ? L(`Le modèle multivarié complet aurait porté sur ${fmt(nF, 0)} observations complètes pour l'ensemble des variables (${fmt(DS.n - nF, 0)} exclues) ; le modèle réduit présenté a porté sur ${fmt(red.n, 0)} observations complètes (${fmt(DS.n - red.n, 0)} exclues).`, `The full multivariable model would have used ${fmt(nF, 0)} observations complete for all variables (${fmt(DS.n - nF, 0)} excluded); the reduced model shown used ${fmt(red.n, 0)} complete observations (${fmt(DS.n - red.n, 0)} excluded).`)
+        : L(`Le modèle multivarié a porté sur les ${fmt(nF, 0)} observations complètes pour l'ensemble des variables retenues (${fmt(DS.n - nF, 0)} exclues).`, `The multivariable model used the ${fmt(nF, 0)} observations complete for all selected variables (${fmt(DS.n - nF, 0)} excluded).`); },
     SVY ? (fr ? `Le plan de sondage a été pris en compte${o.Wc ? ` : poids ${aQ(esc(o.Wc.name))}` : ''}${o.Kc ? `${o.Wc ? ',' : ' :'} grappes ${aQ(esc(o.Kc.name))}` : ''}${o.Sc ? `, strates ${aQ(esc(o.Sc.name))}` : ''}.` : `The survey design was accounted for${o.Wc ? `: weights ${aQ(esc(o.Wc.name))}` : ''}${o.Kc ? `, clusters ${aQ(esc(o.Kc.name))}` : ''}${o.Sc ? `, strata ${aQ(esc(o.Sc.name))}` : ''}.`) : ''];
   const TL = TYPE_LAB(), dictCols = [...all, o.Wc, o.Kc, o.Sc].filter(Boolean), dict = () => acadDict(dictCols, c => TL[c.type] || c.type, DS.n);
   // Analyse statistique : seulement les procédures utilisées
@@ -4715,9 +4770,10 @@ function acadSurvey(o) { // o : { DS, Y, yType, ev, Xs, Wc, Kc, Sc, pw, clu, stv
   if (/ANOVA/.test(T)) tl.push(L('l\'analyse de variance à un facteur', 'one-way analysis of variance')); if (/Kruskal/.test(T)) { tl.push(L('le test de Kruskal-Wallis', 'the Kruskal-Wallis test')); refs.add('kw'); }
   if (/Pearson/.test(T)) tl.push(L('le coefficient de corrélation de Pearson', 'Pearson\'s correlation coefficient')); if (/Wald/.test(T)) { tl.push(L('un test de Wald tenant compte du plan de sondage', 'a design-based Wald test')); refs.add('lumley'); }
   const an = [], andList = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + L(' et ', ' and ') + a[a.length - 1];
-  if (o.biv) { an.push(...acadBivMethods(o.biv.procs)); o.biv.refs.forEach(k => refs.add(k)); }
+  // Phrases recalculées à chaque affichage (fonctions) : elles suivent les réglages faits dans le rapport (bootstrap, modèle réduit ou complet, Mantel-Haenszel)
+  if (o.biv) { an.push(() => acadBivMethods(o.biv.procs)); o.biv.refs.forEach(k => refs.add(k)); }
   else if (tl.length) an.push((fr ? `Les associations avec ${aQ(esc(Y.name))} ont été testées par ${andList(tl)}` : `Associations with ${aQ(esc(Y.name))} were tested with ${andList(tl)}`) + (/Welch|Mann|ANOVA|Kruskal/.test(T) ? L(' ; le test non paramétrique a été retenu lorsque la distribution était asymétrique (coefficient d\'asymétrie supérieur à 1 en valeur absolue).', '; the non-parametric test was used when the distribution was skewed (absolute skewness above 1).') : '.'));
-  if (o.mdl) { an.push(...o.mdl.methods()); o.mdl.refs().forEach(k => refs.add(k)); }
+  if (o.mdl) an.push(() => o.mdl.methods());
   else if (o.fam) { const mn = { binomial: L('régression logistique (rapports de cotes bruts et ajustés)', 'logistic regression (crude and adjusted odds ratios)'), poisson: L('régression de Poisson, ou binomiale négative en cas de surdispersion (rapports de taux bruts et ajustés)', 'Poisson regression, or negative binomial if overdispersed (crude and adjusted rate ratios)'), gaussian: L('régression linéaire (différences de moyennes brutes et ajustées)', 'linear regression (crude and adjusted mean differences)') }[o.fam];
     an.push(L(`Les facteurs associés ont été estimés par ${mn}, avec leur intervalle de confiance à 95 %, sur les observations complètes.`, `Associated factors were estimated by ${mn}, with 95% confidence intervals, on complete observations.`));
     if (o.fam === 'binomial' && !SVY) { an.push(L('La discrimination du modèle a été mesurée par l\'aire sous la courbe ROC et sa calibration par le test de Hosmer-Lemeshow (Hosmer et al., 2013).', 'Model discrimination was measured by the area under the ROC curve and calibration by the Hosmer-Lemeshow test (Hosmer et al., 2013).')); refs.add('hosmer'); }
@@ -4725,10 +4781,12 @@ function acadSurvey(o) { // o : { DS, Y, yType, ev, Xs, Wc, Kc, Sc, pw, clu, stv
   an.push(L('Les données manquantes n\'ont pas été imputées : chaque description porte sur les observations renseignées pour la variable' + (o.fam ? ', et le modèle sur les cas complets.' : '.'), 'Missing data were not imputed: each description uses the observations available for the variable' + (o.fam ? ', and the model uses complete cases.' : '.')));
   if (tl.length || o.fam || o.biv || o.mdl) an.push(L('Le seuil de signification a été fixé à 5 % (tests bilatéraux).', 'The significance level was set at 5% (two-sided tests).'));
   an.push(L('La présentation suit les recommandations STROBE pour les études observationnelles (von Elm et al., 2007).', 'Reporting follows the STROBE recommendations for observational studies (von Elm et al., 2007).')); refs.add('strobe');
-  const methods = acadMethodsSection({ nat: o.nat, design, pop, dict, analysis: () => acadDescMethods(acadProcs(desc()), SVY).concat(an) });
+  const methods = acadMethodsSection({ nat: o.nat, design, pop, dict, analysis: () => acadDescMethods(acadProcs(desc()), SVY).concat(...an.map(x => typeof x === 'function' ? x() : [x])) });
   const intro = fr ? `L'échantillon comptait ${fmt(DS.n, 0)} observations. Pour chaque variable, la description porte sur les observations renseignées.` : `The sample included ${fmt(DS.n, 0)} observations. Each variable is described on the observations with data.`;
   const results = { title: L('Résultats', 'Results'), role: 'results', blocks: [], _src: [{ h: L('Description de l\'échantillon', 'Description of the sample') }, { p: intro }, { lazy: desc }].concat(o.biv ? o.biv.src : []).concat(o.mdl ? o.mdl.src : []) };
-  return { methods, results, refKeys: [...refs], vars: all }; }
+  // Références qui dépendent des réglages faits dans le rapport (modèle, Mantel-Haenszel, bootstrap)
+  const refFn = () => [].concat(o.mdl ? o.mdl.refs() : [], o.biv && typeof acadBootOn === 'function' && acadBootOn(o.biv.procs) ? ['efron'] : []);
+  return { methods, results, refKeys: [...refs], refFn, vars: all }; }
 
 /* ===== Projet d'analyse guidé : Méthodes, description de l'échantillon et échelles ===== */
 function acadProjetParts(o) { // o : { M, D, nat, dictDefs }
@@ -4781,12 +4839,50 @@ const bVal = (c, l) => c._mc && (l === '1' || l === '0') && !(ACAD.vlab[norm(c.k
 /* ===== Calculs (une seule fois) ===== */
 const B_NUM = c => ['num', 'count', 'pop', 'year'].includes(c.type);
 const bDec = x => amtDec(x, Math.min(2, aDec(x) + 1));
+// Option (avenant n° 1, § 2.3) : IC 95 % par bootstrap BCa de la différence de médianes entre deux groupes ; 2 000 rééchantillonnages
+// faits séparément dans chaque groupe, graine fixée et affichée (2026 par défaut) ; résultats gardés en mémoire (calcul coûteux)
+const ACAD_BOOT_MEMO = new Map(), bBootSeed = () => { const s = parseInt(ACAD.bootSeed, 10); return Number.isFinite(s) && s > 0 ? s : 2026; };
+Object.assign(REFKEY, { efron: 'Efron B', campbell: 'Campbell MJ' });
+// Seulement pour les comparaisons décrites par la médiane (test de Mann-Whitney)
+function acadBootOn(P) { return !!ACAD.boot && P.has('mw'); }
+function bBootDiff(key, a, b) { const seed = bBootSeed(), k = [key, seed, a.length, b.length, a[0], b[0]].join('|');
+  if (!ACAD_BOOT_MEMO.has(k)) ACAD_BOOT_MEMO.set(k, bootBCa([a, b], g => quantile(g[0], 0.5) - quantile(g[1], 0.5), 2000, seed)); return ACAD_BOOT_MEMO.get(k); }
+const bBootTxt = (bt, la, lb, dk) => { const ci = Number.isFinite(bt.lo) && Number.isFinite(bt.hi) ? L(`IC 95 % par bootstrap BCa : ${bF(bt.lo, dk)} à ${bF(bt.hi, dk)}`, `BCa bootstrap 95% CI: ${bF(bt.lo, dk)} to ${bF(bt.hi, dk)}`)
+    : L('IC par bootstrap BCa non calculable : presque toutes les répliques donnent la même différence (valeurs très groupées)', 'BCa bootstrap CI not computable: nearly all replicates give the same difference (heavily tied values)');
+  return L(`Différence de médianes (${bQ(la)} moins ${bQ(lb)}) : ${bF(bt.est, dk)} (${ci} ; ${fmt(bt.B, 0)} rééchantillonnages, graine ${bt.seed}).`, `Difference in medians (${bQ(la)} minus ${bQ(lb)}): ${bF(bt.est, dk)} (${ci}; ${fmt(bt.B, 0)} resamples, seed ${bt.seed}).`); };
+// Échelle ordinale codée en chiffres (score, Likert 1–5…) : valeurs entières, 3 à 7 valeurs distinctes
+const bOrdinal = v => { const u = new Set(v.filter(Number.isFinite)); return u.size >= 3 && u.size <= 7 && [...u].every(Number.isInteger); };
+// « Pourquoi ce test ? » (avenant n° 1, § 2.1) : une phrase qui justifie le choix à partir des faits observés
+function bWhy(r) { const w = r.why || {}, t = r.test, sk = x => bF(x, 2), fr = aFr();
+  if (!t || t.name === 'none') return '';
+  if (t.name === 'wald') return L('Test de Wald issu d\'une régression pondérée, car les données proviennent d\'une enquête avec plan de sondage (poids, grappes ou strates).', 'Wald test from a weighted regression, because the data come from a survey with a sampling design (weights, clusters or strata).');
+  const cells = `${w.lt5} ${fr ? 'case' + (w.lt5 > 1 ? 's' : '') + ' sur' : 'of'} ${w.cells}`;
+  switch (t.name) {
+    case 'fisher': return L(`Test exact de Fisher, car un effectif attendu était inférieur à 5 (minimum : ${bF(w.min, 1)}).`, `Fisher's exact test, because an expected count was below 5 (minimum: ${bF(w.min, 1)}).`);
+    case 'ffh': return L(`Test exact de Fisher-Freeman-Halton (20 000 simulations), car plus de 20 % des effectifs attendus étaient inférieurs à 5 (${cells} ; minimum : ${bF(w.min, 1)}).`, `Fisher-Freeman-Halton exact test (20,000 simulations), because more than 20% of expected counts were below 5 (${cells}; minimum: ${bF(w.min, 1)}).`);
+    case 'chi2': return w.k === '2x2' ? L(`Test du khi-deux de Pearson, car tous les effectifs attendus étaient d'au moins 5 (minimum : ${bF(w.min, 1)}).`, `Pearson's chi-square test, because all expected counts were at least 5 (minimum: ${bF(w.min, 1)}).`)
+      : L(`Test du khi-deux de Pearson, car 20 % au plus des effectifs attendus étaient inférieurs à 5 (${cells} ; minimum : ${bF(w.min, 1)}).`, `Pearson's chi-square test, because at most 20% of expected counts were below 5 (${cells}; minimum: ${bF(w.min, 1)}).`);
+    case 't': case 'welchA': { const nm = t.name === 't' ? L('Test t de Welch', 'Welch\'s t test') : L('ANOVA de Welch', 'Welch\'s ANOVA');
+      return L(`${nm}, car la distribution était peu asymétrique (coefficient d'asymétrie : ${sk(w.sk)}) et aucun petit groupe (moins de 15 observations) ne s'écartait de la loi normale ; la méthode de Welch ne suppose pas l'égalité des variances.`,
+        `${nm}, because the distribution was not markedly skewed (skewness: ${sk(w.sk)}) and no small group (fewer than 15 observations) departed from normality; Welch's method does not assume equal variances.`); }
+    case 'mw': case 'kw': { const nm = t.name === 'mw' ? L('Test de Mann-Whitney plutôt que t de Welch', 'Mann-Whitney test rather than Welch\'s t test') : L('Test de Kruskal-Wallis plutôt qu\'ANOVA de Welch', 'Kruskal-Wallis test rather than Welch\'s ANOVA');
+      return w.why === 'small' ? L(`${nm}, car le groupe ${bQ(bVal(r.c, w.l) || w.l)} comptait moins de 15 observations (n = ${w.n}) et s'écartait de la loi normale (Shapiro-Wilk : ${aP(w.sw)}).`, `${nm}, because the ${bQ(bVal(r.c, w.l) || w.l)} group had fewer than 15 observations (n = ${w.n}) and departed from normality (Shapiro-Wilk: ${aP(w.sw)}).`)
+        : L(`${nm}, car la distribution était asymétrique (coefficient d'asymétrie : ${sk(w.sk)}).`, `${nm}, because the distribution was skewed (skewness: ${sk(w.sk)}).`); }
+    case 'pearson': return L(`Corrélation de Pearson, car les deux distributions étaient peu asymétriques (coefficients d'asymétrie : ${sk(w.xSk)} et ${sk(w.ySk)}).`, `Pearson correlation, because both distributions were not markedly skewed (skewness: ${sk(w.xSk)} and ${sk(w.ySk)}).`);
+    case 'spearman': { const why = [Math.abs(w.xSk) > 1 || Math.abs(w.ySk) > 1 ? L(`une distribution était asymétrique (coefficients d'asymétrie : ${sk(w.xSk)} et ${sk(w.ySk)})`, `a distribution was skewed (skewness: ${sk(w.xSk)} and ${sk(w.ySk)})`) : '',
+        w.xOrd || w.yOrd ? L('une variable est une échelle ordinale (3 à 7 valeurs entières)', 'a variable is an ordinal scale (3 to 7 integer values)') : ''].filter(Boolean).join(L(' et ', ' and '));
+      return L(`Corrélation de Spearman plutôt que de Pearson, car ${why}.`, `Spearman correlation rather than Pearson, because ${why}.`); }
+    default: return ''; } }
 function acadBivStats(o) { // o : { Y, yv, yType ('bin' | 'num'), ev, Xs, S: { w, cl, st } | null }
   const { yv, S } = o, bin = o.yType === 'bin', idx = yv.map((_, i) => i).filter(i => Number.isFinite(yv[i]) && (!S || ((!S.w || Number.isFinite(S.w[i])) && (!S.cl || S.cl[i]))));
   const W = i => S && S.w ? S.w[i] : 1, sub = (a, ids) => ids.map(i => a[i]), design = ids => S ? [S.w ? sub(S.w, ids) : ids.map(() => 1), S.cl ? sub(S.cl, ids) : null, S.st ? sub(S.st, ids) : null] : [null, null, null];
   const fit = (X, y, ids, fam) => { const [w, cl, st] = design(ids); return S ? glm(X, y, fam, null, w, cl, st) : glm(X, y, fam); };
   const qOf = f => f.design && f.dfD ? tInv975(f.dfD) : 1.959963984540054, procs = new Set(), refs = new Set(), res = [];
-  const yAll = sub(yv, idx), ySkew = !bin && Math.abs(describe(yAll).skew) > 1;
+  const yAll = sub(yv, idx), ySk = bin ? NaN : describe(yAll).skew, ySkew = !bin && Math.abs(ySk) > 1, yOrd = !bin && bOrdinal(yAll);
+  // Avenant n° 1, § 2.1 : test non paramétrique si |asymétrie| > 1, ou si un groupe compte moins de 15 observations et s'écarte de la loi normale (Shapiro-Wilk p < 0,05)
+  const npDec = (gs, labs, sk) => { refs.add('shapiro'); if (Math.abs(sk) > 1) return { np: true, why: 'skew', sk };
+    for (let k = 0; k < gs.length; k++) if (gs[k].length < 15) { const sw = shapiroWilk(gs[k]); if (sw && sw.p < 0.05) return { np: true, why: 'small', sk, l: labs[k], n: gs[k].length, sw: sw.p }; }
+    return { np: false, why: 'ok', sk, nMin: Math.min(...gs.map(g => g.length)) }; };
   o.Xs.forEach(c => { try {
     if (c._mc) procs.add('multi');
     if (!B_NUM(c)) { const ids = idx.filter(i => aFilled(c.raw[i])), lv0 = acadLevels(c).filter(l => ids.some(i => String(c.raw[i]).trim() === l)); if (lv0.length < 2) return;
@@ -4800,31 +4896,36 @@ function acadBivStats(o) { // o : { Y, yv, yType ('bin' | 'num'), ev, Xs, S: { w
           q0.or = sep ? NaN : Math.exp(f.beta[k]); q0.orLo = sep ? NaN : Math.exp(f.beta[k] - q * f.se[k]); q0.orHi = sep ? NaN : Math.exp(f.beta[k] + q * f.se[k]); q0.sep = sep; });
         procs.add('or');
         if (S) { const w = waldTest(f, lv.slice(1).map((_, k) => k + 1)); r.test = { name: 'wald', stat: w.stat, df: w.df1 || w.df, df2: w.df2, p: w.p }; procs.add('svy'); refs.add('lumley'); }
-        else { const ct = chi2Test(tab), cv = cramerV(tab); r.eff = { name: 'V', v: cv.V, lo: cv.lo, hi: cv.hi }; procs.add('V'); refs.add('cramer'); refs.add('smithson');
-          if (ct.minE < 5 && lv.length === 2) { r.test = { name: 'fisher', p: fisher2x2(tab[0][0], tab[0][1], tab[1][0], tab[1][1]) }; procs.add('fisher'); }
-          else if (ct.minE < 5) { r.test = { name: 'ffh', p: fisherMC(tab).p }; procs.add('ffh'); refs.add('ffh'); }
+        else { const ct = chi2Test(tab), cv = cramerV(tab), ei = expectedInfo(tab); r.eff = { name: 'V', v: cv.V, lo: cv.lo, hi: cv.hi }; procs.add('V'); refs.add('cramer'); refs.add('smithson');
+          r.why = { k: lv.length === 2 ? '2x2' : 'rxc', min: ei.min, lt5: ei.lt5, cells: ei.cells };
+          // 2 × 2 : Fisher si un effectif attendu < 5 ; tableau plus grand : Fisher-Freeman-Halton si plus de 20 % des effectifs attendus < 5
+          if (ei.min < 5 && lv.length === 2) { r.test = { name: 'fisher', p: fisher2x2(tab[0][0], tab[0][1], tab[1][0], tab[1][1]) }; procs.add('fisher'); }
+          else if (lv.length > 2 && ei.share > 0.2) { r.test = { name: 'ffh', p: fisherMC(tab).p }; procs.add('ffh'); refs.add('ffh'); }
           else { r.test = { name: 'chi2', stat: ct.stat, df: ct.df, p: ct.p }; procs.add('chi2'); } } }
-      else { const gs = lv.map(l => ids2.filter(i => at(i) === l).map(i => yv[i])); r.groups = lv.map((l, k) => ({ l, v: gs[k], d: describe(gs[k]) })); r.np = ySkew;
-        if (gs.some(g => g.length < 2)) return res.push(Object.assign(r, { test: { name: 'none', p: NaN } }));
+      else { const gs = lv.map(l => ids2.filter(i => at(i) === l).map(i => yv[i])); r.groups = lv.map((l, k) => ({ l, v: gs[k], d: describe(gs[k]) }));
+        if (gs.some(g => g.length < 2)) return res.push(Object.assign(r, { np: ySkew, test: { name: 'none', p: NaN } }));
+        const dn = npDec(gs, lv, ySk); r.np = dn.np; r.why = Object.assign({ k: lv.length === 2 ? 'g2' : 'g3' }, dn);
         if (S) { const f = fit(ids2.map(i => [1].concat(lv.slice(1).map(l => at(i) === l ? 1 : 0))), ids2.map(i => yv[i]), ids2, 'gaussian'), w = waldTest(f, lv.slice(1).map((_, k) => k + 1)); r.test = { name: 'wald', stat: w.stat, df: w.df1 || w.df, df2: w.df2, p: w.p }; procs.add('svy'); refs.add('lumley'); }
-        else if (lv.length === 2 && !ySkew) { const t = welchT(gs[1], gs[0]), d = cohenD(gs[1], gs[0]); r.test = { name: 't', stat: t.stat, df: t.df, p: t.p }; r.eff = { name: 'd', v: d.d, lo: d.lo, hi: d.hi }; procs.add('t'); refs.add('welch'); refs.add('cohen'); }
+        else if (lv.length === 2 && !r.np) { const t = welchT(gs[1], gs[0]), d = cohenD(gs[1], gs[0]); r.test = { name: 't', stat: t.stat, df: t.df, p: t.p }; r.eff = { name: 'd', v: d.d, lo: d.lo, hi: d.hi }; procs.add('t'); refs.add('welch'); refs.add('cohen'); }
         else if (lv.length === 2) { const m = mwR(gs[1], gs[0]); r.test = { name: 'mw', stat: m.stat, p: m.p }; r.eff = { name: 'r', v: m.r }; procs.add('mw'); refs.add('mw'); refs.add('tomczak'); }
-        else if (!ySkew) { const sd2 = r.groups.map(g => g.d.sd ** 2), het = Math.max(...sd2) / Math.min(...sd2) > 4, a = het ? welchAnova(gs) : anova1(gs);
-          r.test = { name: het ? 'welchA' : 'anova', stat: a.stat, df: a.df1, df2: a.df2, p: a.p }; r.eff = { name: 'eta2', v: eta2(gs) }; procs.add(het ? 'welchA' : 'anova'); if (het) refs.add('welch51');
+        else if (!r.np) { const a = welchAnova(gs); // ANOVA de Welch par défaut (ne suppose pas l'égalité des variances)
+          r.test = { name: 'welchA', stat: a.stat, df: a.df1, df2: a.df2, p: a.p }; r.eff = { name: 'eta2', v: eta2(gs) }; procs.add('welchA'); refs.add('welch51');
           if (a.p < 0.05) { r.post = gamesHowell(gs, lv).map(x => ({ a: x.a, b: x.b, p: x.p })); procs.add('gh'); refs.add('games'); } }
         else { const kw = kruskal(gs); r.test = { name: 'kw', stat: kw.stat, df: kw.df, p: kw.p }; r.eff = { name: 'eps2', v: eps2KW(gs) }; procs.add('kw'); refs.add('kw'); refs.add('tomczak');
           if (kw.p < 0.05) { r.post = dunnHolm(gs, lv).map(x => ({ a: x.a, b: x.b, p: x.pAdj })); procs.add('dunn'); refs.add('dunn'); refs.add('holm'); } } }
       res.push(r); }
-    else { const ids = idx.filter(i => Number.isFinite(numv(c.raw[i]))), x = ids.map(i => numv(c.raw[i])); if (ids.length < 5) return; const xSkew = Math.abs(describe(x).skew) > 1, r = { c, kind: 'num', n: ids.length, np: xSkew, x, dk: bDec(x) };
+    else { const ids = idx.filter(i => Number.isFinite(numv(c.raw[i]))), x = ids.map(i => numv(c.raw[i])); if (ids.length < 5) return; const xSk = describe(x).skew, xSkew = Math.abs(xSk) > 1, r = { c, kind: 'num', n: ids.length, np: xSkew, x, dk: bDec(x) };
       if (bin) { const g1 = ids.filter(i => yv[i] === 1).map(i => numv(c.raw[i])), g0 = ids.filter(i => yv[i] === 0).map(i => numv(c.raw[i])); r.g1 = describe(g1); r.g0 = describe(g0); r.all = describe(x); r.v1 = g1; r.v0 = g0;
         const f = fit(ids.map(i => [1, numv(c.raw[i])]), ids.map(i => yv[i]), ids, 'binomial'), q = qOf(f); r.b = f.beta[1]; r.sb = f.se[1]; r.q = q; procs.add('or');
         if (S) { r.test = { name: 'wald', p: f.pval[1] }; procs.add('svy'); refs.add('lumley'); }
         else if (g1.length < 2 || g0.length < 2) r.test = { name: 'none', p: NaN };
-        else if (!xSkew) { const t = welchT(g1, g0), d = cohenD(g1, g0); r.test = { name: 't', stat: t.stat, df: t.df, p: t.p }; r.eff = { name: 'd', v: d.d, lo: d.lo, hi: d.hi }; procs.add('t'); refs.add('welch'); refs.add('cohen'); }
-        else { const m = mwR(g1, g0); r.test = { name: 'mw', stat: m.stat, p: m.p }; r.eff = { name: 'r', v: m.r }; procs.add('mw'); refs.add('mw'); refs.add('tomczak'); } }
-      else { const y = ids.map(i => yv[i]); r.y = y;
+        else { const dn = npDec([g1, g0], [o.evLab(), o.nonLab()], xSk); r.np = dn.np; r.why = Object.assign({ k: 'g2', grp: true }, dn);
+          if (!dn.np) { const t = welchT(g1, g0), d = cohenD(g1, g0); r.test = { name: 't', stat: t.stat, df: t.df, p: t.p }; r.eff = { name: 'd', v: d.d, lo: d.lo, hi: d.hi }; procs.add('t'); refs.add('welch'); refs.add('cohen'); }
+          else { const m = mwR(g1, g0); r.test = { name: 'mw', stat: m.stat, p: m.p }; r.eff = { name: 'r', v: m.r }; procs.add('mw'); refs.add('mw'); refs.add('tomczak'); } } }
+      else { const y = ids.map(i => yv[i]), xOrd = bOrdinal(x); r.y = y; r.why = { k: 'cor', xSk, ySk, xOrd, yOrd };
         if (S) { const f = fit(ids.map(i => [1, numv(c.raw[i])]), y, ids, 'gaussian'); r.test = { name: 'wald', p: f.pval[1] }; procs.add('svy'); refs.add('lumley'); }
-        else if (!xSkew && !ySkew) { const pc = pearsonCI(x, y); r.test = { name: 'pearson', stat: pc.t, df: pc.df, p: pc.p }; r.eff = { name: 'rP', v: pc.r, lo: pc.lo, hi: pc.hi }; procs.add('pearson'); }
+        // Pearson ; Spearman si une distribution est asymétrique ou si l'une des variables est une échelle ordinale (avenant n° 1, § 2.1)
+        else if (!xSkew && !ySkew && !xOrd && !yOrd) { const pc = pearsonCI(x, y); r.test = { name: 'pearson', stat: pc.t, df: pc.df, p: pc.p }; r.eff = { name: 'rP', v: pc.r, lo: pc.lo, hi: pc.hi }; procs.add('pearson'); }
         else { const s = spearmanRho(x, y); r.test = { name: 'spearman', p: s.p }; r.eff = { name: 'rho', v: s.rho }; procs.add('spearman'); refs.add('spearman'); } }
       res.push(r); } } catch (e) { console.warn('bivariée', c.name, e); } });
   return { res, procs, refs, bin, ySkew, n: idx.length }; }
@@ -4863,7 +4964,7 @@ function acadBivPoints(B, o) { const fr = aFr(), bin = B.bin, Y = o.Y, yLab = o.
   done.forEach(r => { const xl = esc(acadLab(r.c)), sup = r.test.name ? ` <sup>${{ chi2: 'a', fisher: 'b', ffh: 'c', wald: 'd', t: 'e', mw: 'f', anova: 'g', welchA: 'h', kw: 'i', pearson: 'j', spearman: 'k' }[r.test.name] || ''}</sup>` : '';
     if (r.kind === 'cat') { rows.push([`<b>${xl}</b>`, '', '', '', aP(r.test.p).replace(/^p [=<>] ?/, m => m.includes('<') ? '< ' : '') + sup, bin ? '' : (r.eff ? bEffTxt(r.eff) : '')].slice(0, bin ? 6 : 5));
       if (bin) r.rows.forEach(q => rows.push(['&nbsp;&nbsp;' + esc(bVal(r.c, q.l)), fmt(q.n, 0), `${fmt(q.ev, 0)} (${bF(100 * q.p, 1)})`, `${fmt(q.non, 0)} (${bF(100 * (1 - q.p), 1)})`, '', q.ref ? L('1 (réf.)', '1 (ref.)') : bOR(q.or, q.orLo, q.orHi)]));
-      else r.groups.forEach(g => rows.push(['&nbsp;&nbsp;' + esc(bVal(r.c, g.l)), fmt(g.d.n, 0), bCen(g.d, r.np, o.yDk), '', ''])); }
+      else r.groups.forEach(g => rows.push(['&nbsp;&nbsp;' + esc(bVal(r.c, g.l)), fmt(g.d.n, 0), bCen(g.d, B.ySkew, o.yDk), '', ''])); }
     else if (bin) rows.push([`<b>${xl}</b>, ${r.np ? L('médiane [EIQ]', 'median [IQR]') : L('moyenne ± ET', 'mean ± SD')}`, fmt(r.n, 0), bCen(r.g1, r.np, r.dk), bCen(r.g0, r.np, r.dk), aP(r.test.p).replace(/^p [=<>] ?/, m => m.includes('<') ? '< ' : '') + sup, bORu(r).txt]);
     else rows.push([`<b>${xl}</b>`, fmt(r.n, 0), r.eff ? bEffTxt(r.eff, r.eff.name === 'rP') : '–', aP(r.test.p).replace(/^p [=<>] ?/, m => m.includes('<') ? '< ' : '') + sup, ''].slice(0, 5)); });
   const used = [...new Set(done.map(r => r.test.name))], TN = { chi2: L('a khi-deux de Pearson', 'a Pearson\'s chi-square'), fisher: L('b test exact de Fisher', 'b Fisher\'s exact test'), ffh: L('c test exact de Fisher-Freeman-Halton (20 000 simulations)', 'c Fisher-Freeman-Halton exact test (20,000 simulations)'), wald: L('d test de Wald (plan de sondage)', 'd Wald test (survey design)'), t: L('e test t de Welch', 'e Welch\'s t test'), mw: L('f test de Mann-Whitney', 'f Mann-Whitney test'), anova: L('g ANOVA à un facteur', 'g one-way ANOVA'), welchA: L('h ANOVA de Welch', 'h Welch\'s ANOVA'), kw: L('i test de Kruskal-Wallis', 'i Kruskal-Wallis test'), pearson: L('j corrélation de Pearson', 'j Pearson correlation'), spearman: L('k corrélation de Spearman', 'k Spearman correlation') };
@@ -4900,12 +5001,14 @@ function acadBivPoints(B, o) { const fr = aFr(), bin = B.bin, Y = o.Y, yLab = o.
         if (r.post) { const ps = r.post.filter(x => x.p < 0.05), meth = t.name === 'kw' ? L('Dunn, correction de Holm', 'Dunn, Holm correction') : 'Games-Howell';
           txt += ' ' + (ps.length ? (fr ? `Les comparaisons deux à deux (${meth}) montraient une différence entre ${ps.map(x => `${bQ(vl(x.a))} et ${bQ(vl(x.b))} (${aP(x.p)})`).join(aSemi())}.` : `Pairwise comparisons (${meth}) showed a difference between ${ps.map(x => `${bQ(vl(x.a))} and ${bQ(vl(x.b))} (${aP(x.p)})`).join(aSemi())}.`)
             : L(`Aucune comparaison deux à deux (${meth}) n'était significative.`, `No pairwise comparison (${meth}) was significant.`)); } }
+      if (G.length === 2 && ACAD.boot && !o.S && t.name === 'mw') txt += ' ' + bBootTxt(bBootDiff(c.key, G[1].v, G[0].v), vl(G[1].l), vl(G[0].l), dk);
       table = { caption: L(`${bQ(yLab)} selon ${bQ(xl)}`, `${bQ(yLab)} by ${bQ(xl)}`), head: [esc(xl), 'n', L('Moyenne ± ET', 'Mean ± SD'), L('Médiane [EIQ]', 'Median [IQR]')], rows: G.map(g => [esc(vl(g.l)), fmt(g.d.n, 0), bCen(g.d, false, dk), bCen(g.d, true, dk)]),
         note: st.replace(/^./, m => m.toUpperCase()) + (r.eff ? `${sc}${bEffTxt(r.eff, true)}` : '') + '.' };
       const gg = G.map(g => ({ l: vl(g.l), v: g.v })); fig = { id, caption: L(`${bQ(yLab)} selon ${bQ(xl)} (boîtes à moustaches)`, `${bQ(yLab)} by ${bQ(xl)} (box plots)`), html: acadFigBox(id, 280), make: () => boxChart(id, gg, yLab) }; }
     else if (bin) { const hiG = (r.np ? r.g1.median >= r.g0.median : r.g1.mean >= r.g0.mean), a = hiG ? r.g1 : r.g0, b = hiG ? r.g0 : r.g1, ga = hiG ? ev : `${yLab} = ${nonLab}`, gb = hiG ? `${yLab} = ${nonLab}` : ev, cw = bCenWord(r.np, null, null, r.dk, a, b);
       txt = s ? (fr ? `Les valeurs de ${bQ(xl)} étaient plus élevées dans le groupe ${bQ(ga)} que dans le groupe ${bQ(gb)} (${cw}${sc}${st}${ef}).` : `Values of ${bQ(xl)} were higher in the ${bQ(ga)} group than in the ${bQ(gb)} group (${cw}${sc}${st}${ef}).`)
         : (fr ? `Les valeurs de ${bQ(xl)} ne différaient pas de façon significative entre les groupes ${bQ(ev)} et ${bQ(`${yLab} = ${nonLab}`)} (${bCenWord(r.np, null, null, r.dk, r.g1, r.g0)}${sc}${st}${ef}).` : `Values of ${bQ(xl)} did not differ significantly between the ${bQ(ev)} and ${bQ(`${yLab} = ${nonLab}`)} groups (${bCenWord(r.np, null, null, r.dk, r.g1, r.g0)}${sc}${st}${ef}).`);
+      if (ACAD.boot && !o.S && t.name === 'mw') txt += ' ' + bBootTxt(bBootDiff(c.key, r.v1, r.v0), ev, `${yLab} = ${nonLab}`, r.dk);
       table = { caption: L(`${bQ(xl)} selon ${bQ(yLab)}`, `${bQ(xl)} by ${bQ(yLab)}`), head: [L('Groupe', 'Group'), 'n', L('Moyenne ± ET', 'Mean ± SD'), L('Médiane [EIQ]', 'Median [IQR]')], rows: [[esc(ev), fmt(r.g1.n, 0), bCen(r.g1, false, r.dk), bCen(r.g1, true, r.dk)], [esc(`${yLab} = ${nonLab}`), fmt(r.g0.n, 0), bCen(r.g0, false, r.dk), bCen(r.g0, true, r.dk)]],
         note: st.replace(/^./, m => m.toUpperCase()) + (r.eff ? `${sc}${bEffTxt(r.eff, true)}` : '') + `. ${L('OR brut', 'Crude OR')} : ${bORu(r).txt}.` };
       const gg = [{ l: evLab, v: r.v1 }, { l: nonLab, v: r.v0 }]; fig = { id, caption: L(`${bQ(xl)} selon ${bQ(yLab)} (boîtes à moustaches)`, `${bQ(xl)} by ${bQ(yLab)} (box plots)`), html: acadFigBox(id, 280), make: () => boxChart(id, gg, xl) }; }
@@ -4913,29 +5016,41 @@ function acadBivPoints(B, o) { const fr = aFr(), bin = B.bin, Y = o.Y, yLab = o.
       txt = s ? (fr ? `${bQ(xl)} et ${bQ(yLab)} étaient corrélés ${pos ? 'positivement' : 'négativement'} (${w}${sc}${st}).` : `${bQ(xl)} and ${bQ(yLab)} were ${pos ? 'positively' : 'negatively'} correlated (${w}${sc}${st}).`)
         : (fr ? `${bQ(xl)} et ${bQ(yLab)} n'étaient pas corrélés de façon significative (${w ? w + sc : ''}${st}).` : `${bQ(xl)} and ${bQ(yLab)} were not significantly correlated (${w ? w + sc : ''}${st}).`);
       const X0 = r.x, Y0 = r.y; fig = { id, caption: L(`${bQ(yLab)} en fonction de ${bQ(xl)} (n = ${fmt(r.n, 0)})`, `${bQ(yLab)} against ${bQ(xl)} (n = ${fmt(r.n, 0)})`), html: acadFigBox(id, 300), make: () => acadScatter(id, X0, Y0, xl, yLab) }; }
-    pts.push(acadPoint({ id: 'eb:' + c.key, titre: esc(xl), level: 3, resultats: [txt], def: fig ? 'fig' : 'table', table, fig, procs: [], refs: [] })); });
+    pts.push(acadPoint({ id: 'eb:' + c.key, titre: esc(xl), level: 3, resultats: [txt, bWhy(r)].filter(Boolean), def: fig ? 'fig' : 'table', table, fig, procs: [], refs: [] })); });
   return pts; }
 
 /* ===== Phrases des Méthodes (seulement les procédures utilisées) ===== */
 function acadBivMethods(P) { const out = [], fr = aFr();
   if (P.has('multi')) out.push(L('Pour l\'analyse des associations, chaque option d\'une question à choix multiple a été traitée comme une variable binaire (option citée ou non).', 'For association analyses, each option of a multiple-choice question was treated as a binary variable (option cited or not).'));
-  if (P.has('chi2') || P.has('fisher') || P.has('ffh')) { const ex = [P.has('fisher') ? L('test exact de Fisher pour un tableau 2 × 2', 'Fisher\'s exact test for a 2 × 2 table') : '', P.has('ffh') ? L('test exact de Fisher-Freeman-Halton, estimé par 20 000 simulations, au-delà (Freeman et Halton, 1951)', 'Fisher-Freeman-Halton exact test, estimated by 20,000 simulations, for larger tables (Freeman and Halton, 1951)') : ''].filter(Boolean).join(aFr() ? ' ; ' : '; ');
-    out.push(L(`Les associations entre variables qualitatives ont été testées par le test du khi-deux de Pearson${ex ? `, ou par un test exact lorsqu'un effectif attendu était inférieur à 5 (${ex})` : ''}.`, `Associations between categorical variables were tested with Pearson's chi-square test${ex ? `, or an exact test when an expected count was below 5 (${ex})` : ''}.`)); }
+  // Synthèse des règles de choix des tests (avenant n° 1, § 2.1) ; chaque point d'analyse donne ensuite les faits propres à son cas
+  if (['chi2', 'fisher', 'ffh', 't', 'mw', 'welchA', 'kw', 'pearson', 'spearman'].some(k => P.has(k))) out.push(L('Le test de chaque association a été choisi selon des règles fixées à l\'avance, rappelées dans chaque point d\'analyse avec les faits observés : test exact lorsque les effectifs attendus étaient faibles, test non paramétrique lorsque la distribution était asymétrique (coefficient d\'asymétrie supérieur à 1 en valeur absolue) ou qu\'un groupe de moins de 15 observations s\'écartait de la loi normale (test de Shapiro-Wilk, p < 0,05), méthodes de Welch qui ne supposent pas l\'égalité des variances dans les autres cas.',
+    'The test for each association was chosen by rules set in advance, recalled in each analysis point with the observed facts: an exact test when expected counts were small, a nonparametric test when the distribution was skewed (absolute skewness above 1) or a group of fewer than 15 observations departed from normality (Shapiro-Wilk test, p < 0.05), and Welch\'s methods, which do not assume equal variances, otherwise.'));
+  if (P.has('chi2') || P.has('fisher') || P.has('ffh')) { const ex = [P.has('fisher') ? L('test exact de Fisher pour un tableau 2 × 2 dont un effectif attendu était inférieur à 5', 'Fisher\'s exact test for a 2 × 2 table with an expected count below 5') : '', P.has('ffh') ? L('test exact de Fisher-Freeman-Halton, estimé par 20 000 simulations, pour un tableau plus grand dont plus de 20 % des effectifs attendus étaient inférieurs à 5 (Freeman et Halton, 1951)', 'Fisher-Freeman-Halton exact test, estimated by 20,000 simulations, for a larger table with more than 20% of expected counts below 5 (Freeman and Halton, 1951)') : ''].filter(Boolean).join(aFr() ? ' ; ' : '; ');
+    out.push(L(`Les associations entre variables qualitatives ont été testées par le test du khi-deux de Pearson${ex ? `, ou par un test exact (${ex})` : ''}.`, `Associations between categorical variables were tested with Pearson's chi-square test${ex ? `, or an exact test (${ex})` : ''}.`)); }
   if (P.has('V')) out.push(L('Leur intensité a été mesurée par le V de Cramér (Cramér, 1946), avec un intervalle de confiance à 95 % fondé sur la loi du khi-deux non centrale (Smithson, 2003).', 'Their strength was measured by Cramér\'s V (Cramér, 1946), with a 95% confidence interval based on the noncentral chi-square distribution (Smithson, 2003).'));
   if (P.has('or')) out.push(L('Les rapports de cotes bruts et leur IC à 95 % ont été estimés par régression logistique à une variable ; la modalité de référence était la première modalité de l\'échelle pour une variable ordonnée, « Non » pour une variable binaire et, sinon, la modalité la plus fréquente.', 'Crude odds ratios and their 95% CI were estimated by single-variable logistic regression; the reference category was the first category of the scale for an ordered variable, "No" for a binary variable and otherwise the most frequent category.'));
-  const two = [P.has('t') ? L('le test t de Welch, avec le d de Cohen et son IC à 95 % (Cohen, 1988)', 'Welch\'s t test, with Cohen\'s d and its 95% CI (Cohen, 1988)') : '', P.has('mw') ? L('le test de Mann-Whitney lorsque la distribution était asymétrique (coefficient d\'asymétrie supérieur à 1 en valeur absolue), avec r = |Z|/√N (Tomczak et Tomczak, 2014)', 'the Mann-Whitney test when the distribution was skewed (absolute skewness above 1), with r = |Z|/√N (Tomczak and Tomczak, 2014)') : ''].filter(Boolean);
+  const two = [P.has('t') ? L('le test t de Welch, avec le d de Cohen et son IC à 95 % (Cohen, 1988)', 'Welch\'s t test, with Cohen\'s d and its 95% CI (Cohen, 1988)') : '', P.has('mw') ? L('le test de Mann-Whitney dans les cas prévus par ces règles, avec r = |Z|/√N (Tomczak et Tomczak, 2014)', 'the Mann-Whitney test in the cases set by these rules, with r = |Z|/√N (Tomczak and Tomczak, 2014)') : ''].filter(Boolean);
   if (two.length) out.push(L(`Deux groupes ont été comparés par ${two.join(', ou par ')}.`, `Two groups were compared with ${two.join(', or with ')}.`));
-  const more = [P.has('anova') || P.has('welchA') ? L(`l'analyse de variance à un facteur${P.has('welchA') ? ', ou l\'ANOVA de Welch lorsque le rapport des variances extrêmes dépassait 4 (Welch, 1951)' : ''}, avec η²${P.has('gh') ? ', suivie des comparaisons deux à deux de Games et Howell (1976)' : ''}`, `one-way analysis of variance${P.has('welchA') ? ', or Welch\'s ANOVA when the ratio of extreme variances exceeded 4 (Welch, 1951)' : ''}, with η²${P.has('gh') ? ', followed by Games-Howell pairwise comparisons (1976)' : ''}`) : '',
+  const more = [P.has('welchA') ? L(`l'ANOVA de Welch (Welch, 1951), avec η²${P.has('gh') ? ', suivie des comparaisons deux à deux de Games et Howell (1976)' : ''}`, `Welch's ANOVA (Welch, 1951), with η²${P.has('gh') ? ', followed by Games-Howell pairwise comparisons (1976)' : ''}`) : '',
     P.has('kw') ? L(`le test de Kruskal-Wallis, avec ε² (Tomczak et Tomczak, 2014)${P.has('dunn') ? ', suivi des comparaisons de Dunn (1964) avec correction de Holm (1979)' : ''}`, `the Kruskal-Wallis test, with ε² (Tomczak and Tomczak, 2014)${P.has('dunn') ? ', followed by Dunn\'s comparisons (1964) with Holm\'s correction (1979)' : ''}`) : ''].filter(Boolean);
   if (more.length) out.push(L(`Plus de deux groupes ont été comparés par ${more.join(', ou par ')}.`, `More than two groups were compared with ${more.join(', or with ')}.`));
-  if (P.has('pearson') || P.has('spearman')) out.push(L(`La liaison entre deux variables quantitatives a été mesurée par ${[P.has('pearson') ? 'le coefficient de corrélation de Pearson, avec son IC à 95 % (transformation z de Fisher)' : '', P.has('spearman') ? 'le coefficient de Spearman lorsque l\'une des distributions était asymétrique' : ''].filter(Boolean).join(', ou par ')}.`,
-    `The relation between two quantitative variables was measured by ${[P.has('pearson') ? 'Pearson\'s correlation coefficient, with its 95% CI (Fisher\'s z transformation)' : '', P.has('spearman') ? 'Spearman\'s coefficient when either distribution was skewed' : ''].filter(Boolean).join(', or by ')}.`));
+  if (P.has('pearson') || P.has('spearman')) out.push(L(`La liaison entre deux variables quantitatives a été mesurée par ${[P.has('pearson') ? 'le coefficient de corrélation de Pearson, avec son IC à 95 % (transformation z de Fisher)' : '', P.has('spearman') ? 'le coefficient de Spearman lorsque l\'une des distributions était asymétrique ou que l\'une des variables était une échelle ordinale (3 à 7 valeurs entières)' : ''].filter(Boolean).join(', ou par ')}.`,
+    `The relation between two quantitative variables was measured by ${[P.has('pearson') ? 'Pearson\'s correlation coefficient, with its 95% CI (Fisher\'s z transformation)' : '', P.has('spearman') ? 'Spearman\'s coefficient when either distribution was skewed or either variable was an ordinal scale (3 to 7 integer values)' : ''].filter(Boolean).join(', or by ')}.`));
+  if (acadBootOn(P) && !P.has('svy')) out.push(L(`La différence de médianes entre deux groupes a été accompagnée d'un intervalle de confiance à 95 % par bootstrap corrigé et accéléré (BCa ; Efron, 1987), avec 2 000 rééchantillonnages faits séparément dans chaque groupe et une graine fixée (${bBootSeed()}) pour que le calcul soit reproductible.`,
+    `The difference in medians between two groups was given a bias-corrected and accelerated (BCa) bootstrap 95% confidence interval (Efron, 1987), with 2,000 resamples drawn separately within each group and a fixed seed (${bBootSeed()}) so that the computation is reproducible.`));
   if (P.has('svy')) out.push(L('Avec un plan de sondage, chaque association a été testée par un test de Wald issu d\'une régression pondérée (Lumley, 2004) ; les tailles d\'effet non pondérées ne sont pas présentées.', 'With a survey design, each association was tested by a Wald test from a weighted regression (Lumley, 2004); unweighted effect sizes are not shown.'));
   return out; }
 
+if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('change', e => { const t = e.target; if (!t || !t.classList) return;
+  if (t.classList.contains('acBoot')) { ACAD.boot = t.checked; acadSave(); acadRerender(t); }
+  else if (t.classList.contains('acBootSeed')) { const v = parseInt(t.value, 10); if (v > 0) ACAD.bootSeed = v; else delete ACAD.bootSeed; acadSave(); acadRerender(t); } });
+
 /* ===== Point d'entrée : analyse bivariée du rapport d'enquête ===== */
 function acadBivar(o) { const B = acadBivStats(o), pts = acadLazy(() => acadBivPoints(B, o));
-  return { src: [{ h: L('Analyse bivariée', 'Bivariate analysis') }, { lazy: pts }], procs: B.procs, refs: [...B.refs], stats: B, yLab: o.yLab, evLab: o.evLab, nonLab: o.nonLab }; }
+  // Réglage : IC bootstrap BCa des différences de médianes (seulement s'il existe une comparaison de deux groupes, sans plan de sondage)
+  const bootCtl = () => !o.S && B.procs.has('mw') ? [{ html: `<div class="noprint acBar"><label><input type="checkbox" class="acBoot"${ACAD.boot ? ' checked' : ''}> ${L('Ajouter l\'IC 95 % par bootstrap BCa des différences de médianes (2 000 rééchantillonnages)', 'Add the BCa bootstrap 95% CI of differences in medians (2,000 resamples)')}</label>`
+    + ` <label>${L('graine', 'seed')} <input type="number" min="1" step="1" class="acBootSeed" value="${bBootSeed()}" style="width:6em"></label></div>` }] : [];
+  return { src: [{ h: L('Analyse bivariée', 'Bivariate analysis') }, { bf: bootCtl }, { lazy: pts }], procs: B.procs, refs: [...B.refs], stats: B, yLab: o.yLab, evLab: o.evLab, nonLab: o.nonLab }; }
 /* ---------- PaluAlerte 4.4 : rapport académique, étape B2a : analyse multivariée (cahier des charges § 5.7) ----------
    - Régression logistique (modèle principal) : OR bruts et ajustés, événements par paramètre (issue la plus rare), VIF,
      aire sous la courbe ROC (IC de DeLong), Hosmer-Lemeshow ; Poisson (ou binomiale négative) et linéaire pour les autres variables.
@@ -5041,6 +5156,7 @@ function acadModel(o) { // o : { Y, yv, fam, ev, Xs, S, biv (statistiques bivari
         forest.push({ label: termLab(M, tm), est: a[0], lo: a[1], hi: a[2], ne, p: m.fit.pval[k + 1], tm, k }); }); });
     return { rows, forest }; };
   const modelName = m => m.robust ? L('régression de Poisson à variance robuste', 'Poisson regression with robust variance') : m.fam === 'binomial' ? L('régression logistique', 'logistic regression') : m.fam === 'poisson' ? (m.nb ? L('régression binomiale négative', 'negative binomial regression') : L('régression de Poisson', 'Poisson regression')) : L('régression linéaire', 'linear regression');
+  const nParF = k => `${k} paramètre${k > 1 ? 's' : ''}`, nParE = k => `${k} parameter${k > 1 ? 's' : ''}`;
   const evQ = () => QQ(`${o.yLab()} = ${o.evLab()}`);
   // Phrases au style article
   const sentences = (M, m, forest) => { const fr = aFr(), sc = aSemi(), out = [], lab = effLab(m, true), sig = forest.filter(f => !f.head && !f.ref && !f.ne && f.p < 0.05), ns = forest.filter(f => !f.head && !f.ref && !f.ne && !(f.p < 0.05));
@@ -5070,10 +5186,10 @@ function acadModel(o) { // o : { Y, yv, fam, ev, Xs, S, biv (statistiques bivari
 
   const point = () => { const st = state(), M = st.cur; if (M.empty) return [acadPoint({ id: 'em:model', titre: L('Modèle multivarié', 'Multivariable model'), level: 3, resultats: [L('Pas assez d\'observations complètes pour un modèle multivarié.', 'Not enough complete observations for a multivariable model.')], def: 'table' })];
     const m = st.prMain ? M.pr : M.main, { rows, forest } = tableOf(M, m), fr = aFr(), en = effName(m), nm = modelName(m), sc = aSemi();
-    const intro = fr ? `Le modèle (${nm}) a porté sur les ${fmt(M.n, 0)} observations complètes (${fmt(o.nTot - M.n, 0)} exclues pour données manquantes)${o.fam === 'binomial' ? `, avec ${fmt(M.ev, 0)} événements ${evQ()} et ${M.terms.length} paramètres, soit ${bF(M.epv, 1)} événements par paramètre (issue la plus rare)` : ''}.`
-      : `The model (${nm}) used the ${fmt(M.n, 0)} complete observations (${fmt(o.nTot - M.n, 0)} excluded for missing data)${o.fam === 'binomial' ? `, with ${fmt(M.ev, 0)} ${evQ()} events and ${M.terms.length} parameters, i.e. ${bF(M.epv, 1)} events per parameter (rarer outcome)` : ''}.`;
-    const red = st.need ? (st.cur === st.reduced ? L(`Le modèle complet comptant ${bF(st.full.epv, 1)} événements par paramètre (moins de 10), le modèle présenté a été réduit aux variables associées à p < 0,20 en analyse bivariée${Object.values(aForce()).some(Boolean) ? ' et aux variables gardées au titre des hypothèses' : ''}.`, `As the full model had ${bF(st.full.epv, 1)} events per parameter (fewer than 10), the model shown was reduced to the variables associated at p < 0.20 in bivariate analysis${Object.values(aForce()).some(Boolean) ? ' and the variables kept for the hypotheses' : ''}.`)
-      : L(`Le modèle complet a été conservé${aMdl().full ? ' à la demande de l\'auteur' : ' (aucune réduction possible)'}, bien qu'il compte moins de 10 événements par paramètre.`, `The full model was kept${aMdl().full ? ' at the author\'s request' : ' (no reduction possible)'}, although it has fewer than 10 events per parameter.`)) : '';
+    const intro = fr ? `Le modèle (${nm}) a porté sur les ${fmt(M.n, 0)} observations complètes (${fmt(o.nTot - M.n, 0)} exclues pour données manquantes)${o.fam === 'binomial' ? `, avec ${fmt(M.ev, 0)} événements ${evQ()} et ${nParF(M.terms.length)}, soit ${bF(M.epv, 1)} événements par paramètre (issue la plus rare)` : ''}.`
+      : `The model (${nm}) used the ${fmt(M.n, 0)} complete observations (${fmt(o.nTot - M.n, 0)} excluded for missing data)${o.fam === 'binomial' ? `, with ${fmt(M.ev, 0)} ${evQ()} events and ${nParE(M.terms.length)}, i.e. ${bF(M.epv, 1)} events per parameter (rarer outcome)` : ''}.`;
+    const red = st.need ? (st.cur === st.reduced ? L(`Le modèle complet (${nParF(st.full.terms.length)}, n = ${fmt(st.full.n, 0)} observations complètes) comptant ${bF(st.full.epv, 1)} événements par paramètre (moins de 10), le modèle présenté a été réduit aux variables associées à p < 0,20 en analyse bivariée${Object.values(aForce()).some(Boolean) ? ' et aux variables gardées au titre des hypothèses' : ''} (${nParF(st.reduced.terms.length)}, n = ${fmt(st.reduced.n, 0)} observations complètes${st.reduced.n !== st.full.n ? ` ; l'écart vient des données manquantes des variables écartées` : ''}).`, `As the full model (${nParE(st.full.terms.length)}, n = ${fmt(st.full.n, 0)} complete observations) had ${bF(st.full.epv, 1)} events per parameter (fewer than 10), the model shown was reduced to the variables associated at p < 0.20 in bivariate analysis${Object.values(aForce()).some(Boolean) ? ' and the variables kept for the hypotheses' : ''} (${nParE(st.reduced.terms.length)}, n = ${fmt(st.reduced.n, 0)} complete observations${st.reduced.n !== st.full.n ? '; the difference comes from missing data in the removed variables' : ''}).`)
+      : L(`Le modèle complet a été conservé${aMdl().full ? ' à la demande de l\'auteur' : ' (aucune réduction possible)'}, bien qu'il compte moins de 10 événements par paramètre${st.reduced ? ` (le modèle réduit aurait compté ${nParF(st.reduced.terms.length)} et n = ${fmt(st.reduced.n, 0)} observations complètes)` : ''}.`, `The full model was kept${aMdl().full ? ' at the author\'s request' : ' (no reduction possible)'}, although it has fewer than 10 events per parameter${st.reduced ? ` (the reduced model would have had ${nParE(st.reduced.terms.length)} and n = ${fmt(st.reduced.n, 0)} complete observations)` : ''}.`)) : '';
     const units = M.design.filter(d => !d.cat).map(d => `${QQ(acadLab(d.c))} : ${acadUnitTxt(unitOf(M, d))}`);
     const note = [m.robust ? L('RP : rapport de prévalence, régression de Poisson à variance robuste (sandwich HC0).', 'PR: prevalence ratio, Poisson regression with robust (HC0 sandwich) variance.') : m.fam === 'binomial' ? L('OR : rapport de cotes.', 'OR: odds ratio.') : m.fam === 'poisson' ? L('RT : rapport de taux.', 'RR: rate ratio.') : L('β : différence de la variable dépendante.', 'β: difference in the outcome.'),
       L('Réf. : modalité de référence (première modalité de l\'échelle, « Non » pour une variable binaire, sinon la plus fréquente).', 'Ref.: reference category (first category of the scale, "No" for a binary variable, otherwise the most frequent).'),
@@ -5084,7 +5200,12 @@ function acadModel(o) { // o : { Y, yv, fam, ev, Xs, S, biv (statistiques bivari
     const yL = o.fam === 'binomial' ? evQ() : QQ(o.yLab()), cap = (o.fam === 'binomial' ? L(`Facteurs associés à ${yL}`, `Factors associated with ${yL}`) : L(`Déterminants de ${yL}`, `Determinants of ${yL}`)) + ` : ${nm} (n = ${fmt(M.n, 0)})`;
     const fid = 'acForest', xl = m.robust ? L('Rapport de prévalence ajusté (échelle log)', 'Adjusted prevalence ratio (log scale)') : m.fam === 'binomial' ? L('Rapport de cotes ajusté (échelle log)', 'Adjusted odds ratio (log scale)') : L('Rapport de taux ajusté (échelle log)', 'Adjusted rate ratio (log scale)');
     const fig = m.fam === 'gaussian' && !m.robust ? null : { id: fid, caption: (m.robust ? L('Rapports de prévalence ajustés', 'Adjusted prevalence ratios') : m.fam === 'binomial' ? L('Rapports de cotes ajustés', 'Adjusted odds ratios') : L('Rapports de taux ajustés', 'Adjusted rate ratios')) + L(' et IC 95 % ', ' with 95% CI ') + `(${yL} ; n = ${fmt(M.n, 0)})`, html: acadForestSVG(forest, xl, fid), make: () => { } };
-    return [acadPoint({ id: 'em:model', titre: cap.split(' : ')[0], level: 3, resultats: [intro, red].concat(sentences(M, m, forest)).filter(Boolean), prudence: alerts(M), def: 'both',
+    // « Pourquoi ce modèle ? » (avenant n° 1, § 2.1)
+    const whyM = m.robust ? L(`Régression de Poisson à variance robuste plutôt que logistique, car l'événement était fréquent (${aPc(M.ev / M.n)}, plus de 10 %) : le rapport de cotes aurait surestimé le rapport de prévalence.`, `Poisson regression with robust variance rather than logistic regression, because the event was common (${aPc(M.ev / M.n)}, above 10%): the odds ratio would have overstated the prevalence ratio.`)
+      : m.fam === 'binomial' ? L('Régression logistique, car la variable dépendante est binaire.', 'Logistic regression, because the dependent variable is binary.')
+      : m.fam === 'poisson' ? (m.nb ? L('Régression binomiale négative, car la variable dépendante est un comptage dont la variance dépassait la moyenne (surdispersion).', 'Negative binomial regression, because the dependent variable is a count whose variance exceeded its mean (overdispersion).') : L('Régression de Poisson, car la variable dépendante est un comptage.', 'Poisson regression, because the dependent variable is a count.'))
+      : L('Régression linéaire, car la variable dépendante est quantitative.', 'Linear regression, because the dependent variable is quantitative.');
+    return [acadPoint({ id: 'em:model', titre: cap.split(' : ')[0], level: 3, resultats: [intro, red].concat(sentences(M, m, forest), [whyM]).filter(Boolean), prudence: alerts(M), def: 'both',
       table: { caption: cap, head: [L('Variable', 'Variable'), `${en} ${L('brut', 'crude')} (${L('IC 95 %', '95% CI')})`, 'p', `${en} ${L('ajusté', 'adjusted')} (${L('IC 95 %', '95% CI')})`, 'p'], rows, note }, fig })]; };
 
   // Complément : rapports de prévalence (ou OR si le RP est le modèle principal), qualité du modèle
@@ -5122,14 +5243,84 @@ function acadModel(o) { // o : { Y, yv, fam, ev, Xs, S, biv (statistiques bivari
     if (m.nb) out.push(L('En cas de surdispersion (rapport de dispersion > 1,5), une régression binomiale négative a remplacé la régression de Poisson.', 'With overdispersion (dispersion ratio > 1.5), negative binomial regression replaced Poisson regression.'));
     if (o.S) out.push(L('Les estimations du modèle ont été pondérées et leurs variances calculées par linéarisation de Taylor (Lumley, 2004).', 'Model estimates were weighted and their variances computed by Taylor linearisation (Lumley, 2004).'));
     return out; };
-  const refs = () => { const st = state(), M = st.cur, r = []; if (M.empty) return r; if (o.fam === 'binomial') r.push('peduzzi', 'delong'); if (M.hl) r.push('hosmer'); if (M.pr) r.push('zou'); if (o.S) r.push('lumley'); if (M.main.nb) r.push('venables'); return r; };
-  return { src: [{ h: L('Analyse multivariée', 'Multivariable analysis') }, { bf: controls }, { lazy: acadLazy(point) }, { bf: complement }, { bf: quality }], methods, refs, state }; }
+  const refs0 = () => { const st = state(), M = st.cur, r = []; if (M.empty) return r; if (o.fam === 'binomial') r.push('peduzzi', 'delong'); if (M.hl) r.push('hosmer'); if (M.pr) r.push('zou'); if (o.S) r.push('lumley'); if (M.main.nb) r.push('venables'); return r; };
+  // Analyse stratifiée de Mantel-Haenszel (p31_stratifie.js) : événement binaire, sans plan de sondage
+  const mh = o.fam === 'binomial' && !o.S && typeof acadMH === 'function' ? acadMH(o) : null;
+  return { src: [{ h: L('Analyse multivariée', 'Multivariable analysis') }, { bf: controls }, { lazy: acadLazy(point) }, { bf: complement }, { bf: quality }].concat(mh ? mh.src : []),
+    methods: () => methods().concat(mh ? mh.methods() : []), refs: () => refs0().concat(mh ? mh.refs() : []), state }; }
 
 /* ===== Réglages du modèle : on recalcule l'affichage ===== */
 if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('change', e => { const t = e.target; if (!t || !t.classList) return; const k = t.dataset && t.dataset.k;
   if (t.classList.contains('acMdl')) { aMdl()[k] = t.checked; acadSave(); acadRerender(t); }
   else if (t.classList.contains('acForce')) { aForce()[k] = t.checked; ACAD_OPEN.add('mdl:force'); acadSave(); acadRerender(t); }
   else if (t.classList.contains('acUnit')) { const v = t.value.trim(); if (v) aUnits()[k] = v; else delete aUnits()[k]; ACAD_OPEN.add('mdl:unit'); acadSave(); acadRerender(t); } });
+/* ---------- PaluAlerte 4.4 : rapport académique, étape B2b : analyse stratifiée de Mantel-Haenszel (avenant n° 1, § 2.2) ----------
+   - Exposition binaire × événement binaire, stratifiés sur un facteur choisi par l'auteur (classe d'âge, district, type…).
+   - OR de chaque strate (IC de Woolf), OR brut, OR commun de Mantel et Haenszel (1959) avec l'IC de Robins, Breslow et Greenland (1986),
+     test de Mantel-Haenszel, test d'homogénéité de Breslow-Day avec la correction de Tarone (1985). Calculs : mantelHaenszel (p3b_stats2.js),
+     vérifiés contre mantelhaen.test de R.
+   - Lecture automatique : homogénéité rejetée (p < 0,05) → OR par strate et modification de l'effet, sans OR commun comme résumé ;
+     sinon, comparaison de l'OR brut et de l'OR de Mantel-Haenszel (écart de plus de 10 % : confusion probable). */
+
+Object.assign(REFKEY, { mantel: 'Mantel N', robins: 'Robins J', tarone: 'Tarone RE', breslowday: 'Breslow NE, Day NE. Statistical methods in cancer research. Volume I:' });
+const aMH = () => (ACAD.mh = ACAD.mh || {});
+
+function acadMH(o) { // o : { yv (0/1), Xs, yLab, evLab, nonLab, S }
+  const cats = o.Xs.filter(c => !B_NUM(c)), lvOf = c => acadLevels(c), QQ = s => aQ(esc(s));
+  const exC = cats.filter(c => lvOf(c).length === 2), stC = cats.filter(c => { const n = lvOf(c).length; return n >= 2 && n <= 10; });
+  const find = (arr, k) => arr.find(c => norm(c.key) === k) || null;
+  const pick = () => { const ex = find(exC, aMH().ex), st = find(stC, aMH().st); return ex && st && ex !== st ? { ex, st } : null; };
+  let cacheK = null, cache = null;
+  const calc = () => { const P = pick(); if (!P) return null; const k = JSON.stringify([aMH(), ACAD.vlab, ACAD.ord]); if (k === cacheK) return cache; cacheK = k;
+    const { ex, st } = P, lvE = lvOf(ex), lvS = lvOf(st), at = (c, i) => String(c.raw[i]).trim();
+    const ids = o.yv.map((_, i) => i).filter(i => (o.yv[i] === 0 || o.yv[i] === 1) && aFilled(ex.raw[i]) && aFilled(st.raw[i]) && lvE.includes(at(ex, i)) && lvS.includes(at(st, i)));
+    const cnt = (ii, e, y) => ii.filter(i => at(ex, i) === e && o.yv[i] === y).length, E1 = lvE[1], E0 = lvE[0];
+    const strata = lvS.map(s => { const ii = ids.filter(i => at(st, i) === s); return { s, n: ii.length, tab: [[cnt(ii, E1, 1), cnt(ii, E1, 0)], [cnt(ii, E0, 1), cnt(ii, E0, 0)]] }; }).filter(q => q.n > 1);
+    if (strata.length < 2) return (cache = { P, few: true, n: ids.length });
+    const r = mantelHaenszel(strata.map(q => q.tab)); return (cache = { P, E1, E0, strata, r, n: ids.length }); };
+
+  const ev = () => `${o.yLab()} = ${o.evLab()}`;
+  const point = () => { const C = calc(); if (!C) return [];
+    const { ex, st } = C.P, xl = acadLab(ex), sl = acadLab(st), sc = aSemi(), fr = aFr(), titre = L(`Association entre ${QQ(xl)} et ${QQ(ev())}, stratifiée sur ${QQ(sl)}`, `Association between ${QQ(xl)} and ${QQ(ev())}, stratified by ${QQ(sl)}`);
+    if (C.few) return [acadPoint({ id: 'emh:mh', titre, level: 3, resultats: [L(`Analyse stratifiée impossible : moins de deux strates de ${QQ(sl)} comptent des observations complètes.`, `Stratified analysis not possible: fewer than two strata of ${QQ(sl)} have complete observations.`)], def: 'table' })];
+    const { r, strata } = C, e1 = bVal(ex, C.E1), e0 = bVal(ex, C.E0), or = (a, lo, hi) => Number.isFinite(a) ? `${bF(a, 2)} (${bCI(lo, hi)})` : L('non estimable', 'not estimable');
+    const pct = (a, n) => n ? `${fmt(a, 0)}/${fmt(n, 0)} (${bF(100 * a / n, 1)})` : '–', bd = r.bd, het = bd.p < 0.05;
+    const rows = strata.map((q, k) => { const [[a, b], [c, d]] = q.tab, w = r.woolf[k]; return [esc(bVal(st, q.s)), fmt(q.n, 0), pct(a, a + b), pct(c, c + d), or(w.or, w.lo, w.hi)]; });
+    const ct = strata.reduce((s, q) => [s[0] + q.tab[0][0], s[1] + q.tab[0][1], s[2] + q.tab[1][0], s[3] + q.tab[1][1]], [0, 0, 0, 0]);
+    rows.push([`<b>${L('Ensemble (OR brut)', 'Overall (crude OR)')}</b>`, fmt(C.n, 0), pct(ct[0], ct[0] + ct[1]), pct(ct[2], ct[2] + ct[3]), or(r.crude.or, r.crude.lo, r.crude.hi)]);
+    rows.push([`<b>${L('OR de Mantel-Haenszel', 'Mantel-Haenszel OR')}</b>`, '', '', '', het ? `<i>${L('non présenté (hétérogénéité)', 'not shown (heterogeneity)')}</i>` : or(r.or, r.lo, r.hi)]);
+    const bdTxt = `${L('Breslow-Day avec correction de Tarone', 'Breslow-Day with Tarone\'s correction')} : χ²(${bd.df}) = ${bF(bd.tarone, 2)}${sc}${aP(bd.p)}`.replace(' : ', fr ? ' : ' : ': ');
+    const mhTxt = `${L('test de Mantel-Haenszel', 'Mantel-Haenszel test')} : χ²(1) = ${bF(r.chi, 2)}${sc}${aP(r.p)}`.replace(' : ', fr ? ' : ' : ': ');
+    const okS = strata.map((q, k) => ({ l: bVal(st, q.s), w: r.woolf[k] })).filter(x => Number.isFinite(x.w.or)), lo = okS.reduce((a, x) => !a || x.w.or < a.w.or ? x : a, null), hi = okS.reduce((a, x) => !a || x.w.or > a.w.or ? x : a, null);
+    const res = [];
+    if (het) res.push(L(`L'association entre ${QQ(xl)} et ${QQ(ev())} variait selon ${QQ(sl)} (${bdTxt}) : il s'agit d'une modification de l'effet (interaction), et l'OR commun n'est donc pas présenté comme résumé.`, `The association between ${QQ(xl)} and ${QQ(ev())} varied by ${QQ(sl)} (${bdTxt}): this indicates effect modification (interaction), so the common OR is not presented as a summary.`)
+      + (lo && hi && lo !== hi ? ' ' + L(`L'OR de ${QQ(e1)} par rapport à ${QQ(e0)} allait de ${bF(lo.w.or, 2)} (IC 95 % : ${bCI(lo.w.lo, lo.w.hi)}) pour ${QQ(lo.l)} à ${bF(hi.w.or, 2)} (IC 95 % : ${bCI(hi.w.lo, hi.w.hi)}) pour ${QQ(hi.l)} ; les résultats doivent être présentés strate par strate.`, `The OR for ${QQ(e1)} versus ${QQ(e0)} ranged from ${bF(lo.w.or, 2)} (95% CI: ${bCI(lo.w.lo, lo.w.hi)}) for ${QQ(lo.l)} to ${bF(hi.w.or, 2)} (95% CI: ${bCI(hi.w.lo, hi.w.hi)}) for ${QQ(hi.l)}; results should be reported stratum by stratum.`) : ''));
+    else { const dlt = Math.abs(r.crude.or - r.or) / r.or, conf = dlt > 0.10;
+      res.push(L(`Après stratification sur ${QQ(sl)}, l'OR de ${QQ(ev())} pour ${QQ(e1)} par rapport à ${QQ(e0)} (${QQ(xl)}) était de ${bF(r.or, 2)} (IC 95 % : ${bCI(r.lo, r.hi)}${sc}${mhTxt}), contre un OR brut de ${bF(r.crude.or, 2)} (IC 95 % : ${bCI(r.crude.lo, r.crude.hi)}).`, `After stratification by ${QQ(sl)}, the OR of ${QQ(ev())} for ${QQ(e1)} versus ${QQ(e0)} (${QQ(xl)}) was ${bF(r.or, 2)} (95% CI: ${bCI(r.lo, r.hi)}; ${mhTxt}), compared with a crude OR of ${bF(r.crude.or, 2)} (95% CI: ${bCI(r.crude.lo, r.crude.hi)}).`));
+      res.push(L(`Les OR des strates étaient homogènes (${bdTxt}). L'OR brut s'écartait de ${bF(100 * dlt, 1)} % de l'OR de Mantel-Haenszel : ${conf ? `cet écart de plus de 10 % suggère une confusion par ${QQ(sl)}, et l'OR de Mantel-Haenszel est l'estimation à retenir` : `${QQ(sl)} ne semblait pas confondre l'association (écart inférieur à 10 %)`}.`,
+        `Stratum ORs were homogeneous (${bdTxt}). The crude OR differed by ${bF(100 * dlt, 1)}% from the Mantel-Haenszel OR: ${conf ? `this difference of more than 10% suggests confounding by ${QQ(sl)}, and the Mantel-Haenszel OR is the estimate to retain` : `${QQ(sl)} did not appear to confound the association (difference below 10%)`}.`)); }
+    const nz = strata.filter((q, k) => r.woolf[k].ne).map(q => QQ(bVal(st, q.s))); if (nz.length) res.push(L(`OR non estimable dans ${nz.length > 1 ? 'les strates' : 'la strate'} ${nz.join(', ')} (une case vide) ; ${nz.length > 1 ? 'ces strates contribuent' : 'cette strate contribue'} quand même à l'OR de Mantel-Haenszel.`, `OR not estimable in stratum ${nz.join(', ')} (an empty cell); it still contributes to the Mantel-Haenszel OR.`));
+    res.push(L(`Méthode de Mantel-Haenszel, car l'exposition (${QQ(xl)}) et l'événement sont binaires et l'association devait être examinée dans chacune des ${strata.length} strates de ${QQ(sl)}, pour séparer une confusion d'une modification de l'effet.`, `Mantel-Haenszel method, because the exposure (${QQ(xl)}) and the outcome are binary and the association had to be examined within each of the ${strata.length} strata of ${QQ(sl)}, to distinguish confounding from effect modification.`));
+    const table = { caption: titre + ` (n = ${fmt(C.n, 0)})`, head: [esc(sl), 'n', `${esc(e1)} : ${L('événements', 'events')}/n (%)`, `${esc(e0)} : ${L('événements', 'events')}/n (%)`, `OR (${L('IC 95 %', '95% CI')})`], rows,
+      note: [L(`OR : rapport de cotes de ${QQ(ev())} pour ${QQ(e1)} par rapport à ${QQ(e0)}. IC des strates et de l'OR brut : méthode de Woolf ; IC de l'OR de Mantel-Haenszel : variance de Robins, Breslow et Greenland.`, `OR: odds ratio of ${QQ(ev())} for ${QQ(e1)} versus ${QQ(e0)}. CI of strata and crude OR: Woolf's method; CI of the Mantel-Haenszel OR: Robins, Breslow and Greenland variance.`),
+        bdTxt.replace(/^./, m => m.toUpperCase()) + '.', het ? '' : mhTxt.replace(/^./, m => m.toUpperCase()) + '.'].filter(Boolean).join(' ') };
+    return [acadPoint({ id: 'emh:mh', titre, level: 3, resultats: res, def: 'table', table })]; };
+
+  // Choix de l'exposition et du facteur de stratification
+  const controls = () => { if (exC.length < 1 || stC.length < 2) return [];
+    const opt = (arr, cur) => `<option value="">${L('— aucune —', '— none —')}</option>` + arr.map(c => `<option value="${esc(norm(c.key))}"${norm(c.key) === cur ? ' selected' : ''}>${esc(acadLab(c))}</option>`).join('');
+    const body = `<p class="small">${L('Choisissez une exposition binaire et le facteur sur lequel stratifier (par exemple une classe d\'âge) : la variable de stratification doit être choisie à partir des hypothèses de l\'étude (facteur de confusion possible ou modificateur de l\'effet).', 'Choose a binary exposure and the factor to stratify on (for example an age group): the stratification variable should come from the study hypotheses (possible confounder or effect modifier).')}</p>`
+      + `<div class="acValGrid"><label><span>${L('Exposition (binaire)', 'Exposure (binary)')}</span><select class="acMH" data-k="ex">${opt(exC, aMH().ex)}</select></label>`
+      + `<label><span>${L('Stratifier sur', 'Stratify by')}</span><select class="acMH" data-k="st">${opt(stC, aMH().st)}</select></label></div>`;
+    return [{ html: `<div class="noprint acBar">${acadDet('mh:pick', L('Analyse stratifiée (Mantel-Haenszel)', 'Stratified analysis (Mantel-Haenszel)'), body)}</div>` }]; };
+  const methods = () => { const C = calc(); if (!C || C.few) return [];
+    return [L(`L'association entre ${QQ(acadLab(C.P.ex))} et ${QQ(ev())} a été stratifiée sur ${QQ(acadLab(C.P.st))} : rapport de cotes de chaque strate (IC de Woolf), rapport de cotes commun de Mantel et Haenszel (1959) avec son IC à 95 % calculé par la variance de Robins, Breslow et Greenland (1986), et test d'homogénéité de Breslow et Day (1980) avec la correction de Tarone (1985). En cas d'hétérogénéité (p < 0,05), les rapports de cotes ont été présentés par strate (modification de l'effet) ; sinon, un écart de plus de 10 % entre le rapport de cotes brut et celui de Mantel-Haenszel a été interprété comme une confusion.`,
+      `The association between ${QQ(acadLab(C.P.ex))} and ${QQ(ev())} was stratified by ${QQ(acadLab(C.P.st))}: stratum-specific odds ratios (Woolf CI), Mantel-Haenszel common odds ratio (Mantel and Haenszel, 1959) with its 95% CI from the Robins, Breslow and Greenland variance (1986), and the Breslow-Day test of homogeneity (Breslow and Day, 1980) with Tarone's correction (1985). With heterogeneity (p < 0.05), odds ratios were presented by stratum (effect modification); otherwise a difference of more than 10% between the crude and Mantel-Haenszel odds ratios was interpreted as confounding.`)]; };
+  const refs = () => { const C = calc(); return C && !C.few ? ['mantel', 'robins', 'breslowday', 'tarone'] : []; };
+  return { src: [{ bf: controls }, { lazy: acadLazy(point) }], methods, refs }; }
+
+if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('change', e => { const t = e.target; if (!t || !t.classList || !t.classList.contains('acMH')) return;
+  if (t.value) aMH()[t.dataset.k] = t.value; else delete aMH()[t.dataset.k]; ACAD_OPEN.add('mh:pick'); acadSave(); acadRerender(t); });
 /* ===================== PAGES MÉTHODES ET À PROPOS ===================== */
 const REFS = [
  'Agresti A. Categorical data analysis. 3rd ed. Hoboken (NJ): Wiley; 2013.',
@@ -5235,6 +5426,12 @@ const REFS = [
  'World Meteorological Organization. WMO guidelines on the calculation of climate normals. Geneva: WMO; 2017. (WMO-No. 1203).',
  'Youden WJ. Index for rating diagnostic tests. Cancer. 1950;3(1):32-35.',
  'Zou G. A modified Poisson regression approach to prospective studies with binary data. Am J Epidemiol. 2004;159(7):702-706.',
+ 'Mantel N, Haenszel W. Statistical aspects of the analysis of data from retrospective studies of disease. J Natl Cancer Inst. 1959;22(4):719-748.',
+ 'Robins J, Breslow N, Greenland S. Estimators of the Mantel-Haenszel variance consistent in both sparse data and large-strata limiting models. Biometrics. 1986;42(2):311-323.',
+ 'Tarone RE. On heterogeneity tests based on efficient scores. Biometrika. 1985;72(1):91-95.',
+ 'Breslow NE, Day NE. Statistical methods in cancer research. Volume I: the analysis of case-control studies. Lyon: IARC; 1980. (IARC Scientific Publications, 32).',
+ 'Efron B. Better bootstrap confidence intervals. J Am Stat Assoc. 1987;82(397):171-185.',
+ 'Campbell MJ, Gardner MJ. Calculating confidence intervals for some non-parametric analyses. Br Med J (Clin Res Ed). 1988;296(6634):1454-1456.',
 ];
 function renderMethods() {
   const fr = LANG === 'fr';

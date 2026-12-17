@@ -33,3 +33,11 @@ const csv = [head.join(';')].concat(rows.map(r => r.join(';'))).join('\n') + '\n
 fs.writeFileSync(path.join(ROOT, 'tests', 'donnees_cesarienne_fictives.csv'), csv);
 fs.writeFileSync(path.join(ROOT, 'exemples_de_test', 'exemple_cesarienne_fictif.csv'), csv);
 console.log(`donnees_cesarienne_fictives.csv : ${rows.length} lignes, ${head.length} colonnes (tests/ et exemples_de_test/)`);
+
+/* Étape B2b : petit fichier stratifié pour les OR de Mantel-Haenszel (troisième graine : les fichiers précédents restent identiques).
+   L'effet de l'exposition change d'une strate à l'autre (OR fixés à environ 1 ; 2,5 ; 6,7) : le test de Breslow-Day doit rejeter l'homogénéité. */
+s = 20261218;
+const STR = [['< 20 ans', 90, -1.6, 0, 0.30], ['20–34 ans', 220, -1.0, 0.9, 0.45], ['≥ 35 ans', 130, -0.4, 1.9, 0.65]], mh = [];
+STR.forEach(([st, n, b0, b1, pe]) => { for (let i = 0; i < n; i++) { const ex = rnd() < pe, ev = rnd() < 1 / (1 + Math.exp(-(b0 + b1 * ex))); mh.push([st, ex ? 'Oui' : 'Non', ev ? 'Oui' : 'Non']); } });
+fs.writeFileSync(path.join(ROOT, 'tests', 'donnees_mh_fictives.csv'), ['classe_age;exposition;evenement'].concat(mh.map(r => r.join(';'))).join('\n') + '\n');
+console.log(`donnees_mh_fictives.csv : ${mh.length} lignes (tests/)`);

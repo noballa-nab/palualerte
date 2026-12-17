@@ -132,4 +132,50 @@ test("Poisson robuste : erreurs types HC0 (sandwich::vcovHC)", unname(sh), B2$pr
 test("Poisson robuste : p (z robuste)", unname(2 * pnorm(-abs(coef(fp) / sh))), B2$prP, 1e-7)
 un <- sapply(list(ce$age, ce$cout_gnf, ce$poids_naissance_g, ce$parite), function(v) 10^floor(log10(2 * sd(v, na.rm = TRUE))))
 test("Unité lisible : 10^floor(log10(2 ET))", un, B2$units, 1e-12)
+# Étape B2b : effectifs attendus, Mantel-Haenszel avec Breslow-Day et Tarone (recodés), IC exact de la médiane, IC de la moyenne, bootstrap BCa
+suppressMessages(library(boot)); C2 <- J$b2b
+E <- suppressWarnings(chisq.test(table(ce$motif_declare[1:60], ce$indication_documentee[1:60]))$expected)
+test("Effectifs attendus : minimum, nombre et part < 5", c(min(E), sum(E < 5), mean(E < 5)), C2$exp, 1e-12)
+mhT <- function(ex, ev, st, lv) { k <- !is.na(ex) & !is.na(ev) & !is.na(st); table(factor(ex[k], c("Oui", "Non")), factor(ev[k], c("Oui", "Non")), factor(st[k], lv)) }
+bdR <- function(T, or) { X <- 0; sa <- 0; se <- 0; sv <- 0; for (k in seq_len(dim(T)[3])) { a <- T[1, 1, k]; n1 <- sum(T[1, , k]); n0 <- sum(T[2, , k]); m1 <- sum(T[, 1, k])
+    e <- uniroot(function(e) e * (n0 - m1 + e) - or * (n1 - e) * (m1 - e), c(max(0, m1 - n0), min(n1, m1)), tol = 1e-13)$root
+    v <- 1 / (1 / e + 1 / (n1 - e) + 1 / (m1 - e) + 1 / (n0 - m1 + e)); X <- X + (a - e)^2 / v; sa <- sa + a; se <- se + e; sv <- sv + v }
+  tar <- X - (sa - se)^2 / sv; c(X, tar, pchisq(tar, dim(T)[3] - 1, lower.tail = FALSE)) }
+woolfR <- function(m) { l <- log(m[1, 1] * m[2, 2] / (m[1, 2] * m[2, 1])); s <- sqrt(sum(1 / m)); exp(l + c(0, -1, 1) * qnorm(0.975) * s) }
+mhR <- function(T) { h <- mantelhaen.test(T, correct = TRUE); P <- apply(T, 1:2, sum)
+  c(unname(h$estimate), h$conf.int, unname(h$statistic), h$p.value, woolfR(P), bdR(T, unname(h$estimate))) }
+evN <- ifelse(ce$indication_documentee == "Non", "Oui", ifelse(ce$indication_documentee == "Oui", "Non", NA))
+T1 <- mhT(ce$uterus_cicatriciel, evN, ce$moment_intervention, c("Jour", "Nuit"))
+mf <- read.csv2("donnees_mh_fictives.csv", encoding = "UTF-8", colClasses = "character"); T2 <- mhT(mf$exposition, mf$evenement, mf$classe_age, C2$sl)
+for (z in list(list("utérus cicatriciel / moment", T1, C2$t1, C2$mh1, C2$w1), list("fichier stratifié, 3 strates", T2, C2$t2, C2$mh2, C2$w2))) {
+  test(paste0("MH (", z[[1]], ") : tableaux par strate"), as.vector(aperm(z[[2]], c(2, 1, 3))), z[[3]], 0.5)
+  test(paste0("MH (", z[[1]], ") : OR, IC RGB, khi-deux, p, OR brut, BD, Tarone, p"), mhR(z[[2]]), z[[4]], 1e-7)
+  test(paste0("MH (", z[[1]], ") : OR de Woolf par strate"), unlist(lapply(seq_len(dim(z[[2]])[3]), function(k) woolfR(z[[2]][, , k]))), z[[5]], 1e-9) }
+cat(sprintf("         (Breslow-Day avec Tarone, fichier stratifié : p = %.2e ; utérus/moment : p = %.3f)\n", C2$mh2[11], C2$mh1[11]))
+mciR <- function(x) { x <- sort(x); n <- length(x); k <- max(1, qbinom(0.025, n, 0.5)); c(median(x), x[k], x[n - k + 1], k, 1 - 2 * pbinom(k - 1, n, 0.5)) }
+cg <- ce$cout_gnf[!is.na(ce$cout_gnf)]; cr <- ce$cout_gnf[!is.na(ce$cout_gnf) & ce$provenance == "Rural"]
+test("IC exact de la médiane (qbinom) : coût, n total", mciR(cg), C2$medAll, 1e-9)
+test("IC exact de la médiane (qbinom) : coût, rural", mciR(cr), C2$medRural, 1e-9)
+test("IC exact de la médiane (qbinom) : âge, n = 12", mciR(ce$age[!is.na(ce$age)][1:12]), C2$med12, 1e-9)
+test("IC 95 % de la moyenne (t.test)", c(mean(cg), t.test(cg)$conf.int), C2$mean, 1e-6)
+set.seed(2026); dd <- ce[!is.na(ce$cout_gnf) & !is.na(ce$provenance), c("cout_gnf", "provenance")]
+bt <- boot(dd, function(d, i) { d <- d[i, ]; median(d$cout_gnf[d$provenance == "Urbain"]) - median(d$cout_gnf[d$provenance == "Rural"]) }, R = 2000, strata = factor(dd$provenance))
+bm <- boot(cg, function(x, i) mean(x[i]), R = 2000)
+# 1) Contrôle exact de l'algorithme : boot.ci reçoit les 2 000 rééchantillons de JavaScript (t) et l'influence par le jackknife de boot::empinf
+za <- function(tt, t0, L) c(qnorm(sum(tt < t0) / length(tt)), sum(L^3) / (6 * sum(L^2)^1.5))
+Lm <- empinf(bt, type = "jack"); Lb <- empinf(bm, type = "jack")
+test("BCa, mêmes tirages : z0 et accélération (médianes)", za(C2$bootMedT, bt$t0, Lm), C2$bootMedZA, 1e-9)
+test("BCa, mêmes tirages : bornes (boot.ci, médianes ; rapport)", boot.ci(bt, type = "bca", t0 = bt$t0, t = C2$bootMedT, L = Lm)$bca[4:5] / C2$bootMed[2:3], c(1, 1), 1e-7)
+test("BCa, mêmes tirages : z0 et accélération (moyenne)", za(C2$bootMeanT, bm$t0, Lb), C2$bootMeanZA, 1e-9)
+test("BCa, mêmes tirages : bornes (boot.ci, moyenne ; rapport)", boot.ci(bm, type = "bca", t0 = bm$t0, t = C2$bootMeanT, L = Lb)$bca[4:5] / C2$bootMean[2:3], c(1, 1), 1e-7)
+# 2) Tirages indépendants de R (boot.ci par défaut) : écart relatif des bornes < 3 % (avenant n° 1, § 2.3)
+b1 <- c(bt$t0, boot.ci(bt, type = "bca")$bca[4:5]); b2 <- c(bm$t0, boot.ci(bm, type = "bca")$bca[4:5])
+test("BCa, tirages de R : moyenne du coût (rapport JS/R)", C2$bootMean / b2, rep(1, 3), 0.03)
+# Différence de médianes de montants arrondis à 5 000 GNF, borne basse proche de 0 : R lui-même varie de plus de 3 % d'une graine à l'autre.
+# Critère retenu : chaque borne de JavaScript se trouve dans l'étendue des bornes de R sur 20 graines (enveloppe de Monte-Carlo).
+env <- t(sapply(2026 + 0:19, function(s) { set.seed(s); boot.ci(boot(dd, bt$statistic, R = 2000, strata = factor(dd$provenance)), type = "bca")$bca[4:5] }))
+inEnv <- c(C2$bootMed[2] >= min(env[, 1]) && C2$bootMed[2] <= max(env[, 1]), C2$bootMed[3] >= min(env[, 2]) && C2$bootMed[3] <= max(env[, 2]))
+test("BCa, tirages de R : médianes, bornes JS dans l'enveloppe de 20 graines", as.numeric(inEnv), c(1, 1), 0.5)
+cat(sprintf("         (médianes : JS %s / %s ; R sur 20 graines : basse %s à %s, haute %s à %s)\n", round(C2$bootMed[2]), round(C2$bootMed[3]),
+  round(min(env[, 1])), round(max(env[, 1])), round(min(env[, 2])), round(max(env[, 2]))))
 cat(sprintf("\nBilan : %d test(s) réussi(s), %d échec(s).\n", ok, ko))

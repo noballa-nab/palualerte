@@ -103,6 +103,12 @@ const REFS = [
  'World Meteorological Organization. WMO guidelines on the calculation of climate normals. Geneva: WMO; 2017. (WMO-No. 1203).',
  'Youden WJ. Index for rating diagnostic tests. Cancer. 1950;3(1):32-35.',
  'Zou G. A modified Poisson regression approach to prospective studies with binary data. Am J Epidemiol. 2004;159(7):702-706.',
+ 'Mantel N, Haenszel W. Statistical aspects of the analysis of data from retrospective studies of disease. J Natl Cancer Inst. 1959;22(4):719-748.',
+ 'Robins J, Breslow N, Greenland S. Estimators of the Mantel-Haenszel variance consistent in both sparse data and large-strata limiting models. Biometrics. 1986;42(2):311-323.',
+ 'Tarone RE. On heterogeneity tests based on efficient scores. Biometrika. 1985;72(1):91-95.',
+ 'Breslow NE, Day NE. Statistical methods in cancer research. Volume I: the analysis of case-control studies. Lyon: IARC; 1980. (IARC Scientific Publications, 32).',
+ 'Efron B. Better bootstrap confidence intervals. J Am Stat Assoc. 1987;82(397):171-185.',
+ 'Campbell MJ, Gardner MJ. Calculating confidence intervals for some non-parametric analyses. Br Med J (Clin Res Ed). 1988;296(6634):1454-1456.',
 ];
 function renderMethods() {
   const fr = LANG === 'fr';

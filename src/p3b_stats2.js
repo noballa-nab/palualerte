@@ -159,6 +159,49 @@ function pearsonCI(x, y) { const n = x.length, r = corr(x, y), t = r * Math.sqrt
 // Corrélation de Spearman : Pearson sur les rangs ; p par l'approximation t (comme cor.test(method = "spearman", exact = FALSE))
 function spearmanRho(x, y) { const rx = ranks(x).r, ry = ranks(y).r, n = x.length, rho = corr(rx, ry), t = rho * Math.sqrt((n - 2) / (1 - rho * rho)); return { rho, p: tSf2(t, n - 2), n }; }
 
+/* ===== Étape B2b : choix du test, Mantel-Haenszel, IC de la médiane, bootstrap BCa (vérifiés contre R) ===== */
+// Effectifs attendus d'un tableau de contingence : minimum, nombre et part des cases < 5
+function expectedInfo(tab) { const R = tab.map(r => r.reduce((s, v) => s + v, 0)), C = tab[0].map((_, j) => tab.reduce((s, r) => s + r[j], 0)), N = R.reduce((s, v) => s + v, 0), E = [];
+  tab.forEach((r, i) => r.forEach((_, j) => E.push(R[i] * C[j] / N))); const lt5 = E.filter(e => e < 5).length; return { min: Math.min(...E), lt5, cells: E.length, share: lt5 / E.length }; }
+// Loi binomiale : P(X ≤ k) et quantile (comme pbinom et qbinom)
+function pbinom(k, n, p) { if (k < 0) return 0; if (k >= n) return 1; let s = 0; for (let j = 0; j <= k; j++) s += Math.exp(lgamma(n + 1) - lgamma(j + 1) - lgamma(n - j + 1) + j * Math.log(p) + (n - j) * Math.log(1 - p)); return Math.min(1, s); }
+function qbinom(q, n, p) { let s = 0; for (let k = 0; k <= n; k++) { s += Math.exp(lgamma(n + 1) - lgamma(k + 1) - lgamma(n - k + 1) + k * Math.log(p) + (n - k) * Math.log(1 - p)); if (s >= q * (1 - 64 * Number.EPSILON)) return k; } return n; }
+// IC 95 % exact de la médiane, sans hypothèse de distribution : statistiques d'ordre x(k) et x(n − k + 1), k = qbinom(0,025 ; n ; 0,5)
+function medianCI(x, conf = 0.95) { const s = x.filter(Number.isFinite).sort((a, b) => a - b), n = s.length; if (n < 6) return null; const k = Math.max(1, qbinom((1 - conf) / 2, n, 0.5));
+  return { med: quantile(s, 0.5), lo: s[k - 1], hi: s[n - k], k, n, cover: 1 - 2 * pbinom(k - 1, n, 0.5) }; }
+// IC 95 % de la moyenne par la loi de Student (comme t.test)
+function meanCI(x) { const d = describe(x), q = tInv975(d.n - 1), h = q * d.sd / Math.sqrt(d.n); return { mean: d.mean, lo: d.mean - h, hi: d.mean + h, n: d.n }; }
+// OR de Mantel et Haenszel (1959), IC par la variance de Robins, Breslow et Greenland (1986), test de Mantel-Haenszel (correction de continuité,
+// comme mantelhaen.test), OR de Woolf par strate, test d'homogénéité de Breslow et Day avec la correction de Tarone (1985).
+// tabs : [[a, b], [c, d]] par strate (a : exposés avec événement, b : exposés sans, c : non exposés avec, d : non exposés sans)
+function mantelHaenszel(tabs) { const T = tabs.map(([[a, b], [c, d]]) => ({ a, b, c, d, n: a + b + c + d })).filter(t => t.n > 1); let sR = 0, sS = 0, sPR = 0, sPSQR = 0, sQS = 0, sA = 0, sE0 = 0, sV0 = 0;
+  T.forEach(t => { const R = t.a * t.d / t.n, S = t.b * t.c / t.n, P = (t.a + t.d) / t.n, Q = (t.b + t.c) / t.n, n1 = t.a + t.b, n0 = t.c + t.d, m1 = t.a + t.c, m0 = t.b + t.d;
+    sR += R; sS += S; sPR += P * R; sPSQR += P * S + Q * R; sQS += Q * S; sA += t.a; sE0 += n1 * m1 / t.n; sV0 += n1 * n0 * m1 * m0 / (t.n * t.n * (t.n - 1)); });
+  const or = sR / sS, v = sPR / (2 * sR * sR) + sPSQR / (2 * sR * sS) + sQS / (2 * sS * sS), z = 1.959963984540054, dA = Math.abs(sA - sE0), chi = (dA >= 0.5 ? dA - 0.5 : dA) ** 2 / sV0;
+  const woolf = T.map(t => { const ne = !t.a || !t.b || !t.c || !t.d, l = Math.log(t.a * t.d / (t.b * t.c)), s = Math.sqrt(1 / t.a + 1 / t.b + 1 / t.c + 1 / t.d); return { n: t.n, or: ne ? NaN : Math.exp(l), lo: ne ? NaN : Math.exp(l - z * s), hi: ne ? NaN : Math.exp(l + z * s), ne }; });
+  // Breslow-Day : effectif attendu de a sous l'OR commun (racine de l'équation du second degré comprise entre les bornes permises par les marges)
+  let bd = 0, sEa = 0, sVa = 0; T.forEach(t => { const n1 = t.a + t.b, n0 = t.c + t.d, m1 = t.a + t.c, lo = Math.max(0, m1 - n0), hi = Math.min(n1, m1), A = 1 - or, Bq = n0 - m1 + or * (n1 + m1), C = -or * n1 * m1;
+    let e; if (Math.abs(A) < 1e-12) e = -C / Bq; else { const dl = Math.sqrt(Bq * Bq - 4 * A * C), r1 = (-Bq + dl) / (2 * A), r2 = (-Bq - dl) / (2 * A); e = r1 >= lo - 1e-9 && r1 <= hi + 1e-9 ? r1 : r2; }
+    const va = 1 / (1 / e + 1 / (n1 - e) + 1 / (m1 - e) + 1 / (n0 - m1 + e)); bd += (t.a - e) ** 2 / va; sEa += e; sVa += va; });
+  const tarone = bd - (sA - sEa) ** 2 / sVa, df = T.length - 1;
+  const ct = tabs.reduce((s, [[a, b], [c, d]]) => [s[0] + a, s[1] + b, s[2] + c, s[3] + d], [0, 0, 0, 0]), lc = Math.log(ct[0] * ct[3] / (ct[1] * ct[2])), sc = Math.sqrt(ct.reduce((s, v) => s + 1 / v, 0));
+  return { or, lo: Math.exp(Math.log(or) - z * Math.sqrt(v)), hi: Math.exp(Math.log(or) + z * Math.sqrt(v)), chi, p: chi2Sf(chi, 1), woolf, k: T.length,
+    crude: { or: Math.exp(lc), lo: Math.exp(lc - z * sc), hi: Math.exp(lc + z * sc) }, bd: { stat: bd, tarone, df, p: df > 0 ? chi2Sf(tarone, df) : NaN } }; }
+// Bootstrap BCa (Efron, 1987) : groups = un ou plusieurs échantillons rééchantillonnés séparément ; stat(groups) ; accélération par le jackknife
+function bootBCa(groups, stat, B = 2000, seed = 2026, conf = 0.95) { const rnd = rngSeed(seed), t0 = stat(groups), t = new Float64Array(B);
+  for (let b = 0; b < B; b++) t[b] = stat(groups.map(g => { const n = g.length, r = new Array(n); for (let i = 0; i < n; i++) r[i] = g[Math.floor(rnd() * n)]; return r; }));
+  const ok = [...t].filter(Number.isFinite).sort((a, b) => a - b), z0 = normInv(ok.filter(v => v < t0).length / ok.length), Lj = [];
+  // Jackknife stratifié : dans chaque groupe, L_i = (n_g − 1)(moyenne des t(−i) du groupe − t(−i)) (comme boot::empinf(type = "jack"))
+  groups.forEach((g, gi) => { const J = g.map((_, i) => stat(groups.map((h, hj) => hj === gi ? h.filter((_, k) => k !== i) : h))), jm = J.reduce((s, v) => s + v, 0) / J.length; J.forEach(v => Lj.push((g.length - 1) * (jm - v))); });
+  const sL2 = Lj.reduce((s, v) => s + v * v, 0), a = sL2 > 0 ? Lj.reduce((s, v) => s + v ** 3, 0) / (6 * Math.pow(sL2, 1.5)) : 0;
+  // Distribution bootstrap dégénérée (toutes les répliques du même côté de t0) : BCa non calculable
+  if (!Number.isFinite(z0)) return { est: t0, lo: NaN, hi: NaN, z0, a, B: ok.length, seed, t: [...t], degenerate: true };
+  const adj = al => { const z = normInv(al); return normCdf(z0 + (z0 + z) / (1 - a * (z0 + z))); }, q = (1 - conf) / 2;
+  // Borne : statistique d'ordre de rang (B + 1)α, interpolée sur l'échelle normale entre deux rangs (comme norm.inter de boot.ci)
+  const R = ok.length, inter = al => { const rk = (R + 1) * al, k = Math.trunc(rk); if (k === rk && k >= 1 && k <= R) return ok[k - 1]; if (k <= 0) return ok[0]; if (k >= R) return ok[R - 1];
+    const z1 = normInv(al), z2 = normInv(k / (R + 1)), z3 = normInv((k + 1) / (R + 1)); return ok[k - 1] + (z1 - z2) / (z3 - z2) * (ok[k] - ok[k - 1]); };
+  return { est: t0, lo: inter(adj(q)), hi: inter(adj(1 - q)), z0, a, B: R, seed, t: [...t] }; }
+
 // Modèles linéaires généralisés (IRLS) : binomial (logit), Poisson (log), gaussien (identité)
 function glm(X, y, family = 'binomial', off = null, pw = null, cl = null, st = null) {
   const n = y.length, p = X[0].length; off = off || new Array(n).fill(0); pw = pw || null; let beta = new Array(p).fill(0);
