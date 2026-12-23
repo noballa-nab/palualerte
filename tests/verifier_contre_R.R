@@ -186,6 +186,10 @@ test("Régression linéaire : AIC et BIC", c(AIC(ml), BIC(ml)), B4$lin, 1e-6)
 ct <- coeftest(ml, vcov. = vcovHC(ml, type = "HC3")); test("Erreurs types HC3 (sandwich::vcovHC)", unname(ct[, 2]), B4$hc3Se, 1e-6)
 test("Valeurs p avec HC3 (coeftest, loi t à n − p ddl)", unname(ct[, 4]), B4$hc3P, 1e-6)
 test("Erreurs types classiques rappelées en note", unname(sqrt(diag(vcov(ml)))), B4$hc3Classic, 1e-6)
+# Étape B4e : source sous les tableaux et figures (nom du fichier par défaut, jamais un nombre isolé) ; « point » au singulier sous 2
+test("Source : saisie de l'auteur, sinon nom du fichier analysé (4 cas)", 1, J$b4e$srcOk, 0.5)
+test("Source : jamais un nombre isolé comme « 0.17 »", 0, J$b4e$srcBad, 0.5)
+test("« point » au singulier quand |valeur affichée| < 2 (5 cas)", rep(1, 5), J$b4e$pts, 0.5)
 # Règle du tau-b : 2 = deux échelles ordinales ; 1 = une variable à 10 valeurs distinctes ou moins (k) ; 0 = pas de tau-b
 kwR <- function(x, y) { ord <- function(a) { u <- unique(a); length(u) >= 3 && length(u) <= 7 && all(u == round(u)) }; if (ord(x) && ord(y)) return(c(2, 0)); k <- min(length(unique(x)), length(unique(y))); if (k <= 10) c(1, k) else c(0, 0) }
 nv <- as.integer(niv[!is.na(niv)]); s40 <- function(n) (0:39) %% n; pa <- ce[!is.na(ce$age) & !is.na(ce$parite), ]

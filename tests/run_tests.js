@@ -105,6 +105,11 @@ const I = A.ineq([40, 33, 27, 20, 12].map((v, k) => ({ Value: v, CharacteristicO
     newcombe: [nc(56, 70, 48, 80), nc(5, 40, 0, 35), nc(12, 30, 20, 25), nc(9, 10, 10, 10)] };
   // Étape B2a : Poisson à variance robuste (HC0), unité lisible des variables continues
   vm.runInContext(cut(fs.readFileSync(path.join(SRC, 'p30_multivarie.js'), 'utf8'), 'function acadUnitAuto', 'function acadUnit(') + ';this.U={acadUnitAuto}', ctx);
+  // Étape B4e : source sous les tableaux (saisie de l'auteur, sinon nom du fichier analysé) et singulier de « point »
+  { const c28 = fs.readFileSync(path.join(SRC, 'p28_academique.js'), 'utf8'); vm.runInContext('var L = (fr, en) => LANG === "fr" ? fr : en, aFr = () => LANG === "fr";' + cut(c28, 'function acadSrcText', '// fin acadSrcText') + cut(c28, 'const aPts', 'const aPc') + ';this.SRC={acadSrcText,aPts}', ctx);
+    const S = ctx.SRC, exp = ['fichier « donnees_cesarienne.csv »', 'Registre de la maternité, 2025', '', 'fichier « menages.xlsx »'], got = [S.acadSrcText('donnees_cesarienne.csv', ''), S.acadSrcText('donnees_cesarienne.csv', '  Registre de la maternité, 2025 '), S.acadSrcText('', ''), S.acadSrcText('menages.xlsx', undefined)];
+    const pts = [[0.6, 'point'], [-1.94, 'point'], [1.96, 'points'], [-2, 'points'], [25.6, 'points']].map(([v, w]) => S.aPts(v) === w ? 1 : 0);
+    R.b4e = { srcOk: got.every((g, i) => g === exp[i]) ? 1 : 0, srcBad: got.some(g => /^\s*[-+]?\d+([.,]\d+)?\s*$/.test(g)) ? 1 : 0, pts }; }
   const ok = ces.slice(1).map((_, i) => i).filter(i => ind[i] && Number.isFinite(age[i]) && niv[i] && raw('uterus_cicatriciel')[i]), ucic = raw('uterus_cicatriciel');
   const Xr = ok.map(i => [1, ucic[i] === 'Oui' ? 1 : 0, age[i], ...LV.slice(1).map(l => niv[i] === l ? 1 : 0)]), yr = ok.map(i => ind[i] === 'Non' ? 1 : 0), hc = ctx.glmHC0(Xr, yr, 'poisson');
   // Étape B4b : AIC, BIC et rapport de vraisemblance (logistique, même échantillon), régression linéaire et erreurs types HC3, règle du tau-b
