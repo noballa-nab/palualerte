@@ -21723,7 +21723,8 @@ function mkCanvasFig(id, draw, w, h, meta) { FIG[id] = Object.assign({ kind: 'ca
 function regSvgFig(id, getSvg, meta) { FIG[id] = Object.assign({ kind: 'svg', getSvg }, meta || {}); }
 // Rendu PNG d'une figure du registre à la résolution demandée (300 dpi pour 16 cm de large par défaut)
 async function figPNG(id, dpi = 300, widthCm = 16) {
-  const f = FIG[id]; if (!f) throw new Error('figure ' + id); const cssW = Math.round(widthCm / 2.54 * 96), scale = dpi / 96;
+  // Figure non enregistrée (dessin SVG inséré dans la page, comme le diagramme en forêt) : retrouvée par son identifiant
+  const f = FIG[id] || (() => { const el = document.getElementById(id), svg = el && (el.tagName.toLowerCase() === 'svg' ? el : el.querySelector('svg')); return svg && svg.viewBox && svg.viewBox.baseVal && svg.viewBox.baseVal.width ? { kind: 'svg', getSvg: () => svg } : null; })(); if (!f) throw new Error('figure ' + id); const cssW = Math.round(widthCm / 2.54 * 96), scale = dpi / 96;
   if (f.kind === 'chart') {
     const live = charts[id], ratio = live && live.canvas && live.canvas.clientWidth ? live.canvas.clientHeight / live.canvas.clientWidth : 0.58, cssH = Math.round(cssW * Math.min(Math.max(ratio, 0.35), 1.2));
     const holder = document.createElement('div'); holder.style.cssText = `position:fixed;left:-20000px;top:0;width:${cssW}px;height:${cssH}px`; document.body.appendChild(holder);
@@ -21763,38 +21764,73 @@ function renderReportHTML(rep) { if (rep.academic && typeof acadRefresh === 'fun
       if (b.fig) { nF++; const F = b.fig; if (!F.ref) h += F.html ? F.html : `<div class="chart ${F.cls || ''}"><canvas id="${F.id}"></canvas></div>`; h += `<p class="fcap"><b>Figure ${nF}${capSep(rep)}</b> ${F.caption}</p>`; } }); });
   return h + '</div>'; }
 const stripTags = s => String(s).replace(/<sup>(.*?)<\/sup>/g, '^$1').replace(/<sub>(.*?)<\/sub>/g, '$1').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+// Texte HTML simple → suites de TextRun : gras, italique, exposant, indice et sauts de ligne conservés ; autres balises retirées
+const docxDecode = s => s.replace(/&nbsp;/g, '\u00a0').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16))).replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n)).replace(/&amp;/g, '&');
+function docxRuns(d, html, base = {}) { const out = []; let b = 0, it = 0, sup = 0, sub = 0;
+  String(html === undefined || html === null ? '' : html).replace(/<br\s*\/?>/gi, '\n').split(/(<[^>]+>)/).forEach(tok => { if (!tok) return;
+    if (tok[0] === '<') { const m = tok.match(/^<\s*(\/?)\s*([a-z0-9]+)/i); if (!m) return; const on = m[1] ? -1 : 1, tg = m[2].toLowerCase();
+      if (tg === 'b' || tg === 'strong') b = Math.max(0, b + on); else if (tg === 'i' || tg === 'em') it = Math.max(0, it + on); else if (tg === 'sup') sup = Math.max(0, sup + on); else if (tg === 'sub') sub = Math.max(0, sub + on); return; }
+    docxDecode(tok).split('\n').forEach((s, k) => { if (!s && !k) return; out.push(new d.TextRun(Object.assign({}, base, { text: s, break: k ? 1 : undefined, bold: base.bold || b > 0 || undefined, italics: base.italics || it > 0 || undefined, superScript: sup > 0 || undefined, subScript: sub > 0 || undefined }))); }); });
+  return out; }
+// Présélections de mise en page (barre « Format académique ») : police, taille (demi-points) et interligne (240 = simple)
+const DOCX_PRESETS = { tnr12: { font: 'Times New Roman', size: 24, line: 360 }, arial11: { font: 'Arial', size: 22, line: 360 }, calibri11: { font: 'Calibri', size: 22, line: 240 } };
+// Image d'une figure : PNG 300 dpi (résolution inscrite dans le fichier) ; JPEG 300 dpi seulement si le document dépasse 15 Mo
+function jpegWithDpi(dataUrl, dpi) { const b = atob(dataUrl.split(',')[1]), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
+  if (u[2] === 0xFF && u[3] === 0xE0 && String.fromCharCode(u[6], u[7], u[8], u[9]) === 'JFIF') { u[13] = 1; u[14] = dpi >> 8; u[15] = dpi & 255; u[16] = dpi >> 8; u[17] = dpi & 255; } return u; }
+async function docxFigure(id, jpeg) { const im = await figPNG(id, 300, 16); if (!jpeg) return { data: pngWithDpi(im.url, 300), w: im.w, h: im.h };
+  const img = await new Promise((res, rej) => { const x = new Image(); x.onload = () => res(x); x.onerror = rej; x.src = im.url; }), cv = document.createElement('canvas'); cv.width = img.naturalWidth; cv.height = img.naturalHeight;
+  const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(img, 0, 0); return { data: jpegWithDpi(cv.toDataURL('image/jpeg', 0.92), 300), w: im.w, h: im.h }; }
+// Export Word : styles de Word (Titre 1 à 3, Légende), légendes avec champs SEQ (numéros du rapport), table des matières et listes (champs TOC),
+// tableaux Word modifiables en trois filets, figures en image 300 dpi, numéros de page ; produit entièrement dans le navigateur
 async function exportDocx(rep, fname, status) {
   const say = m => { if (status) { status.className = 'status'; status.textContent = m; } }; if (rep.academic && typeof acadRefresh === 'function') acadRefresh(rep);
   say(LANG === 'fr' ? 'Préparation du document Word…' : 'Preparing the Word document…'); await loadLib('docx');
-  const d = window.docx, F = 'Times New Roman', run = (t, o = {}) => new d.TextRun(Object.assign({ text: t, font: F, size: 22 }, o));
-  const para = (t, o = {}) => new d.Paragraph({ children: [run(stripTags(t), o.run || {})], spacing: { after: 120, line: 300 }, alignment: o.align || d.AlignmentType.JUSTIFIED });
-  const kids = [new d.Paragraph({ children: [run(stripTags(rep.title), { bold: true, size: 28 })], alignment: d.AlignmentType.CENTER, spacing: { after: 120 } })];
-  if (rep.subtitle) kids.push(new d.Paragraph({ children: [run(stripTags(rep.subtitle), { italics: true, size: 20 })], alignment: d.AlignmentType.CENTER, spacing: { after: 240 } }));
-  let nF = (rep._f0 || 1) - 1, nT = (rep._t0 || 1) - 1; const border = { style: d.BorderStyle.SINGLE, size: 4, color: '999999' }, none = { style: d.BorderStyle.NONE, size: 0, color: 'FFFFFF' };
-  for (const [i, s] of rep.sections.entries()) {
-    kids.push(new d.Paragraph({ heading: d.HeadingLevel.HEADING_1, children: [run(`${secNum(s, i)}${stripTags(s.title)}`, { bold: true, size: 24, color: '1F4E79' })], spacing: { before: 240, after: 120 }, keepNext: true }));
-    for (const b of s.blocks) {
-      if (b.h !== undefined) kids.push(new d.Paragraph({ heading: b.level === 3 ? d.HeadingLevel.HEADING_3 : d.HeadingLevel.HEADING_2, children: [run(`${b.num ? b.num + ' ' : ''}${stripTags(b.h)}`, { bold: true, size: b.level === 3 ? 22 : 23, color: '1F4E79', italics: b.level === 3 })], spacing: { before: 180, after: 80 }, keepNext: true }));
-      if (b.p) kids.push(para(b.p));
-      if (b.ul) b.ul.forEach(x => kids.push(new d.Paragraph({ children: [run(stripTags(x))], bullet: { level: 0 }, spacing: { after: 60 } })));
-      if (b.table) { nT++; const T = b.table, nc = T.head.length, tw = 9638, cw = Math.floor(tw / nc);
-        kids.push(new d.Paragraph({ children: [run(`${LANG === 'fr' ? 'Tableau' : 'Table'} ${nT}${capSep(rep)} `, { bold: true, size: 20 }), run(stripTags(T.caption), { size: 20 })], spacing: { before: 120, after: 60 }, keepNext: true }));
-        const cell = (t, hdr, last) => new d.TableCell({ width: { size: cw, type: d.WidthType.DXA }, borders: { top: hdr ? border : none, bottom: hdr || last ? border : none, left: none, right: none },
-          children: [new d.Paragraph({ children: [run(stripTags(t).replace(/^\s+/, '    '), { size: 18, bold: !!hdr || /<b>/.test(t) })], alignment: d.AlignmentType.LEFT })], margins: { top: 40, bottom: 40, left: 60, right: 60 } });
-        kids.push(new d.Table({ width: { size: tw, type: d.WidthType.DXA }, columnWidths: new Array(nc).fill(cw), rows: [new d.TableRow({ tableHeader: true, children: T.head.map(x => cell(x, true)) })].concat(T.rows.map((r, ri) => new d.TableRow({ children: r.map(x => cell(x, false, ri === T.rows.length - 1)) }))) }));
-        if (T.note) kids.push(new d.Paragraph({ children: [run(stripTags(T.note), { size: 18, italics: true })], spacing: { before: 60, after: 160 } })); else kids.push(new d.Paragraph({ children: [], spacing: { after: 120 } }));
-      }
-      if (b.fig) { nF++; say((LANG === 'fr' ? 'Figure ' : 'Figure ') + nF + '…');
-        try { const im = await figPNG(b.fig.id, 300, 16), bytes = pngWithDpi(im.url, 300);
-          kids.push(new d.Paragraph({ children: [new d.ImageRun({ data: bytes, transformation: { width: im.w, height: im.h } })], alignment: d.AlignmentType.CENTER, keepNext: true, spacing: { before: 120 } })); } catch (e) { kids.push(para('[Figure ' + nF + ' : ' + e.message + ']')); }
-        kids.push(new d.Paragraph({ children: [run(`Figure ${nF}${capSep(rep)} `, { bold: true, size: 20 }), run(stripTags(b.fig.caption), { size: 20 })], spacing: { after: 200 } })); }
-    }
-  }
-  kids.push(new d.Paragraph({ children: [run(stripTags(`${LANG === 'fr' ? 'Rapport produit avec' : 'Report produced with'} PaluAlerte ${CONFIG.version} (${CONFIG.auteur}, ${CONFIG.institution}), ${new Date().toLocaleDateString(LANG === 'fr' ? 'fr-FR' : 'en-GB')}. ${LANG === 'fr' ? 'Les interprétations automatiques sont à relire et à adapter par l\'auteur.' : 'Automatic interpretations must be reviewed and adapted by the author.'}`), { size: 18, italics: true, color: '555555' })], spacing: { before: 360 } }));
-  const doc = new d.Document({ creator: CONFIG.auteur, title: stripTags(rep.title), styles: { default: { document: { run: { font: F, size: 22 } } } },
-    sections: [{ properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 1418, bottom: 1418, left: 1418, right: 1134 } } }, children: kids }] });
-  const blob = await d.Packer.toBlob(doc); saveBlob(fname + '.docx', blob); say(LANG === 'fr' ? 'Document Word téléchargé.' : 'Word document downloaded.');
-}
+  const fr = LANG === 'fr', A = typeof ACAD === 'object' ? ACAD : {}, P = DOCX_PRESETS[A.font] || DOCX_PRESETS.tnr12, withToc = !!rep.academic && A.toc !== '0';
+  const build = async jpeg => { const d = window.docx, TW = 9070, LT = fr ? 'Tableau' : 'Table', LF = 'Figure', sep = capSep(rep) + ' ', upd = fr ? 'Clic droit, puis « Mettre à jour les champs »' : 'Right-click, then "Update Field"';
+    const para = (h, o = {}) => new d.Paragraph(Object.assign({ children: docxRuns(d, h, o.run || {}), alignment: d.AlignmentType.JUSTIFIED }, o.p || {}));
+    const caption = (label, n, first, start, html) => new d.Paragraph({ style: 'Caption', keepNext: label === LT, children: [new d.TextRun({ text: label + ' ', bold: true }), new d.SimpleField(`SEQ ${label} \\* ARABIC${first && start > 1 ? ` \\r ${start}` : ''}`, String(n)), new d.TextRun({ text: sep, bold: true })].concat(docxRuns(d, html)) });
+    const kids = [new d.Paragraph({ heading: d.HeadingLevel.TITLE, alignment: d.AlignmentType.CENTER, children: docxRuns(d, rep.title) })];
+    if (rep.subtitle) kids.push(new d.Paragraph({ alignment: d.AlignmentType.CENTER, spacing: { after: 240 }, children: docxRuns(d, rep.subtitle, { italics: true, size: P.size - 4 }) }));
+    let nT = (rep._t0 || 1) - 1, nF = (rep._f0 || 1) - 1; const t0 = rep._t0 || 1, f0 = rep._f0 || 1, hasT = rep.sections.some(s => s.blocks.some(b => b.table)), hasF = rep.sections.some(s => s.blocks.some(b => b.fig));
+    if (withToc) { const tocP = (title, instr) => [new d.Paragraph({ spacing: { before: 240, after: 120 }, children: [new d.TextRun({ text: title, bold: true, size: P.size + 4, color: '1F4E79' })] }), new d.Paragraph({ children: [new d.SimpleField(instr, upd)] })];
+      kids.push(...tocP(fr ? 'Table des matières' : 'Contents', 'TOC \\o "1-3" \\h \\z \\u')); if (hasT) kids.push(...tocP(fr ? 'Liste des tableaux' : 'List of tables', `TOC \\h \\z \\c "${LT}"`)); if (hasF) kids.push(...tocP(fr ? 'Liste des figures' : 'List of figures', `TOC \\h \\z \\c "${LF}"`));
+      kids.push(new d.Paragraph({ children: [new d.PageBreak()] })); }
+    const none = { style: d.BorderStyle.NONE, size: 0, color: 'FFFFFF' }, rule = { style: d.BorderStyle.SINGLE, size: 8, color: '000000' }, thin = { style: d.BorderStyle.SINGLE, size: 4, color: '000000' };
+    for (const [i, s] of rep.sections.entries()) { const isRef = /^(références|references|bibliographie)/i.test(stripTags(s.title));
+      kids.push(new d.Paragraph({ heading: d.HeadingLevel.HEADING_1, children: docxRuns(d, `${secNum(s, i)}${s.title}`) }));
+      for (const b of s.blocks) {
+        if (b.h !== undefined) kids.push(new d.Paragraph({ heading: b.level === 3 ? d.HeadingLevel.HEADING_3 : d.HeadingLevel.HEADING_2, children: docxRuns(d, `${b.num ? b.num + ' ' : ''}${b.h}`) }));
+        if (b.p) kids.push(para(b.p));
+        if (b.ul) b.ul.forEach(x => kids.push(isRef ? new d.Paragraph({ children: docxRuns(d, x), indent: { left: 567, hanging: 567 }, spacing: { after: 80 } }) : new d.Paragraph({ children: docxRuns(d, x), bullet: { level: 0 }, spacing: { after: 60 } })));
+        if (b.table) { nT++; const T = b.table, nc = T.head.length, txtLen = c => Math.min(60, Math.max(4, ...[T.head[c]].concat(T.rows.map(r => r[c])).map(x => stripTags(x === undefined ? '' : x).length)));
+          // Largeur des colonnes : proportionnelle au contenu, mais au moins le mot le plus long (en-tête compris) ; reste réparti à proportion
+          const word = c => Math.max(3, ...[T.head[c]].concat(T.rows.map(r => r[c])).map(x => Math.max(0, ...stripTags(x === undefined ? '' : x).split(/[\s\u00a0]+/).map(w => w.length)))), chw0 = Math.round((P.size - 4) * 5.6), wide = Array.from({ length: nc }, (_, c) => Math.min(TW / 2, word(c) * chw0 + 160)).reduce((a, v) => a + v, 0) > TW, chw = wide ? Math.round((P.size - 6) * 5.6) : chw0, tsz = wide ? P.size - 6 : undefined;
+          const L = Array.from({ length: nc }, (_, c) => txtLen(c)), mins = Array.from({ length: nc }, (_, c) => Math.min(TW / 2, word(c) * chw + 160)), msum = mins.reduce((a, v) => a + v, 0);
+          let cw; if (msum >= TW) cw = mins.map(v => Math.floor(TW * v / msum)); else { const extra = TW - msum, sum = L.reduce((a, v) => a + v, 0); cw = mins.map((v, c) => Math.floor(v + extra * L[c] / sum)); } cw[0] += TW - cw.reduce((a, v) => a + v, 0);
+          kids.push(caption(LT, nT, nT === t0, t0, T.caption));
+          const cell = (x, c, hdr, last) => { const t = x === undefined ? '' : String(x), plain = stripTags(t), center = c > 0 && plain.length <= 25;
+            return new d.TableCell({ width: { size: cw[c], type: d.WidthType.DXA }, borders: { top: hdr ? rule : none, bottom: hdr ? thin : last ? rule : none, left: none, right: none }, margins: { top: 30, bottom: 30, left: 70, right: 70 },
+              children: [new d.Paragraph({ style: 'TableText', alignment: center ? d.AlignmentType.CENTER : d.AlignmentType.LEFT, indent: /^(&nbsp;)+/.test(t) ? { left: 200 } : undefined, children: docxRuns(d, t.replace(/^(&nbsp;)+/, ''), { bold: hdr || undefined, size: tsz }) })] }); };
+          kids.push(new d.Table({ width: { size: TW, type: d.WidthType.DXA }, columnWidths: cw, rows: [new d.TableRow({ tableHeader: true, cantSplit: true, children: T.head.map((x, c) => cell(x, c, true)) })].concat(T.rows.map((r, ri) => new d.TableRow({ cantSplit: true, children: Array.from({ length: nc }, (_, c) => cell(r[c], c, false, ri === T.rows.length - 1)) }))) }));
+          kids.push(T.note ? new d.Paragraph({ style: 'TableNote', children: docxRuns(d, T.note) }) : new d.Paragraph({ spacing: { after: 120 }, children: [] })); }
+        if (b.fig) { nF++; say('Figure ' + nF + '…');
+          try { const im = await docxFigure(b.fig.id, jpeg); kids.push(new d.Paragraph({ alignment: d.AlignmentType.CENTER, keepNext: true, spacing: { before: 120, after: 0 }, children: [new d.ImageRun({ data: im.data, transformation: { width: im.w, height: im.h } })] })); }
+          catch (e) { kids.push(para(`[${LF} ${nF} : ${e.message}]`)); }
+          kids.push(caption(LF, nF, nF === f0, f0, b.fig.caption)); } } }
+    kids.push(new d.Paragraph({ spacing: { before: 360 }, children: docxRuns(d, `${fr ? 'Rapport produit avec' : 'Report produced with'} PaluAlerte ${CONFIG.version} (${CONFIG.auteur}, ${CONFIG.institution}), ${new Date().toLocaleDateString(fr ? 'fr-FR' : 'en-GB')}. ${fr ? 'Les interprétations automatiques sont à relire et à adapter par l\'auteur.' : 'Automatic interpretations must be reviewed and adapted by the author.'}`, { italics: true, size: P.size - 4, color: '555555' }) }));
+    const H = (sz, it) => ({ run: { font: P.font, size: sz, bold: true, italics: it || undefined, color: '1F4E79' }, paragraph: { spacing: { before: 240, after: 120, line: 240 }, keepNext: true, keepLines: true } });
+    const doc = new d.Document({ creator: CONFIG.auteur, title: stripTags(rep.title), features: { updateFields: true },
+      styles: { default: { document: { run: { font: P.font, size: P.size }, paragraph: { spacing: { line: P.line, after: 120 } } }, title: { run: { font: P.font, size: P.size + 8, bold: true }, paragraph: { spacing: { after: 120 } } }, heading1: H(P.size + 4), heading2: H(P.size + 2), heading3: H(P.size, true) },
+        paragraphStyles: [{ id: 'Caption', name: 'caption', basedOn: 'Normal', next: 'Normal', quickFormat: true, run: { font: P.font, size: P.size - 2 }, paragraph: { spacing: { before: 120, after: 160, line: 240 } } },
+          { id: 'TableText', name: 'Table Text', basedOn: 'Normal', quickFormat: true, run: { font: P.font, size: P.size - 4 }, paragraph: { spacing: { before: 0, after: 0, line: 240 } } },
+          { id: 'TableNote', name: 'Table Note', basedOn: 'Normal', quickFormat: true, run: { font: P.font, size: P.size - 4, italics: true }, paragraph: { spacing: { before: 60, after: 200, line: 240 }, alignment: d.AlignmentType.JUSTIFIED } }] },
+      sections: [{ properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 1418, bottom: 1418, left: 1418, right: 1418 } } },
+        footers: { default: new d.Footer({ children: [new d.Paragraph({ alignment: d.AlignmentType.CENTER, children: [new d.TextRun({ children: [d.PageNumber.CURRENT], size: P.size - 4 })] })] }) }, children: kids }] });
+    return d.Packer.toBlob(doc); };
+  let blob = await build(false), jpg = false; const LIM = 15 * 1048576;
+  if (blob.size > LIM) { say(fr ? 'Document de plus de 15 Mo : compression des figures…' : 'Document over 15 MB: compressing figures…'); blob = await build(true); jpg = true; }
+  rep._docxSize = blob.size; saveBlob(fname + '.docx', blob); const mo = fmt(blob.size / 1048576, 1);
+  say(fr ? `Document Word téléchargé (${mo} Mo${jpg ? ', figures compressées en JPEG 300 dpi' : ''}).` : `Word document downloaded (${mo} MB${jpg ? ', figures compressed as JPEG 300 dpi' : ''}).`); }
 async function exportFigsZip(rep, fname, status) { const say = m => { if (status) { status.className = 'status'; status.textContent = m; } };
   if (rep.academic && typeof acadRefresh === 'function') acadRefresh(rep); await loadLib('jszip'); const z = new JSZip(); let n = (rep._f0 || 1) - 1;
   for (const s of rep.sections) for (const b of s.blocks) if (b.fig) { n++; say('Figure ' + n + '…'); try { const im = await figPNG(b.fig.id, 300, 16); z.file(`Figure_${String(n).padStart(2, '0')}_${norm(stripTags(b.fig.caption)).slice(0, 40)}.png`, pngWithDpi(im.url, 300)); } catch (e) { } }
@@ -24718,7 +24754,7 @@ Object.assign(REFKEY, { shapiro: 'Shapiro SS', royston: 'Royston P', freedman: '
 
 /* ===== Réglages (mémorisés dans le navigateur) ===== */
 const ACAD_KEY = 'palu_acad';
-const ACAD = (() => { let s = {}; try { s = JSON.parse(localStorage.getItem(ACAD_KEY) || '{}'); } catch (e) { } const A = Object.assign({ mode: 'article', chap: '', t0: 1, f0: 1 }, s); delete A.src; if (!A.srcBy || typeof A.srcBy !== 'object') A.srcBy = {};
+const ACAD = (() => { let s = {}; try { s = JSON.parse(localStorage.getItem(ACAD_KEY) || '{}'); } catch (e) { } const A = Object.assign({ mode: 'article', chap: '', t0: 1, f0: 1, font: 'tnr12', toc: '1' }, s); delete A.src; if (!A.srcBy || typeof A.srcBy !== 'object') A.srcBy = {};
   ['pt', 'lab', 'ord', 'multi', 'titles', 'vlab', 'xls'].forEach(k => { if (!A[k] || typeof A[k] !== 'object') A[k] = {}; }); return A; })();
 const acadSave = () => { try { localStorage.setItem(ACAD_KEY, JSON.stringify(ACAD)); } catch (e) { } };
 let ACAD_GEN = 0; const ACAD_OPEN = new Set();
@@ -25075,6 +25111,7 @@ function acadOrdHTML(pt) { const o = pt.ord, key = 'ord:' + o.k;
 function acadBarHTML(rep) { const sel = (k, opts) => `<select class="acSet" data-k="${k}">${opts.map(([v, t]) => `<option value="${v}"${String(ACAD[k]) === v ? ' selected' : ''}>${t}</option>`).join('')}</select>`;
   return `<div class="noprint acBar"><div class="row" style="gap:10px;flex-wrap:wrap"><b>${L('Format académique', 'Academic format')}</b>
    <label>${L('Tableaux et figures', 'Tables and figures')} ${sel('mode', [['article', L('mode article : jamais les mêmes chiffres deux fois', 'article mode: never the same figures twice')], ['memoire', L('mode mémoire : tableau et figure', 'thesis mode: table and figure')]])}</label>
+   <label>${L('Document Word', 'Word document')} ${sel('font', [['tnr12', L('Times New Roman 12, interligne 1,5', 'Times New Roman 12, 1.5 spacing')], ['arial11', L('Arial 11, interligne 1,5', 'Arial 11, 1.5 spacing')], ['calibri11', L('Calibri 11, interligne simple', 'Calibri 11, single spacing')]])} ${sel('toc', [['1', L('avec table des matières et listes', 'with contents and lists')], ['0', L('sans table des matières', 'without contents')]])}</label>
    <label>${L('Numéro du chapitre', 'Chapter number')} <input class="acSet" data-k="chap" type="number" min="1" max="30" style="width:64px" value="${esc(ACAD.chap || '')}" placeholder="–"></label>
    <label>${L('Premier tableau', 'First table')} <input class="acSet" data-k="t0" type="number" min="1" style="width:64px" value="${esc(ACAD.t0 || 1)}"></label>
    <label>${L('Première figure', 'First figure')} <input class="acSet" data-k="f0" type="number" min="1" style="width:64px" value="${esc(ACAD.f0 || 1)}"></label>

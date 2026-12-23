@@ -17,7 +17,7 @@ Object.assign(REFKEY, { shapiro: 'Shapiro SS', royston: 'Royston P', freedman: '
 
 /* ===== Réglages (mémorisés dans le navigateur) ===== */
 const ACAD_KEY = 'palu_acad';
-const ACAD = (() => { let s = {}; try { s = JSON.parse(localStorage.getItem(ACAD_KEY) || '{}'); } catch (e) { } const A = Object.assign({ mode: 'article', chap: '', t0: 1, f0: 1 }, s); delete A.src; if (!A.srcBy || typeof A.srcBy !== 'object') A.srcBy = {};
+const ACAD = (() => { let s = {}; try { s = JSON.parse(localStorage.getItem(ACAD_KEY) || '{}'); } catch (e) { } const A = Object.assign({ mode: 'article', chap: '', t0: 1, f0: 1, font: 'tnr12', toc: '1' }, s); delete A.src; if (!A.srcBy || typeof A.srcBy !== 'object') A.srcBy = {};
   ['pt', 'lab', 'ord', 'multi', 'titles', 'vlab', 'xls'].forEach(k => { if (!A[k] || typeof A[k] !== 'object') A[k] = {}; }); return A; })();
 const acadSave = () => { try { localStorage.setItem(ACAD_KEY, JSON.stringify(ACAD)); } catch (e) { } };
 let ACAD_GEN = 0; const ACAD_OPEN = new Set();
@@ -374,6 +374,7 @@ function acadOrdHTML(pt) { const o = pt.ord, key = 'ord:' + o.k;
 function acadBarHTML(rep) { const sel = (k, opts) => `<select class="acSet" data-k="${k}">${opts.map(([v, t]) => `<option value="${v}"${String(ACAD[k]) === v ? ' selected' : ''}>${t}</option>`).join('')}</select>`;
   return `<div class="noprint acBar"><div class="row" style="gap:10px;flex-wrap:wrap"><b>${L('Format académique', 'Academic format')}</b>
    <label>${L('Tableaux et figures', 'Tables and figures')} ${sel('mode', [['article', L('mode article : jamais les mêmes chiffres deux fois', 'article mode: never the same figures twice')], ['memoire', L('mode mémoire : tableau et figure', 'thesis mode: table and figure')]])}</label>
+   <label>${L('Document Word', 'Word document')} ${sel('font', [['tnr12', L('Times New Roman 12, interligne 1,5', 'Times New Roman 12, 1.5 spacing')], ['arial11', L('Arial 11, interligne 1,5', 'Arial 11, 1.5 spacing')], ['calibri11', L('Calibri 11, interligne simple', 'Calibri 11, single spacing')]])} ${sel('toc', [['1', L('avec table des matières et listes', 'with contents and lists')], ['0', L('sans table des matières', 'without contents')]])}</label>
    <label>${L('Numéro du chapitre', 'Chapter number')} <input class="acSet" data-k="chap" type="number" min="1" max="30" style="width:64px" value="${esc(ACAD.chap || '')}" placeholder="–"></label>
    <label>${L('Premier tableau', 'First table')} <input class="acSet" data-k="t0" type="number" min="1" style="width:64px" value="${esc(ACAD.t0 || 1)}"></label>
    <label>${L('Première figure', 'First figure')} <input class="acSet" data-k="f0" type="number" min="1" style="width:64px" value="${esc(ACAD.f0 || 1)}"></label>
