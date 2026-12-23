@@ -993,6 +993,15 @@ function svyMeat(u, cl, st, p) { const S = {}; u.forEach((ui, i) => { const h = 
   return { M, C, H }; }
 function sandwich(B, M) { const BM = B.map(r => M[0].map((_, c) => r.reduce((s2, v, k) => s2 + v * M[k][c], 0))); return BM.map(r => B[0].map((_, c) => r.reduce((s2, v, k) => s2 + v * B[k][c], 0))); }
 
+// Effet de plan d'une proportion pondérée (Kish, 1965) : variance du plan (linéarisation, grappes et strates) / variance d'un tirage aléatoire simple de même taille.
+// Par défaut, tirage simple AVEC remise : Vsrs = s²w / n, avec s²w = Σw(y − p)² / Σw × n / (n − 1) (survey::svymean, deff = "replace").
+// Si l'auteur a déclaré la taille N de la population (N > n) : tirage simple SANS remise, Vsrs = s²w (N − n) / (N n)
+// (survey::svymean, deff = TRUE, avec des poids dont la somme vaut N) ; la variance du plan, elle, reste sans correction pour population finie.
+function svyDeff(y, pw, cl, st, Npop) { const n = y.length, W = pw.reduce((s, v) => s + v, 0), sp = svyProp(y, pw, cl, st), p = sp.p;
+  const s2 = y.reduce((s, v, i) => s + pw[i] * (v - p) ** 2, 0) / W * n / (n - 1), wor = Number.isFinite(Npop) && Npop > n, vsrs = wor ? s2 * (Npop - n) / (Npop * n) : s2 / n, deff = vsrs > 0 ? sp.se ** 2 / vsrs : NaN;
+  return Object.assign({}, sp, { deff, neff: n / deff, wor, N: wor ? Npop : NaN }); }
+// Effet de plan dû aux seuls poids, approximation de Kish : 1 + CV² des poids = n Σw² / (Σw)²
+function kishDeff(w) { const n = w.length, s = w.reduce((a, v) => a + v, 0); return n * w.reduce((a, v) => a + v * v, 0) / (s * s); }
 // Proportion dans un sous-groupe (domaine), avec tout le plan de sondage, comme svyby du package survey
 function svyDomain(y, pw, cl, st, inD) { let W = 0, S = 0; y.forEach((v, i) => { if (inD[i]) { W += pw[i]; S += pw[i] * v; } }); const p = S / W;
   const Mt = svyMeat(y.map((v, i) => [inD[i] ? pw[i] * (v - p) / W : 0]), cl, st, 1), se = Math.sqrt(Mt.M[0][0]), ix = y.map((_, i) => i).filter(i => inD[i]), df = Math.max(new Set(ix.map(i => (st ? st[i] : '') + '|' + (cl ? cl[i] : i))).size - new Set(ix.map(i => st ? st[i] : '')).size, 1);
@@ -1980,7 +1989,8 @@ function renderVarPanel() { const fr = LANG === 'fr', TL = TYPE_LAB(), d = sugge
       p = `<div class="grid"><label class="f"><span>${L('Variable dépendante (résultat)', 'Outcome variable')}</span><select id="xY">${opt(by('bin', 'cat', 'num', 'count'), y0 && y0.key)}</select></label><label class="f"><span>${L('Modalité d\'intérêt (événement)', 'Level of interest (event)')}</span><select id="xYlev"></select></label>
         <label class="f"><span>${L('Poids de sondage (facultatif)', 'Sampling weight (optional)')}</span><select id="xW">${opt(by('num', 'count', 'id', 'text'), (C.find(c => /^(v005|hv005|mv005|poids|poidssondage|poidsdesondage|poidsechantillon|ponderation|pond|weight|weights|sampleweight|samplingweight|wt|wgt)$/.test(norm(c.key))) || {}).key, L('aucun (échantillon simple)', 'none (simple sample)'))}</select></label>
         <label class="f"><span>${L('Grappe (unité primaire, facultatif)', 'Cluster (primary unit, optional)')}</span><select id="xCl">${opt(by('num', 'count', 'id', 'text', 'cat', 'zone'), (C.find(c => /^(v001|hv001|mv001|v021|hv021|grappe|cluster|psu|ue|village)$/.test(c.key)) || {}).key, L('aucune', 'none'))}</select></label>
-        <label class="f"><span>${L('Strate (facultatif)', 'Stratum (optional)')}</span><select id="xSt">${opt(by('num', 'count', 'id', 'text', 'cat', 'zone'), (C.find(c => /^(v022|hv022|mv022|v023|hv023|strate|strata|stratum)$/.test(c.key)) || {}).key, L('aucune', 'none'))}</select></label></div>
+        <label class="f"><span>${L('Strate (facultatif)', 'Stratum (optional)')}</span><select id="xSt">${opt(by('num', 'count', 'id', 'text', 'cat', 'zone'), (C.find(c => /^(v022|hv022|mv022|v023|hv023|strate|strata|stratum)$/.test(c.key)) || {}).key, L('aucune', 'none'))}</select></label>
+        <label class="f"><span>${L('Taille de la population (facultatif)', 'Population size (optional)')}</span><input id="xNpop" type="text" inputmode="numeric" placeholder="${L('ex. 25 000', 'e.g. 25,000')}" title="${L('Nombre total de personnes dans la population étudiée : l\'effet de plan est alors calculé par rapport à un tirage simple sans remise.', 'Total number of people in the study population: the design effect is then computed relative to simple random sampling without replacement.')}"></label></div>
         <p class="cap">${L('Pour une EDS, choisir v005 (divisé automatiquement par 1 000 000), v001 ou v021 pour la grappe et v022 ou v023 pour la strate. Les fichiers individuels des EDS restent sur votre ordinateur : rien n\'est envoyé.', 'For DHS data choose v005 (automatically divided by 1,000,000) and v001 or v021. DHS individual files stay on your computer: nothing is uploaded.')}</p>
         <p class="cap" style="margin-top:8px">${L('Variables explicatives', 'Explanatory variables')} :</p><div class="checks">${C.filter(c => ['bin', 'cat', 'num', 'count', 'zone'].includes(c.type)).map(c => `<label><input type="checkbox" class="xX" value="${c.key}"${c.type === 'zone' || new Set(c.raw.filter(v => !isMiss(v))).size > DS.n / 3 && c.type === 'cat' ? '' : ' checked'}> ${c.name}</label>`).join('')}</div>`; }
     if (ds === 'serie') { const pv = by('date', 'year')[0], yv = by('count')[0] || by('num')[0];
@@ -2112,7 +2122,7 @@ function anaSurvey() { const fr = LANG === 'fr', Y = col($('xY').value), ev = $(
     biv = acadBivar({ Y, yv: yType === 'bin' ? yv : yv.map(v => Number.isFinite(v) ? v : NaN), yType: yType === 'bin' ? 'bin' : 'num', ev, Xs, S: SVY ? { w: pw, cl: clu, st: stv } : null, yDk: (() => { const f = yv.filter(Number.isFinite); return amtDec(f, Math.min(2, aDec(f) + 1)); })(),
       ySkew: yType !== 'bin' && Math.abs(describe(yv.filter(Number.isFinite)).skew) > 1, yLab: () => yOpt !== null ? acadMQ(gY) + ' : ' + acadMOpt(gY, yOpt) : acadLab(Y), evLab: () => yl(ev), nonLab: () => non.length === 1 ? yl(non[0]) : L('autre', 'other') }); }
   let mdl = null; if (biv && typeof acadModel === 'function' && design.length) mdl = acadModel({ Y, yv, fam, ev, Xs, S: SVY ? { w: pw, cl: clu, st: stv } : null, biv: biv.stats, nTot: DS.n, yLab: biv.yLab, evLab: biv.evLab, nonLab: biv.nonLab });
-  if (typeof acadSurvey === 'function') { acad = acadSurvey({ DS, Y, yType, ev, Xs: Xs0, biv, mdl, Wc, Kc, Sc, pw, clu, stv, tests: [...tests], fam: design.length && idx.length > 10 ? fam : null, nModel: idx.length }); sec.splice(0, biv ? 3 : 2, acad.methods, acad.results); if (mdl) { const iM = sec.findIndex(s => s.title === L('Analyse multivariée', 'Multivariable analysis')); if (iM >= 0) sec.splice(iM, 1); }
+  if (typeof acadSurvey === 'function') { acad = acadSurvey({ DS, Y, yType, ev, Xs: Xs0, biv, mdl, Wc, Kc, Sc, pw, clu, stv, Npop: (() => { const v = numv(String(($('xNpop') || {}).value || '').replace(/[\s\u00a0\u202f]/g, '').replace(',', '.')); return v > 0 ? v : NaN; })(), tests: [...tests], fam: design.length && idx.length > 10 ? fam : null, nModel: idx.length }); sec.splice(0, biv ? 3 : 2, acad.methods, acad.results); if (mdl) { const iM = sec.findIndex(s => s.title === L('Analyse multivariée', 'Multivariable analysis')); if (iM >= 0) sec.splice(iM, 1); }
     // « Éléments pour la discussion » remplace « Limites et précautions d'interprétation » : limites détectées (§ 6), résultats non significatifs,
     // comparaisons avec la littérature ; recalculés à chaque affichage
     const lim = sec.find(s => s.title === L('Limites et précautions d\'interprétation', 'Limitations')); if (lim && acad.discussion) { lim.title = L('Éléments pour la discussion', 'Points for discussion'); lim._src = [{ bf: acad.discussion }]; } }
@@ -4589,10 +4599,11 @@ const acadFigBox = (id, h) => `<div class="chart" style="height:${h}px"><canvas 
 // Palette séquentielle (du clair au foncé) pour une échelle ordonnée
 const acadSeq = k => Array.from({ length: k }, (_, i) => { const t = k < 2 ? 1 : i / (k - 1), a = [188, 212, 235], b = [8, 48, 107]; return `rgb(${a.map((v, j) => Math.round(v + t * (b[j] - v))).join(',')})`; });
 // Barres horizontales (triées ou dans l'ordre de l'échelle), étiquettes « n (x,x %) »
-function acadBarH(id, st, name, colors) { const lab = st.map(q => `${fmt(q.n, 0)} (${aPc(q.p)})`), mx = Math.max(...st.map(q => q.n));
-  mkChart(id, { type: 'bar', data: { labels: st.map(q => q.m), datasets: [{ label: L('Effectif', 'Count'), data: st.map(q => q.n), backgroundColor: colors || COL.main, barPercentage: 0.7, categoryPercentage: 0.85 }] },
-    options: Object.assign(baseOpts('', L('Effectif', 'Count')), { indexAxis: 'y', interaction: { mode: 'nearest', intersect: true }, plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => lab[c.dataIndex] } } },
-      scales: { x: { beginAtZero: true, suggestedMax: mx * 1.3, title: { display: true, text: L('Effectif', 'Count') }, ticks: { callback: v => fmt(v, 0) } }, y: { grid: { display: false } } } }),
+// pct : enquête pondérée, barres en pourcentages pondérés (effectif non pondéré entre parenthèses)
+function acadBarH(id, st, name, colors, pct) { const lab = st.map(q => pct ? `${aPc(q.p)} (n = ${fmt(q.n, 0)})` : `${fmt(q.n, 0)} (${aPc(q.p)})`), val = q => pct ? 100 * q.p : q.n, mx = Math.max(...st.map(val)), axT = pct ? L('Pourcentage pondéré (%)', 'Weighted percentage (%)') : L('Effectif', 'Count');
+  mkChart(id, { type: 'bar', data: { labels: st.map(q => q.m), datasets: [{ label: axT, data: st.map(val), backgroundColor: colors || COL.main, barPercentage: 0.7, categoryPercentage: 0.85 }] },
+    options: Object.assign(baseOpts('', axT), { indexAxis: 'y', interaction: { mode: 'nearest', intersect: true }, plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => lab[c.dataIndex] } } },
+      scales: { x: { beginAtZero: true, suggestedMax: mx * 1.3, title: { display: true, text: axT }, ticks: { callback: v => fmt(v, 0) } }, y: { grid: { display: false } } } }),
     plugins: [{ id: 'acLab', afterDatasetsDraw(ch) { const x = ch.ctx; x.save(); x.font = '11px sans-serif'; x.fillStyle = '#222'; x.textBaseline = 'middle'; ch.getDatasetMeta(0).data.forEach((el, i) => x.fillText(lab[i], el.x + 5, el.y)); x.restore(); } }] }, { caption: name }); }
 // Graduations lisibles : séparateur de milliers, décimales seulement si nécessaires
 const acadTick = v => fmt(v, Number.isInteger(+(+v).toFixed(6)) ? 0 : Math.abs(v) < 1 ? 2 : 1);
@@ -4615,10 +4626,18 @@ function acadIntBar(id, x, name, med) { const lo = Math.min(...x), hi = Math.max
 const acadPoint = o => Object.assign({ level: 3, resultats: [], prudence: [], table: null, fig: null, def: 'table', procs: [], refs: [] }, o);
 // Proportion d'une modalité : Wilson, ou pondérée selon le plan de sondage
 function acadProp(ids, hit, S) { const n = ids.filter(hit).length, N = ids.length;
-  if (S) { const sp = svyProp(ids.map(i => hit(i) ? 1 : 0), ids.map(i => S.w ? S.w[i] : 1), S.cl ? ids.map(i => S.cl[i]) : null, S.st ? ids.map(i => S.st[i]) : null); return { n, p: sp.p, lo: sp.lo, hi: sp.hi }; }
+  if (S) { const sp = svyDeff(ids.map(i => hit(i) ? 1 : 0), ids.map(i => S.w ? S.w[i] : 1), S.cl ? ids.map(i => S.cl[i]) : null, S.st ? ids.map(i => S.st[i]) : null, S.N); return { n, p: sp.p, lo: sp.lo, hi: sp.hi, deff: sp.deff, wor: sp.wor, N: sp.N }; }
   const [lo, hi] = wilson(n, N); return { n, p: n / N, lo, hi }; }
 const acadIds = (raw, S) => raw.map((_, i) => i).filter(i => aFilled(raw[i]) && (!S || ((!S.w || Number.isFinite(S.w[i])) && (!S.cl || S.cl[i]))));
 const acadMissNote = m => m ? L(`Données manquantes : ${fmt(m, 0)} (exclues).`, `Missing data: ${fmt(m, 0)} (excluded).`) : '';
+// Effet de plan (étape B4c) : colonnes du tableau, note, phrase si deff > 2, procédures pour les Méthodes
+const acadDeffCells = (q, N) => Number.isFinite(q.deff) ? [bF(q.deff, 2), fmt(N / q.deff, 0)] : ['–', '–'];
+function acadDeffInfo(st, ids, S, N) { if (!S) return { note: '', txt: '', procs: [] }; const ok = st.filter(q => Number.isFinite(q.deff)); if (!ok.length) return { note: '', txt: '', procs: [] };
+  const wor = ok[0].wor, mx = ok.reduce((b, q) => q.deff > b.deff ? q : b, ok[0]), kish = S.w && !S.cl ? kishDeff(ids.map(i => S.w[i])) : NaN;
+  const NN = ok[0].N, note = L(`Effet de plan : variance pondérée rapportée à celle d'un tirage aléatoire simple de même taille ${wor ? `sans remise dans une population de ${fmt(NN, 0)} personnes` : 'avec remise'} ; n effectif = n / effet de plan.`, `Design effect: weighted variance relative to that of a simple random sample of the same size drawn ${wor ? `without replacement from a population of ${fmt(NN, 0)}` : 'with replacement'}; effective n = n / design effect.`)
+    + (Number.isFinite(kish) ? ' ' + L(`Effet de plan dû aux seuls poids (approximation de Kish, 1 + CV² des poids) : ${bF(kish, 2)}.`, `Design effect due to weights alone (Kish approximation, 1 + CV² of weights): ${bF(kish, 2)}.`) : '');
+  const txt = mx.deff > 2 ? L(`L'effet de plan dépassait 2 (maximum : ${bF(mx.deff, 2)} pour ${aQ(esc(mx.m))}) : avec n = ${fmt(N, 0)}, la précision de ce pourcentage équivalait à celle d'un tirage aléatoire simple d'environ ${fmt(N / mx.deff, 0)} personnes (taille effective).`, `The design effect exceeded 2 (maximum: ${bF(mx.deff, 2)} for ${aQ(esc(mx.m))}): with n = ${fmt(N, 0)}, the precision of this percentage was that of a simple random sample of about ${fmt(N / mx.deff, 0)} people (effective size).`) : '';
+  return { note, txt, procs: [wor ? 'deffWor' : 'deffWr'].concat(Number.isFinite(kish) ? ['kish'] : [], !wor && Number.isFinite(S.N) ? ['deffNbad'] : []) }; }
 const acadPctNote = S => S ? L('Effectifs non pondérés ; pourcentages et IC 95 % pondérés, tenant compte du plan de sondage.', 'Unweighted counts; weighted percentages and 95% CI accounting for the survey design.') : L('IC 95 % : intervalle de confiance à 95 % de Wilson.', '95% CI: Wilson 95% confidence interval.');
 
 // § 5.1 Variable qualitative nominale. o.svy = { w, cl, st } (tableaux par observation) pour des pourcentages pondérés.
@@ -4628,19 +4647,22 @@ function ptDescQual(c, o = {}) { const fr = aFr(), S = o.svy || null, raw = c.ra
   if (mods.length > 16) { keep = new Set(mods.filter(m => !aIsOther(m)).slice(0, 15)); mods = [...keep, OTH]; }
   const inM = (i, m) => { const k = String(raw[i]).trim(); return m === OTH ? !keep.has(k) : k === m; };
   const st = mods.map(m => Object.assign({ m, raw: m }, acadProp(ids, i => inM(i, m), S))); st.forEach(q => { if (q.m !== OTH) q.m = acadVal(c, q.m); });
-  const name = esc(o.nm || acadLab(c)), rows = st.map(q => [esc(q.m), fmt(q.n, 0), fmt(100 * q.p, 1), aCI(q.lo, q.hi, 1, ' – ')]).concat([[`<b>${L('Total', 'Total')}</b>`, `<b>${fmt(N, 0)}</b>`, `<b>${fmt(100, 1)}</b>`, '']]);
-  const note = [acadPctNote(S), L('Les pourcentages peuvent ne pas totaliser 100 en raison des arrondis.', 'Percentages may not total 100 because of rounding.'), acadMissNote(nMiss), keep ? L(`${Object.keys(cnt).length - keep.size} modalités peu fréquentes regroupées.`, `${Object.keys(cnt).length - keep.size} infrequent categories grouped.`) : ''].filter(Boolean).join(' ');
+  // Enquête pondérée : modalités triées par pourcentage pondéré décroissant (« Autre », « Non précisé » et les modalités regroupées restent en dernier)
+  if (S) st.sort((a, b) => ((a.raw === OTH) - (b.raw === OTH)) || (aIsOther(a.raw) - aIsOther(b.raw)) || (b.p - a.p));
+  const DI = acadDeffInfo(st, ids, S, N), dc = q => S ? acadDeffCells(q, N) : [], d0 = S ? ['', ''] : [];
+  const name = esc(o.nm || acadLab(c)), rows = st.map(q => [esc(q.m), fmt(q.n, 0), fmt(100 * q.p, 1), aCI(q.lo, q.hi, 1, ' – ')].concat(dc(q))).concat([[`<b>${L('Total', 'Total')}</b>`, `<b>${fmt(N, 0)}</b>`, `<b>${fmt(100, 1)}</b>`, ''].concat(d0)]);
+  const note = [acadPctNote(S), DI.note, L('Les pourcentages peuvent ne pas totaliser 100 en raison des arrondis.', 'Percentages may not total 100 because of rounding.'), acadMissNote(nMiss), keep ? L(`${Object.keys(cnt).length - keep.size} modalités peu fréquentes regroupées.`, `${Object.keys(cnt).length - keep.size} infrequent categories grouped.`) : ''].filter(Boolean).join(' ');
   const top = st.filter(q => q.raw !== OTH && !aIsOther(q.raw)).sort((a, b) => b.p - a.p), t1 = top[0], t2 = top[1]; let r1;
   if (!t1) r1 = L(`Aucune modalité informative n'a été relevée pour ${aQ(name)}.`, `No informative category was recorded for ${aQ(name)}.`);
   else if (st.length === 1) r1 = L(`Toutes les observations renseignées (n = ${fmt(N, 0)}) présentaient la modalité ${aQ(esc(t1.m))} pour ${aQ(name)}.`, `All observations with data (n = ${fmt(N, 0)}) had the category ${aQ(esc(t1.m))} for ${aQ(name)}.`);
   else if (t2 && Math.abs(t1.p - t2.p) < 1e-12) r1 = L(`Pour ${aQ(name)}, les modalités ${aQ(esc(t1.m))} et ${aQ(esc(t2.m))} étaient les plus fréquentes (${aPc(t1.p)} chacune).`, `For ${aQ(name)}, the categories ${aQ(esc(t1.m))} and ${aQ(esc(t2.m))} were the most frequent (${aPc(t1.p)} each).`);
   else r1 = fr ? `Pour ${aQ(name)}, la modalité la plus fréquente était ${aQ(esc(t1.m))} (${aPc(t1.p)} ; IC 95 % : ${aCI(t1.lo, t1.hi)})${t2 ? `, suivie de ${aQ(esc(t2.m))} (${aPc(t2.p)})` : ''}.` : `For ${aQ(name)}, the most frequent category was ${aQ(esc(t1.m))} (${aPc(t1.p)}; 95% CI: ${aCI(t1.lo, t1.hi)})${t2 ? `, followed by ${aQ(esc(t2.m))} (${aPc(t2.p)})` : ''}.`;
   const id = (o.pre || 'ac') + '_q_' + norm(c.key), cap = `${L('Répartition selon', 'Distribution by')} ${aQ(name)} (n = ${fmt(N, 0)})`;
-  return acadPoint({ id: (o.pre || 'ac') + ':' + c.key, titre: o.titre || name, level: o.level || 3, resultats: [r1], def: mods.length <= 6 ? 'table' : 'fig',
-    table: { caption: cap, head: [name, 'n', '%', L('IC 95 %', '95% CI')], rows, note },
-    fig: { id, caption: cap, html: acadFigBox(id, Math.max(150, 30 * st.length + 70)), make: () => acadBarH(id, st, o.nm || acadLab(c)) },
+  return acadPoint({ id: (o.pre || 'ac') + ':' + c.key, titre: o.titre || name, level: o.level || 3, resultats: [r1, DI.txt].filter(Boolean), def: mods.length <= 6 ? 'table' : 'fig',
+    table: { caption: cap, head: [name].concat(S ? [L('n (non pondéré)', 'n (unweighted)'), L('% (pondéré)', '% (weighted)')] : ['n', '%'], [L('IC 95 %', '95% CI')], S ? [L('Effet de plan', 'Design effect'), L('n effectif', 'Effective n')] : []), rows, note },
+    fig: { id, caption: cap + (S ? L(' ; pourcentages pondérés', '; weighted percentages') : ''), html: acadFigBox(id, Math.max(150, 30 * st.length + 70)), make: () => acadBarH(id, st, o.nm || acadLab(c), null, !!S) },
     ord: all.length >= 2 && all.length <= 15 ? { k: norm(c.key), levels: all, on: false } : null,
-    procs: [S ? 'freqSvy' : 'freq'], refs: [S ? 'lumley' : 'wilson'] }); }
+    procs: [S ? 'freqSvy' : 'freq'].concat(DI.procs), refs: [S ? 'lumley' : 'wilson'].concat(DI.procs.length ? ['kish65'] : []) }); }
 
 // § 5.2 Ordre d'une variable ordonnée : échelle reconnue (Likert, fréquence, niveau…), type « ordinale » du projet, ou ordre choisi par l'utilisateur
 // Classes de rang (quintiles Q1…Q5, tertiles T1…T3, quartiles, déciles) : ordre naturel des numéros ; la première classe sert de référence
@@ -4661,7 +4683,8 @@ function acadOrd(c) { const k = norm(c.key), ov = ACAD.ord[k]; if (ov && ov.on =
 function ptDescOrd(c, info, o = {}) { const fr = aFr(), S = o.svy || null, { levels, lab } = info, ids = acadIds(lab.map(v => v === null ? '' : v), S).filter(i => levels.includes(lab[i])), N = ids.length; if (!N) return null;
   const nMiss = lab.length - N, k = levels.length, st = levels.map(m => Object.assign({ m }, acadProp(ids, i => lab[i] === m, S)));
   let cum = 0; st.forEach(q => { cum += q.p; q.cum = cum; q.m = acadVal(c, q.m); });
-  const name = esc(acadLab(c)), rows = st.map(q => [esc(q.m), fmt(q.n, 0), fmt(100 * q.p, 1), aCI(q.lo, q.hi, 1, ' – '), fmt(100 * Math.min(q.cum, 1), 1)]).concat([[`<b>${L('Total', 'Total')}</b>`, `<b>${fmt(N, 0)}</b>`, `<b>${fmt(100, 1)}</b>`, '', '']]);
+  const DI = acadDeffInfo(st, ids, S, N), dc = q => S ? acadDeffCells(q, N) : [], d0 = S ? ['', ''] : [];
+  const name = esc(acadLab(c)), rows = st.map(q => [esc(q.m), fmt(q.n, 0), fmt(100 * q.p, 1), aCI(q.lo, q.hi, 1, ' – '), fmt(100 * Math.min(q.cum, 1), 1)].concat(dc(q))).concat([[`<b>${L('Total', 'Total')}</b>`, `<b>${fmt(N, 0)}</b>`, `<b>${fmt(100, 1)}</b>`, '', ''].concat(d0)]);
   const mode = st.reduce((b, q) => q.p > b.p ? q : b, st[0]), med = st.find(q => q.cum >= 0.5 - 1e-12) || st[k - 1], topL = k >= 4 ? st.slice(-2) : st.slice(-1), pTop = topL.reduce((s, q) => s + q.p, 0);
   const topTxt = topL.length === 2 ? aOr(esc(topL[0].m), esc(topL[1].m)) : aQ(esc(topL[0].m));
   // « Au total, … ont déclaré » : seulement pour une échelle de Likert (réponses déclarées) ; sinon (classes de rang, niveaux) : modalité la plus fréquente et médiane
@@ -4669,12 +4692,12 @@ function ptDescOrd(c, info, o = {}) { const fr = aFr(), S = o.svy || null, { lev
   const r1 = !lik ? L(`Pour ${aQ(name)}, la modalité la plus fréquente était ${aQ(esc(mode.m))} (${aPc(mode.p)} ; IC 95 % : ${aCI(mode.lo, mode.hi)}). La médiane se situait à ${aQ(esc(med.m))}.`, `For ${aQ(name)}, the most frequent category was ${aQ(esc(mode.m))} (${aPc(mode.p)}; 95% CI: ${aCI(mode.lo, mode.hi)}). The median was ${aQ(esc(med.m))}.`)
     : fr ? `Pour ${aQ(name)}, au total, ${aPc(pTop)} des répondants ont déclaré ${topTxt} ; la modalité la plus fréquente était ${aQ(esc(mode.m))} (${aPc(mode.p)} ; IC 95 % : ${aCI(mode.lo, mode.hi)}). La médiane se situait à ${aQ(esc(med.m))}.`
     : `For ${aQ(name)}, overall ${aPc(pTop)} of respondents reported ${topTxt}; the most frequent category was ${aQ(esc(mode.m))} (${aPc(mode.p)}; 95% CI: ${aCI(mode.lo, mode.hi)}). The median was ${aQ(esc(med.m))}.`;
-  const note = [acadPctNote(S), L('Modalités dans l\'ordre de l\'échelle ; % cumulé : part des réponses jusqu\'à la modalité incluse.', 'Categories in scale order; cumulative %: share of answers up to and including the category.'), L('Les pourcentages peuvent ne pas totaliser 100 en raison des arrondis.', 'Percentages may not total 100 because of rounding.'), acadMissNote(nMiss)].filter(Boolean).join(' ');
+  const note = [acadPctNote(S), DI.note, L('Modalités dans l\'ordre de l\'échelle ; % cumulé : part des réponses jusqu\'à la modalité incluse.', 'Categories in scale order; cumulative %: share of answers up to and including the category.'), L('Les pourcentages peuvent ne pas totaliser 100 en raison des arrondis.', 'Percentages may not total 100 because of rounding.'), acadMissNote(nMiss)].filter(Boolean).join(' ');
   const id = (o.pre || 'ac') + '_o_' + norm(c.key), cap = `${L('Répartition selon', 'Distribution by')} ${aQ(name)} (n = ${fmt(N, 0)})`;
-  return acadPoint({ id: (o.pre || 'ac') + ':' + c.key, titre: o.titre || name, level: o.level || 3, resultats: [r1], def: k <= 7 ? 'table' : 'fig',
-    table: { caption: cap, head: [name, 'n', '%', L('IC 95 %', '95% CI'), L('% cumulé', 'Cumulative %')], rows, note },
-    fig: { id, caption: cap + L(' ; modalités dans l\'ordre de l\'échelle', '; categories in scale order'), html: acadFigBox(id, Math.max(150, 30 * k + 70)), make: () => acadBarH(id, st, acadLab(c), acadSeq(k)) },
-    ord: { k: info.k, levels, on: true }, procs: ['ord', S ? 'freqSvy' : 'freq'], refs: [S ? 'lumley' : 'wilson'] }); }
+  return acadPoint({ id: (o.pre || 'ac') + ':' + c.key, titre: o.titre || name, level: o.level || 3, resultats: [r1, DI.txt].filter(Boolean), def: k <= 7 ? 'table' : 'fig',
+    table: { caption: cap, head: [name].concat(S ? [L('n (non pondéré)', 'n (unweighted)'), L('% (pondéré)', '% (weighted)')] : ['n', '%'], [L('IC 95 %', '95% CI'), S ? L('% cumulé (pondéré)', 'Cumulative % (weighted)') : L('% cumulé', 'Cumulative %')], S ? [L('Effet de plan', 'Design effect'), L('n effectif', 'Effective n')] : []), rows, note },
+    fig: { id, caption: cap + L(' ; modalités dans l\'ordre de l\'échelle', '; categories in scale order') + (S ? L(' ; pourcentages pondérés', '; weighted percentages') : ''), html: acadFigBox(id, Math.max(150, 30 * k + 70)), make: () => acadBarH(id, st, acadLab(c), acadSeq(k), !!S) },
+    ord: { k: info.k, levels, on: true }, procs: ['ord', S ? 'freqSvy' : 'freq'].concat(DI.procs), refs: [S ? 'lumley' : 'wilson'].concat(DI.procs.length ? ['kish65'] : []) }); }
 
 // § 5.3 Questions à choix multiple : (a) une colonne de codes séparés par des espaces (Kobo select_multiple) ;
 // (b) des colonnes « question/option » valant 0 ou 1 ; (c) déclaration par l'utilisateur
@@ -4768,8 +4791,10 @@ const acadProcs = pts => new Set(pts.flatMap(p => p.procs)), acadRefs = pts => [
 /* ===== Section Méthodes (§ 3.1) ===== */
 // Phrases sur la description, construites seulement à partir des procédures utilisées par les points
 function acadDescMethods(P, svy) { const out = [];
-  if (P.has('freq') || P.has('freqSvy')) out.push(P.has('freqSvy') || svy ? L('Les variables qualitatives ont été décrites par leurs effectifs (non pondérés) et leurs pourcentages pondérés, avec un intervalle de confiance à 95 % tenant compte du plan de sondage (transformation logit ; Lumley, 2004) ; les modalités sont présentées par effectif décroissant.', 'Categorical variables were described by their (unweighted) counts and weighted percentages, with a 95% confidence interval accounting for the survey design (logit transformation; Lumley, 2004); categories are shown by decreasing count.')
+  if (P.has('freq') || P.has('freqSvy')) out.push(P.has('freqSvy') || svy ? L('Les variables qualitatives ont été décrites par leurs effectifs (non pondérés) et leurs pourcentages pondérés, avec un intervalle de confiance à 95 % tenant compte du plan de sondage (transformation logit ; Lumley, 2004) ; les modalités sont présentées par pourcentage pondéré décroissant, et les figures donnent les pourcentages pondérés.', 'Categorical variables were described by their (unweighted) counts and weighted percentages, with a 95% confidence interval accounting for the survey design (logit transformation; Lumley, 2004); categories are shown by decreasing weighted percentage, and figures show weighted percentages.')
     : L('Les variables qualitatives ont été décrites par leurs effectifs et pourcentages, avec l\'intervalle de confiance à 95 % de Wilson (Wilson, 1927) ; les modalités sont présentées par effectif décroissant, les modalités « Autre » et « Non précisé » en dernier.', 'Categorical variables were described by counts and percentages with the Wilson 95% confidence interval (Wilson, 1927); categories are shown by decreasing count, with "Other" and "Not specified" last.'));
+  if (P.has('deffWor') || P.has('deffWr')) out.push(L(`Pour chaque pourcentage pondéré, l'effet de plan a été calculé comme le rapport de la variance tenant compte du plan de sondage à la variance qu'aurait donnée un tirage aléatoire simple de même taille (Kish, 1965), selon la définition du paquet R survey (svymean) : ${P.has('deffWor') ? 'tirage simple sans remise dans la population dont l\'auteur a déclaré la taille (deff = TRUE, avec des poids dont la somme vaut cette taille) ; les pourcentages et leurs intervalles de confiance ne comportent pas de correction pour population finie' : P.has('deffNbad') ? 'tirage simple avec remise (deff = « replace »), car la taille de population déclarée ne dépassait pas l\'effectif de l\'échantillon' : 'tirage simple avec remise (deff = « replace »), aucune taille de population n\'ayant été déclarée'} ; la taille effective est n divisé par l'effet de plan, et un effet de plan supérieur à 2 est signalé.`, `For each weighted percentage, the design effect was computed as the ratio of the variance accounting for the survey design to the variance of a simple random sample of the same size (Kish, 1965), following the definition of the R survey package (svymean): ${P.has('deffWor') ? 'simple random sampling without replacement from the population whose size was declared by the author (deff = TRUE, with weights summing to that size); percentages and their confidence intervals include no finite population correction' : P.has('deffNbad') ? 'simple random sampling with replacement (deff = "replace"), as the declared population size did not exceed the sample size' : 'simple random sampling with replacement (deff = "replace"), as no population size was declared'}; the effective size is n divided by the design effect, and a design effect above 2 is reported.`)
+    + (P.has('kish') ? ' ' + L('En l\'absence de grappes, l\'effet de plan dû aux seuls poids (approximation de Kish, 1 + CV² des poids) est donné en note, à titre indicatif.', 'Without clusters, the design effect due to weights alone (Kish approximation, 1 + CV² of weights) is given in a note, for information.') : ''));
   if (P.has('ord')) out.push(L('Les variables ordinales (échelles de Likert, fréquences, niveaux) ont été présentées dans l\'ordre de leur échelle, avec le pourcentage cumulé et la modalité médiane.', 'Ordinal variables (Likert scales, frequencies, levels) were presented in scale order, with the cumulative percentage and the median category.'));
   if (P.has('multi')) out.push(L('Pour les questions à choix multiple, chaque option a été rapportée au nombre de répondants à la question ; plusieurs réponses étant possibles, le total des pourcentages dépasse 100 %.', 'For multiple-choice questions, each option was related to the number of respondents to the question; as several answers were possible, percentages total more than 100%.'));
   const ms = P.has('meanSD'), mi = P.has('medIQR');
@@ -4929,7 +4954,7 @@ withMethods0 = function (rep, kind, extra) { if (!rep || !rep.academic) return w
 
 /* ===== Analyse libre (« Analyse statistique et rapport », enquête) : Méthodes et description de l'échantillon ===== */
 function acadSurvey(o) { // o : { DS, Y, yType, ev, Xs, Wc, Kc, Sc, pw, clu, stv, tests, fam, nModel, nat }
-  const fr = aFr(), { DS, Y, Xs } = o, SVY = !!(o.Wc || o.Kc || o.Sc), svy = SVY ? { w: o.pw, cl: o.clu, st: o.stv } : null, all = [Y, ...Xs];
+  const fr = aFr(), { DS, Y, Xs } = o, SVY = !!(o.Wc || o.Kc || o.Sc), svy = SVY ? { w: o.pw, cl: o.clu, st: o.stv, N: o.Npop } : null, all = [Y, ...Xs];
   const desc = acadLazy(() => acadDescPoints(all, { pre: 'es', svy, yKey: Y.key })), pts0 = desc();
   const nY = Y.raw.filter(aFilled).length;
   const design = (fr ? `Il s'agissait d'une étude transversale à visée analytique, fondée sur des données individuelles (une ligne par personne ou par unité observée) issues du fichier ${aQ(esc(DS.name))}. ` : `This was an analytical cross-sectional study based on individual data (one row per person or observed unit) from the file ${aQ(esc(DS.name))}. `)
@@ -5061,7 +5086,7 @@ function acadProjetParts(o) { // o : { M, D, nat, dictDefs }
      (phrase de résultats au style article avec les libellés, tableau détaillé, figure) ; tests et tailles d'effet vérifiés contre R.
    Les calculs sont faits une seule fois (acadBivStats) ; le texte, qui dépend des libellés modifiables, est recomposé à chaque affichage. */
 
-Object.assign(REFKEY, { akaike: 'Akaike H', schwarz: 'Schwarz G', wilks: 'Wilks SS', breusch: 'Breusch TS', mackinnon: 'MacKinnon JG', longervin: 'Long JS', games: 'Games PA', dunn: 'Dunn OJ', holm: 'Holm S', ffh: 'Freeman GH', welch51: 'Welch BL. On the comparison', smithson: 'Smithson M', tomczak: 'Tomczak M', cochran54: 'Cochran WG', armitage: 'Armitage P', hedges: 'Hedges LV', joanes: 'Joanes DN', kendall38: 'Kendall MG. A new measure', kendall45: 'Kendall MG. The treatment', newcombe: 'Newcombe RG. Interval estimation for the difference' });
+Object.assign(REFKEY, { kish65: 'Kish L. Survey sampling', akaike: 'Akaike H', schwarz: 'Schwarz G', wilks: 'Wilks SS', breusch: 'Breusch TS', mackinnon: 'MacKinnon JG', longervin: 'Long JS', games: 'Games PA', dunn: 'Dunn OJ', holm: 'Holm S', ffh: 'Freeman GH', welch51: 'Welch BL. On the comparison', smithson: 'Smithson M', tomczak: 'Tomczak M', cochran54: 'Cochran WG', armitage: 'Armitage P', hedges: 'Hedges LV', joanes: 'Joanes DN', kendall38: 'Kendall MG. A new measure', kendall45: 'Kendall MG. The treatment', newcombe: 'Newcombe RG. Interval estimation for the difference' });
 
 /* ===== Ordre des modalités et modalité de référence ===== */
 const B_NEG = /^(0|non|no|false|faux|absent|absente|negatif|negative|négatif|négative|non cité|not cited)$/i;
@@ -6430,6 +6455,8 @@ const REFS = [
  'Breusch TS, Pagan AR. A simple test for heteroscedasticity and random coefficient variation. Econometrica. 1979;47(5):1287-1294.',
  'MacKinnon JG, White H. Some heteroskedasticity-consistent covariance matrix estimators with improved finite sample properties. J Econom. 1985;29(3):305-325.',
  'Long JS, Ervin LH. Using heteroscedasticity consistent standard errors in the linear regression model. Am Stat. 2000;54(3):217-224.',
+ // 4.4, étape B4c (avenant n° 2) : effet de plan (notice Open Library vérifiée)
+ 'Kish L. Survey sampling. New York: Wiley; 1965.',
 ];
 function renderMethods() {
   const fr = LANG === 'fr';

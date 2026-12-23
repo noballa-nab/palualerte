@@ -148,6 +148,8 @@ const REFS = [
  'Breusch TS, Pagan AR. A simple test for heteroscedasticity and random coefficient variation. Econometrica. 1979;47(5):1287-1294.',
  'MacKinnon JG, White H. Some heteroskedasticity-consistent covariance matrix estimators with improved finite sample properties. J Econom. 1985;29(3):305-325.',
  'Long JS, Ervin LH. Using heteroscedasticity consistent standard errors in the linear regression model. Am Stat. 2000;54(3):217-224.',
+ // 4.4, étape B4c (avenant n° 2) : effet de plan (notice Open Library vérifiée)
+ 'Kish L. Survey sampling. New York: Wiley; 1965.',
 ];
 function renderMethods() {
   const fr = LANG === 'fr';

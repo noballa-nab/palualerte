@@ -19,6 +19,13 @@ fs.writeFileSync(D('donnees_groupes.csv'), 'g,v\n' + [g1, g2, g3].flatMap((g, k)
 const n = 900, Sv = []; for (let i = 0; i < n; i++) { const cl = Math.floor(i / 15), u = ((cl % 7) - 3) / 6, x = +(rnd() * 10).toFixed(3), g = Math.floor(rnd() * 3), w = 0.5 + rnd() * 2, e = -1.4 + 0.12 * x + (g === 2 ? 0.5 : 0) + u; Sv.push({ y: rnd() < 1 / (1 + Math.exp(-e)) ? 1 : 0, x, g, w, cl, st: Math.floor(cl / 5) }); }
 fs.writeFileSync(D('donnees_enquete.csv'), 'y,x,g,w,cl,st\n' + Sv.map(r => [r.y, r.x, r.g, r.w, r.cl, r.st].join(',')).join('\n'));
 const X = Sv.map(r => [1, r.x, r.g === 1 ? 1 : 0, r.g === 2 ? 1 : 0]), y = Sv.map(r => r.y), w = Sv.map(r => r.w), cl = Sv.map(r => r.cl), st = Sv.map(r => r.st);
+// Étape B4c : effet de plan (svymean, deff = TRUE) : plan à grappes, plan pondéré sans grappes (poids rapportés à la population), poids normalisés (avec remise)
+{ let sd = 777; const rr = () => (sd = (sd * 1103515245 + 12345) % 2147483648) / 2147483648, nrmT = () => Math.sqrt(-2 * Math.log(rr() + 1e-12)) * Math.cos(2 * Math.PI * rr()); const nD = 600, Dd = []; for (let i = 0; i < nD; i++) { const g = Math.floor(i / 20), u = ((g * 37) % 11 - 5) / 4, z = u + 1.2 * nrmT(), wp = Math.round(60 + 240 * rr());
+    Dd.push({ v: z < -0.6 ? 'a' : z < 0.7 ? 'b' : 'c', g, wp, wn: 0 }); }
+  const mw = Dd.reduce((s, r) => s + r.wp, 0) / nD; Dd.forEach(r => r.wn = r.wp / mw);
+  fs.writeFileSync(D('donnees_deff.csv'), 'v,g,wp,wn\n' + Dd.map(r => [r.v, r.g, r.wp, r.wn].join(',')).join('\n'));
+  const lv = ['a', 'b', 'c'], wp = Dd.map(r => r.wp), wn = Dd.map(r => r.wn), gc = Dd.map(r => r.g), dOf = (w, c, N) => lv.map(l => { const q = ctx.svyDeff(Dd.map(r => r.v === l ? 1 : 0), w, c, null, N); return [q.deff, q.neff, q.wor ? 1 : 0]; });
+  R.deff = { grappes: dOf(wp, gc), sansGrappes: dOf(wp, null), declaree: dOf(wp, gc, 30000), declareeTropPetite: dOf(wp, gc, 500), kish: [ctx.kishDeff(wp), ctx.kishDeff(wn)] }; }
 const f = A.glm(X, y, 'binomial', null, w, cl, st); R.svy = { beta: f.beta, se: f.se, p: f.pval, df: f.dfD, wald: A.waldTest(f, [2, 3]).p, prop: A.svyProp(y, w, cl, st), dom: [0, 1, 2].map(k => A.svyDomain(y, w, cl, st, Sv.map(r => r.g === k))) };
 // 3. Modèles mixtes
 const G = [], Xm = [], ym = [], yb = [], nb = []; for (let j = 0; j < 25; j++) { const u = nrm() * 0.6; for (let i = 0; i < 4 + Math.floor(rnd() * 10); i++) { const a = rnd() * 15, b = rnd() * 8, N = 60 + Math.floor(rnd() * 250), p = 1 / (1 + Math.exp(-(-1.2 + 0.06 * a - 0.12 * b + u))); let k = 0; for (let t = 0; t < N; t++) if (rnd() < p) k++; G.push('c' + j); Xm.push([1, a, b]); ym.push(-1 + 0.08 * a - 0.1 * b + u + nrm()); yb.push(k); nb.push(N); } }

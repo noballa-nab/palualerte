@@ -305,6 +305,15 @@ function svyMeat(u, cl, st, p) { const S = {}; u.forEach((ui, i) => { const h = 
   return { M, C, H }; }
 function sandwich(B, M) { const BM = B.map(r => M[0].map((_, c) => r.reduce((s2, v, k) => s2 + v * M[k][c], 0))); return BM.map(r => B[0].map((_, c) => r.reduce((s2, v, k) => s2 + v * B[k][c], 0))); }
 
+// Effet de plan d'une proportion pondérée (Kish, 1965) : variance du plan (linéarisation, grappes et strates) / variance d'un tirage aléatoire simple de même taille.
+// Par défaut, tirage simple AVEC remise : Vsrs = s²w / n, avec s²w = Σw(y − p)² / Σw × n / (n − 1) (survey::svymean, deff = "replace").
+// Si l'auteur a déclaré la taille N de la population (N > n) : tirage simple SANS remise, Vsrs = s²w (N − n) / (N n)
+// (survey::svymean, deff = TRUE, avec des poids dont la somme vaut N) ; la variance du plan, elle, reste sans correction pour population finie.
+function svyDeff(y, pw, cl, st, Npop) { const n = y.length, W = pw.reduce((s, v) => s + v, 0), sp = svyProp(y, pw, cl, st), p = sp.p;
+  const s2 = y.reduce((s, v, i) => s + pw[i] * (v - p) ** 2, 0) / W * n / (n - 1), wor = Number.isFinite(Npop) && Npop > n, vsrs = wor ? s2 * (Npop - n) / (Npop * n) : s2 / n, deff = vsrs > 0 ? sp.se ** 2 / vsrs : NaN;
+  return Object.assign({}, sp, { deff, neff: n / deff, wor, N: wor ? Npop : NaN }); }
+// Effet de plan dû aux seuls poids, approximation de Kish : 1 + CV² des poids = n Σw² / (Σw)²
+function kishDeff(w) { const n = w.length, s = w.reduce((a, v) => a + v, 0); return n * w.reduce((a, v) => a + v * v, 0) / (s * s); }
 // Proportion dans un sous-groupe (domaine), avec tout le plan de sondage, comme svyby du package survey
 function svyDomain(y, pw, cl, st, inD) { let W = 0, S = 0; y.forEach((v, i) => { if (inD[i]) { W += pw[i]; S += pw[i] * v; } }); const p = S / W;
   const Mt = svyMeat(y.map((v, i) => [inD[i] ? pw[i] * (v - p) / W : 0]), cl, st, 1), se = Math.sqrt(Mt.M[0][0]), ix = y.map((_, i) => i).filter(i => inD[i]), df = Math.max(new Set(ix.map(i => (st ? st[i] : '') + '|' + (cl ? cl[i] : i))).size - new Set(ix.map(i => st ? st[i] : '')).size, 1);
