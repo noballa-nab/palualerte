@@ -121,6 +121,18 @@ function kendallTauB(x, y) { const n = x.length; let S = 0; for (let i = 0; i < 
 // Différence de deux proportions et IC 95 % de Newcombe (1998), méthode 10 : combinaison des intervalles de Wilson de chaque groupe
 function newcombeDiff(x1, n1, x2, n2) { const p1 = x1 / n1, p2 = x2 / n2, [l1, u1] = wilson(x1, n1), [l2, u2] = wilson(x2, n2), d = p1 - p2;
   return { d, lo: d - Math.sqrt((p1 - l1) ** 2 + (u2 - p2) ** 2), hi: d + Math.sqrt((u1 - p1) ** 2 + (p2 - l2) ** 2) }; }
+// Règle du tau-b de Kendall : deux échelles ordinales (3 à 7 valeurs entières), ou une variable à 10 valeurs distinctes ou moins
+function kendallWhy(x, y, ordX, ordY) { const u = a => new Set(a), ord = a => { const s = u(a); return s.size >= 3 && s.size <= 7 && [...s].every(Number.isInteger); };
+  const ox = ordX === undefined ? ord(x) : ordX, oy = ordY === undefined ? ord(y) : ordY; if (ox && oy) return { why: 'ord' };
+  const kx = u(x).size, ky = u(y).size, k = Math.min(kx, ky); return k <= 10 ? { why: 'few', k, side: kx <= ky ? 'x' : 'y' } : null; }
+// Test du rapport de vraisemblance entre un modèle emboîté f0 et un modèle f1 estimés sur les mêmes observations (Wilks, 1938)
+function lrTest(f0, f1) { const stat = Math.max(0, 2 * (f1.ll - f0.ll)), df = f1.p - f0.p; return { stat, df, p: chi2Sf(stat, df) }; }
+// Régression linéaire avec erreurs types robustes HC3 (MacKinnon et White, 1985), comme sandwich::vcovHC(type = "HC3") ; tests t à n − p degrés de liberté
+function glmHC3(X, y) { const f = glm(X, y, 'gaussian'), n = y.length, p = X[0].length, B = invert(X[0].map((_, a) => X[0].map((_, c) => X.reduce((s, x) => s + x[a] * x[c], 0))));
+  const M = Array.from({ length: p }, () => new Array(p).fill(0));
+  X.forEach((x, i) => { const h = x.reduce((s, v, a) => s + v * x.reduce((q, w, c) => q + B[a][c] * w, 0), 0), r2 = (y[i] - f.mu[i]) ** 2 / (1 - h) ** 2; for (let a = 0; a < p; a++) for (let c = 0; c < p; c++) M[a][c] += x[a] * x[c] * r2; });
+  const V = sandwich(B, M), se = V.map((r, i) => Math.sqrt(r[i]));
+  return Object.assign({}, f, { V, se, hc3: true, seClassic: f.se, z: f.beta.map((b, i) => b / se[i]), pval: f.beta.map((b, i) => tSf2(b / se[i], n - p)) }); }
 // Test de tendance de Cochran-Armitage (Cochran, 1954 ; Armitage, 1955) : proportions x/n ordonnées, scores 1, 2, 3… par défaut ; même calcul que prop.trend.test de R
 function cochranArmitage(x, n, score) { const s = score || x.map((_, i) => i + 1), N = n.reduce((a, b) => a + b, 0), p = x.reduce((a, b) => a + b, 0) / N, sb = s.reduce((a, v, i) => a + n[i] * v, 0) / N;
   const T = x.reduce((a, v, i) => a + v * (s[i] - sb), 0), V = p * (1 - p) * n.reduce((a, v, i) => a + v * (s[i] - sb) ** 2, 0), stat = V > 0 ? T * T / V : NaN;
@@ -249,7 +261,7 @@ function glm(X, y, family = 'binomial', off = null, pw = null, cl = null, st = n
   else { const rss = y.reduce((s, v, i) => s + (v - mu[i]) ** 2, 0); sigma2 = rss / (n - p); if (!design) V = V.map(r => r.map(v => v * sigma2)); ll = -n / 2 * (Math.log(2 * Math.PI * rss / n) + 1); dev = rss; }
   const se = V.map((r, i) => Math.sqrt(r[i]));
   const pearson = family === 'poisson' ? y.reduce((s, v, i) => s + (v - mu[i]) ** 2 / mu[i], 0) / (n - p) : NaN;
-  return { beta, se, V, mu, ll, dev, aic: -2 * ll + 2 * (p + (family === 'gaussian' ? 1 : 0)), n, p, conv, sigma2, dispersion: pearson,
+  return { beta, se, V, mu, ll, dev, aic: -2 * ll + 2 * (p + (family === 'gaussian' ? 1 : 0)), bic: -2 * ll + Math.log(n) * (p + (family === 'gaussian' ? 1 : 0)), n, p, conv, sigma2, dispersion: pearson,
     design, dfD, z: beta.map((b, i) => b / se[i]), pval: beta.map((b, i) => design ? tSf2(b / se[i], dfD) : family === 'gaussian' ? tSf2(b / se[i], n - p) : 2 * (1 - normCdf(Math.abs(b / se[i])))) };
 }
 function hosmerLemeshow(y, p, g = 10) { const idx = p.map((v, i) => i).sort((a, b) => p[a] - p[b]), n = y.length; let x2 = 0, used = 0;

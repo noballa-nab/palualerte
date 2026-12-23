@@ -19,21 +19,21 @@ const acadUnitDec = u => Math.max(0, -Math.floor(Math.log10(u) + 1e-9));
 const acadUnitTxt = u => u === 1 ? L('par unité', 'per unit') : L(`par tranche de ${fmt(u, acadUnitDec(u))}`, `per ${fmt(u, acadUnitDec(u))} increase`);
 
 /* ===== Calcul d'un modèle (une liste de variables) ===== */
-function acadModelFit(o, vars) { // o : { yv, fam, S }
+function acadModelFit(o, vars, only) { // o : { yv, fam, S } ; only : ensemble d'indices imposé (même échantillon qu'un autre modèle)
   const design = vars.map(c => { if (B_NUM(c)) return { c, cat: false };
     const lv = acadLevels(c).slice(0, 12); return lv.length < 2 ? null : { c, cat: true, ref: lv[0], lv: lv.slice(1) }; }).filter(Boolean);
   const at = (c, i) => String(c.raw[i]).trim(), S = o.S;
-  const ok = i => Number.isFinite(o.yv[i]) && (!S || ((!S.w || Number.isFinite(S.w[i])) && (!S.cl || S.cl[i]))) && design.every(d => d.cat ? aFilled(d.c.raw[i]) && (at(d.c, i) === d.ref || d.lv.includes(at(d.c, i))) : Number.isFinite(numv(d.c.raw[i])));
+  const ok = i => (!only || only.has(i)) && Number.isFinite(o.yv[i]) && (!S || ((!S.w || Number.isFinite(S.w[i])) && (!S.cl || S.cl[i]))) && design.every(d => d.cat ? aFilled(d.c.raw[i]) && (at(d.c, i) === d.ref || d.lv.includes(at(d.c, i))) : Number.isFinite(numv(d.c.raw[i])));
   const idx = o.yv.map((_, i) => i).filter(ok), mkX = (ds, i) => [1].concat(...ds.map(d => d.cat ? d.lv.map(l => at(d.c, i) === l ? 1 : 0) : [numv(d.c.raw[i])]));
   const terms = [].concat(...design.map(d => d.cat ? d.lv.map(l => ({ d, l })) : [{ d, l: null }])), y = idx.map(i => o.yv[i]);
   if (!design.length || idx.length <= terms.length + 2) return { design, idx, terms, y, empty: true };
   const sub = a => a ? idx.map(i => a[i]) : null, w = S ? (S.w ? sub(S.w) : idx.map(() => 1)) : null, cl = S ? sub(S.cl) : null, st = S ? sub(S.st) : null;
-  const fitF = (X, fam, robust) => S ? glm(X, y, fam, null, w, cl, st) : robust ? glmHC0(X, y, fam) : glm(X, y, fam);
-  const X = idx.map(i => mkX(design, i)), qOf = f => f.design && f.dfD ? tInv975(f.dfD) : 1.959963984540054;
+  const fitF = (X, fam, robust) => S ? glm(X, y, fam, null, w, cl, st) : robust === 'hc3' ? glmHC3(X, y) : robust ? glmHC0(X, y, fam) : glm(X, y, fam);
+  const X = idx.map(i => mkX(design, i)), qOf = f => f.design && f.dfD ? tInv975(f.dfD) : o.fam === 'gaussian' ? tInv975(f.n - f.p) : 1.959963984540054;
   const est = (fam, robust) => { let f = fitF(X, fam, robust), nb = null;
       if (!S && fam === 'poisson' && !robust && f.dispersion > 1.5 && typeof nbFit === 'function') { const g = nbFit(X, y, new Array(y.length).fill(0)); nb = g.theta; f = Object.assign({}, f, { beta: g.beta, se: g.V.map((r, i) => Math.sqrt(r[i])) }); f.pval = f.beta.map((b, i) => 2 * (1 - normCdf(Math.abs(b / f.se[i])))); }
       const crude = terms.map(tm => { const f1 = fitF(idx.map(i => mkX([tm.d], i)), fam, robust), k = design.find(d => d === tm.d).cat ? tm.d.lv.indexOf(tm.l) + 1 : 1; return { b: f1.beta[k], se: f1.se[k], p: f1.pval[k], q: qOf(f1) }; });
-      return { fit: f, crude, q: qOf(f), nb, fam, robust }; };
+      return { fit: f, crude, q: qOf(f), nb, fam, robust: robust === true, hc3: robust === 'hc3' }; };
   const fam = o.fam, main = est(fam, false);
   // Séparation : modalité sans événement ou sans non-événement (régression logistique), variable continue qui sépare les deux groupes
   const sep = new Map(); if (fam === 'binomial') terms.forEach((tm, k) => { const d = tm.d;
@@ -48,7 +48,11 @@ function acadModelFit(o, vars) { // o : { yv, fam, S }
   const res = { design, idx, terms, y, X, main, sep, vif, ev, rare, epv: rare / terms.length, n: idx.length, prev: fam === 'binomial' ? ev / y.length : NaN };
   if (fam === 'binomial') { res.roc = typeof rocAnalysis === 'function' ? rocAnalysis(main.fit.mu, y) : null; if (!S) res.hl = hosmerLemeshow(y, main.fit.mu);
     if (res.prev > 0.10) res.pr = est('poisson', true); }
-  if (fam === 'gaussian') { const my = mean(y), sst = y.reduce((s, v) => s + (v - my) ** 2, 0), p = terms.length; res.r2 = 1 - main.fit.dev / sst; res.r2a = 1 - (1 - res.r2) * (y.length - 1) / (y.length - p - 1); }
+  if (fam === 'gaussian') { const my = mean(y), sst = y.reduce((s, v) => s + (v - my) ** 2, 0), p = terms.length; res.r2 = 1 - main.fit.dev / sst; res.r2a = 1 - (1 - res.r2) * (y.length - 1) / (y.length - p - 1);
+    // Breusch-Pagan (version studentisée, comme lmtest::bptest) ; si p < 0,05 : erreurs types robustes HC3
+    if (!S && typeof bpTest === 'function') { res.bp = bpTest(X, y.map((v, i) => v - main.fit.mu[i])); if (res.bp.p < 0.05) res.hc3 = est('gaussian', 'hc3'); } }
+  // AIC et BIC : régression logistique et régression linéaire, sans plan de sondage (pas pour la Poisson à variance robuste)
+  if ((fam === 'binomial' || fam === 'gaussian') && !S) res.ic = { aic: main.fit.aic, bic: main.fit.bic };
   return res; }
 
 /* ===== Deux codages de la même variable : une variable qualitative dont les modalités sont des intervalles disjoints d'une variable continue ===== */
@@ -90,7 +94,8 @@ function acadModel(o) { // o : { Y, yv, fam, ev, Xs, S, biv (statistiques bivari
     if (o.fam === 'binomial' && !full.empty && full.epv < 10) { out.need = true; const keep = o.Xs.filter(c => bivP[c.key] < 0.20 || aForce()[norm(c.key)]);
       out.kept = keep; out.dropped = o.Xs.filter(c => !keep.includes(c));
       if (keep.length && keep.length < o.Xs.length) { out.reduced = acadModelFit(o, keep); if (out.reduced.empty) out.reduced = null; }
-      if (out.reduced && !aMdl().full) out.cur = out.reduced; }
+      if (out.reduced && !aMdl().full) out.cur = out.reduced;
+      if (out.cur === out.reduced && !o.S) { const r0 = acadModelFit(o, out.kept, new Set(full.idx)); if (!r0.empty && r0.n === full.n) out.lr = Object.assign(lrTest(r0.main.fit, full.main.fit), { n: full.n, aic0: r0.main.fit.aic, aic1: full.main.fit.aic }); } }
     out.prMain = !!(aMdl().pr && out.cur.pr); return (cache = out); };
   const effLab = (m, a) => m.robust ? (a ? L('RPa', 'aPR') : 'RP') : m.fam === 'binomial' ? (a ? L('ORa', 'aOR') : 'OR') : m.fam === 'poisson' ? (a ? L('RTa', 'aRR') : L('RT', 'RR')) : 'β';
   const effName = m => m.robust ? L('RP', 'PR') : m.fam === 'binomial' ? 'OR' : m.fam === 'poisson' ? L('RT', 'RR') : 'β';
@@ -102,7 +107,7 @@ function acadModel(o) { // o : { Y, yv, fam, ev, Xs, S, biv (statistiques bivari
   // Tableau d'un estimateur (OR, RP, RT ou β) et lignes du forest plot
   const tableOf = (M, m) => { const rows = [], forest = [];
     M.design.forEach(d => { rows.push([`<b>${esc(acadLab(d.c))}</b>`, '', '', '', '']); forest.push({ head: true, label: acadLab(d.c) });
-      if (d.cat) { rows.push(['&nbsp;&nbsp;' + esc(lvLab(d.c, d.ref)) + L(' (réf.)', ' (ref.)'), '1', '', '1', '']); forest.push({ label: lvLab(d.c, d.ref), ref: true }); }
+      if (d.cat) { const rv = (m.fam === 'gaussian' && !m.robust ? '0' : '1') + L(' (réf.)', ' (ref.)'); rows.push(['&nbsp;&nbsp;' + esc(lvLab(d.c, d.ref)), rv, '', rv, '']); forest.push({ label: lvLab(d.c, d.ref), ref: true }); }
       M.terms.forEach((tm, k) => { if (tm.d !== d) return; const u = unitOf(M, d), ne = !m.robust && M.sep.has(k), cr = m.crude[k], a = tr(m, m.fit.beta[k + 1], m.fit.se[k + 1], m.q, u), c0 = tr(m, cr.b, cr.se, cr.q, u);
         rows.push(['&nbsp;&nbsp;' + esc(termLab(M, tm)), cell(c0, ne), ne ? '–' : fmtP(cr.p), cell(a, ne), ne ? '–' : fmtP(m.fit.pval[k + 1])]);
         forest.push({ label: termLab(M, tm), est: a[0], lo: a[1], hi: a[2], ne, p: m.fit.pval[k + 1], tm, k }); }); });
@@ -141,16 +146,22 @@ function acadModel(o) { // o : { Y, yv, fam, ev, Xs, S, biv (statistiques bivari
     return out; };
 
   const point = () => { const st = state(), M = st.cur; if (M.empty) return [acadPoint({ id: 'em:model', titre: L('Modèle multivarié', 'Multivariable model'), level: 3, resultats: [L('Pas assez d\'observations complètes pour un modèle multivarié.', 'Not enough complete observations for a multivariable model.')], def: 'table' })];
-    const m = st.prMain ? M.pr : M.main, { rows, forest } = tableOf(M, m), fr = aFr(), en = effName(m), nm = modelName(m), sc = aSemi();
+    const m = st.prMain ? M.pr : M.hc3 && aMdl().hc3 !== false ? M.hc3 : M.main, { rows, forest } = tableOf(M, m), fr = aFr(), en = effName(m), nm = modelName(m), sc = aSemi();
+    // Variance des résidus non constante (Breusch-Pagan) : phrase, et erreurs types classiques rappelées en note
+    const bpS = M.bp ? `χ²(${M.bp.df}) = ${bF(M.bp.stat, 2)}${sc}${aP(M.bp.p)}` : '', hetero = M.hc3 ? (m.hc3 ? L(`La variance des résidus n'était pas constante (test de Breusch-Pagan : ${bpS}) ; les intervalles de confiance et les valeurs p reposent donc sur des erreurs types robustes HC3.`, `The residual variance was not constant (Breusch-Pagan test: ${bpS}); confidence intervals and p values therefore use HC3 robust standard errors.`)
+      : L(`La variance des résidus n'était pas constante (test de Breusch-Pagan : ${bpS}) ; les erreurs types classiques ont toutefois été conservées à la demande de l'auteur.`, `The residual variance was not constant (Breusch-Pagan test: ${bpS}); classical standard errors were nevertheless kept at the author's request.`)) : '';
+    const seCl = m.hc3 ? M.terms.map((tm, k) => `${QQ(acadLab(tm.d.c))}${tm.l !== null ? ` (${QQ(lvLab(tm.d.c, tm.l))})` : ''}${L(' : ', ': ')}${bF(unitOf(M, tm.d) * M.main.fit.se[k + 1], 2)}`).join(sc) : '';
     // Événements par paramètre : effectif de l'issue la plus rare (événement ou non-événement), comme dans le calcul
     const rareQ = QQ(`${o.yLab()} = ${M.rare === M.ev ? o.evLab() : o.nonLab()}`);
     const intro = fr ? `Le modèle (${nm}) a porté sur les ${fmt(M.n, 0)} observations complètes (${fmt(o.nTot - M.n, 0)} exclues pour données manquantes)${o.fam === 'binomial' ? ` ; l'issue la plus rare, ${rareQ}, comptait ${fmt(M.rare, 0)} observations pour ${nParF(M.terms.length)}, soit ${bF(M.epv, 1)} événements par paramètre` : ''}.`
       : `The model (${nm}) used the ${fmt(M.n, 0)} complete observations (${fmt(o.nTot - M.n, 0)} excluded for missing data)${o.fam === 'binomial' ? `; the rarer outcome, ${rareQ}, had ${fmt(M.rare, 0)} observations for ${nParE(M.terms.length)}, i.e. ${bF(M.epv, 1)} events per parameter` : ''}.`;
     const red = st.need ? (st.cur === st.reduced ? L(`Le modèle complet (${nParF(st.full.terms.length)}, n = ${fmt(st.full.n, 0)} observations complètes) comptant ${bF(st.full.epv, 1)} événements par paramètre (moins de 10), le modèle présenté a été réduit aux variables associées à p < 0,20 en analyse bivariée${Object.values(aForce()).some(Boolean) ? ' et aux variables gardées au titre des hypothèses' : ''} (${nParF(st.reduced.terms.length)}, n = ${fmt(st.reduced.n, 0)} observations complètes${st.reduced.n !== st.full.n ? ` ; l'écart vient des données manquantes des variables écartées` : ''}).`, `As the full model (${nParE(st.full.terms.length)}, n = ${fmt(st.full.n, 0)} complete observations) had ${bF(st.full.epv, 1)} events per parameter (fewer than 10), the model shown was reduced to the variables associated at p < 0.20 in bivariate analysis${Object.values(aForce()).some(Boolean) ? ' and the variables kept for the hypotheses' : ''} (${nParE(st.reduced.terms.length)}, n = ${fmt(st.reduced.n, 0)} complete observations${st.reduced.n !== st.full.n ? '; the difference comes from missing data in the removed variables' : ''}).`)
       : L(`Le modèle complet a été conservé${aMdl().full ? ' à la demande de l\'auteur' : ' (aucune réduction possible)'}, bien qu'il compte moins de 10 événements par paramètre${st.reduced ? ` (le modèle réduit aurait compté ${nParF(st.reduced.terms.length)} et n = ${fmt(st.reduced.n, 0)} observations complètes)` : ''}.`, `The full model was kept${aMdl().full ? ' at the author\'s request' : ' (no reduction possible)'}, although it has fewer than 10 events per parameter${st.reduced ? ` (the reduced model would have had ${nParE(st.reduced.terms.length)} and n = ${fmt(st.reduced.n, 0)} complete observations)` : ''}.`)) : '';
-    const units = M.design.filter(d => !d.cat).map(d => `${QQ(acadLab(d.c))} : ${acadUnitTxt(unitOf(M, d))}`);
+    const units = M.design.filter(d => !d.cat).map(d => `${QQ(acadLab(d.c))}${L(' : ', ': ')}${acadUnitTxt(unitOf(M, d))}`);
     const note = [m.robust ? L('RP : rapport de prévalence, régression de Poisson à variance robuste (sandwich HC0).', 'PR: prevalence ratio, Poisson regression with robust (HC0 sandwich) variance.') : m.fam === 'binomial' ? L('OR : rapport de cotes.', 'OR: odds ratio.') : m.fam === 'poisson' ? L('RT : rapport de taux.', 'RR: rate ratio.') : L('β : différence de la variable dépendante.', 'β: difference in the outcome.'),
       L('Réf. : modalité de référence (première modalité de l\'échelle, « Non » pour une variable binaire, sinon la plus fréquente).', 'Ref.: reference category (first category of the scale, "No" for a binary variable, otherwise the most frequent).'),
+      m.hc3 ? L(`Erreurs types robustes HC3 (test de Breusch-Pagan : ${bpS}). Erreurs types classiques des coefficients ajustés : ${seCl}.`, `HC3 robust standard errors (Breusch-Pagan test: ${bpS}). Classical standard errors of the adjusted coefficients: ${seCl}.`) : '',
+      M.ic && !m.robust ? L(`AIC : ${bF(M.ic.aic, 1)}${sc}BIC : ${bF(M.ic.bic, 1)}.`, `AIC: ${bF(M.ic.aic, 1)}; BIC: ${bF(M.ic.bic, 1)}.`) : '',
       crudeNote(M, en), units.length ? L('Variables continues, effet exprimé ', 'Continuous variables, effect expressed ') + units.join(sc) + '.' : '',
       M.sep.size ? L('« Non estimable » : séparation (voir ci-dessous).', '"Not estimable": separation (see below).') : '',
       o.S ? L(`Modèle pondéré, erreurs types par linéarisation, tests t à ${fmt(m.fit.dfD, 0)} degrés de liberté.`, `Weighted model, linearisation standard errors, t tests with ${fmt(m.fit.dfD, 0)} degrees of freedom.`) : '',
@@ -164,7 +175,7 @@ function acadModel(o) { // o : { Y, yv, fam, ev, Xs, S, biv (statistiques bivari
       : m.fam === 'poisson' ? (m.nb ? L('Régression binomiale négative, car la variable dépendante est un comptage dont la variance dépassait la moyenne (surdispersion).', 'Negative binomial regression, because the dependent variable is a count whose variance exceeded its mean (overdispersion).') : L('Régression de Poisson, car la variable dépendante est un comptage.', 'Poisson regression, because the dependent variable is a count.'))
       : L('Régression linéaire, car la variable dépendante est quantitative.', 'Linear regression, because the dependent variable is quantitative.');
     const sum = forest.filter(f => !f.head && !f.ref && !f.ne && [f.est, f.lo, f.hi].every(Number.isFinite)).map(f => ({ lab: acadLab(f.tm.d.c), lev: f.tm.l !== null ? lvLab(f.tm.d.c, f.tm.l) : null, eff: effLab(m, true), est: f.est, lo: f.lo, hi: f.hi, p: f.p, lin: m.fam === 'gaussian' && !m.robust }));
-    return [acadPoint({ id: 'em:model', titre: cap.split(' : ')[0], level: 3, resultats: [intro, red].concat(sentences(M, m, forest), [whyM]).filter(Boolean), prudence: alerts(M), def: 'both', _sum: sum,
+    return [acadPoint({ id: 'em:model', titre: cap.split(' : ')[0], level: 3, resultats: [intro, red].concat(sentences(M, m, forest), [hetero, whyM]).filter(Boolean), prudence: alerts(M), def: 'both', _sum: sum,
       table: { caption: cap, head: [L('Variable', 'Variable'), `${en} ${L('brut', 'crude')} (${L('IC 95 %', '95% CI')})`, 'p', `${en} ${L('ajusté', 'adjusted')} (${L('IC 95 %', '95% CI')})`, 'p'], rows, note }, fig })]; };
 
   // Complément : rapports de prévalence (ou OR si le RP est le modèle principal), qualité du modèle
@@ -177,12 +188,18 @@ function acadModel(o) { // o : { Y, yv, fam, ev, Xs, S, biv (statistiques bivari
   const quality = () => { const st = state(), M = st.cur; if (M.empty) return []; const sc = aSemi(), out = [];
     if (o.fam === 'binomial' && M.roc) { const A = M.roc.auc; out.push(L(`La discrimination du modèle était ${A >= 0.8 ? 'bonne' : A >= 0.7 ? 'acceptable' : 'faible'} (aire sous la courbe ROC : ${bF(A, 2)}${sc}IC 95 % : ${bCI(M.roc.ci[0], M.roc.ci[1])})`, `Model discrimination was ${A >= 0.8 ? 'good' : A >= 0.7 ? 'acceptable' : 'poor'} (area under the ROC curve: ${bF(A, 2)}; 95% CI: ${bCI(M.roc.ci[0], M.roc.ci[1])})`)
       + (M.hl ? L(` et le test de Hosmer-Lemeshow ${M.hl.p >= 0.05 ? 'ne mettait pas en évidence de défaut de calibration' : 'suggérait un défaut de calibration'} (χ²(${M.hl.df}) = ${bF(M.hl.stat, 2)}${sc}${aP(M.hl.p)}).`, ` and the Hosmer-Lemeshow test ${M.hl.p >= 0.05 ? 'showed no lack of calibration' : 'suggested a lack of calibration'} (χ²(${M.hl.df}) = ${bF(M.hl.stat, 2)}; ${aP(M.hl.p)}).`) : '.')); }
+    if (st.lr) { const T = st.lr, s = `χ²(${T.df}) = ${bF(T.stat, 2)}${sc}${aP(T.p)}${sc}${L('AIC : ', 'AIC: ')}${bF(T.aic0, 1)} ${L('contre', 'vs')} ${bF(T.aic1, 1)}`;
+      out.push((T.p < 0.05 ? L(`Sur les mêmes ${fmt(T.n, 0)} observations complètes, le modèle complet s'ajustait mieux que le modèle réduit (test du rapport de vraisemblance : ${s}) : les variables écartées apportaient une information.`, `On the same ${fmt(T.n, 0)} complete observations, the full model fitted better than the reduced model (likelihood ratio test: ${s}): the removed variables carried information.`)
+        : L(`Sur les mêmes ${fmt(T.n, 0)} observations complètes, le modèle réduit ne s'ajustait pas moins bien que le modèle complet (test du rapport de vraisemblance : ${s}).`, `On the same ${fmt(T.n, 0)} complete observations, the reduced model did not fit worse than the full model (likelihood ratio test: ${s}).`))
+        + ' ' + L('Ce test, fait après une sélection des variables guidée par les données, n\'a qu\'une valeur indicative.', 'As it follows a data-driven selection of variables, this test is only indicative.')); }
+    if (M.bp && !M.hc3) out.push(L(`Le test de Breusch-Pagan ne mettait pas en évidence de variance non constante des résidus (χ²(${M.bp.df}) = ${bF(M.bp.stat, 2)}${sc}${aP(M.bp.p)}).`, `The Breusch-Pagan test showed no evidence of non-constant residual variance (χ²(${M.bp.df}) = ${bF(M.bp.stat, 2)}; ${aP(M.bp.p)}).`));
     if (o.fam === 'gaussian') out.push(L(`Le modèle expliquait ${aPc(M.r2a)} de la variance de ${QQ(o.yLab())} (R² ajusté).`, `The model explained ${aPc(M.r2a)} of the variance of ${QQ(o.yLab())} (adjusted R²).`));
     if (M.vif) { const mx = Math.max(...M.vif); if (mx <= 5) out.push(L(`Aucun facteur d'inflation de la variance ne dépassait 5 (maximum : ${bF(mx, 2)}).`, `No variance inflation factor exceeded 5 (maximum: ${bF(mx, 2)}).`)); }
     return out.length ? [{ p: out.join(' ') }] : []; };
   // Réglages : modèle complet ou réduit, RP comme modèle principal, variables gardées, unités des variables continues
   const controls = () => { const st = state(), M = st.cur, fu = st.full, parts = [];
     if (st.need && st.reduced) parts.push(`<label><input type="checkbox" class="acMdl" data-k="full"${aMdl().full ? ' checked' : ''}> ${L('Utiliser le modèle complet (toutes les variables), malgré moins de 10 événements par paramètre', 'Use the full model (all variables), despite fewer than 10 events per parameter')}</label>`);
+    if (!M.empty && M.hc3) parts.push(`<label><input type="checkbox" class="acMdl" data-k="hc3"${aMdl().hc3 !== false ? ' checked' : ''}> ${L('Erreurs types robustes HC3 (variance des résidus non constante, test de Breusch-Pagan significatif)', 'HC3 robust standard errors (non-constant residual variance, significant Breusch-Pagan test)')}</label>`);
     if (!M.empty && M.pr) parts.push(`<label><input type="checkbox" class="acMdl" data-k="pr"${aMdl().pr ? ' checked' : ''}> ${L('Rapport de prévalence (Poisson à variance robuste) comme modèle principal', 'Prevalence ratio (Poisson with robust variance) as the main model')}</label>`);
     if (st.need) parts.push(acadDet('mdl:force', L('Variables gardées dans le modèle au titre des hypothèses', 'Variables kept in the model for the hypotheses'), `<div class="acValGrid">${o.Xs.map(c => `<label><input type="checkbox" class="acForce" data-k="${esc(norm(c.key))}"${aForce()[norm(c.key)] ? ' checked' : ''}> ${esc(acadLab(c))} <span>${Number.isFinite(bivP[c.key]) ? aP(bivP[c.key]) : ''}</span></label>`).join('')}</div>`));
     if (ordn) parts.push(ordn.controls().replace(/^<div>|<\/div>$/g, ''));
@@ -197,13 +214,19 @@ function acadModel(o) { // o : { Y, yv, fam, ev, Xs, S, biv (statistiques bivari
       + (st.need ? (st.cur === st.reduced ? L(` ; comme il était inférieur à 10, le modèle a été restreint aux variables associées à p < 0,20 en analyse bivariée${Object.values(aForce()).some(Boolean) ? ', et aux variables gardées au titre des hypothèses de l\'étude' : ''}.`, `; as it was below 10, the model was restricted to the variables associated at p < 0.20 in bivariate analysis${Object.values(aForce()).some(Boolean) ? ', and to the variables kept for the study hypotheses' : ''}.`)
         : L(' ; bien qu\'il soit inférieur à 10, le modèle complet a été conservé.', '; although it was below 10, the full model was kept.')) : '.'));
     out.push(L('La colinéarité a été appréciée par le facteur d\'inflation de la variance (seuil : 5).', 'Collinearity was assessed with the variance inflation factor (threshold: 5).'));
+    if (M.ic) out.push(L('L\'ajustement du modèle a été résumé par les critères d\'information d\'Akaike (AIC ; Akaike, 1974) et bayésien (BIC ; Schwarz, 1978), plus petits pour un meilleur compromis entre ajustement et nombre de paramètres.', 'Model fit was summarised by the Akaike (AIC; Akaike, 1974) and Bayesian (BIC; Schwarz, 1978) information criteria, smaller values indicating a better balance between fit and number of parameters.'));
+    if (st.lr) out.push(L('Le modèle réduit et le modèle complet ont été réestimés sur les mêmes observations (cas complets du modèle complet) et comparés par le test du rapport de vraisemblance (Wilks, 1938).', 'The reduced and full models were re-estimated on the same observations (complete cases of the full model) and compared with the likelihood ratio test (Wilks, 1938).'));
+    if (M.bp) out.push(L('L\'homogénéité de la variance des résidus a été vérifiée par le test de Breusch-Pagan, dans sa version studentisée (Breusch et Pagan, 1979)', 'Homogeneity of the residual variance was checked with the Breusch-Pagan test, in its studentised form (Breusch and Pagan, 1979)')
+      + (!M.hc3 ? '.' : aMdl().hc3 !== false ? L(' ; ce test étant significatif, les erreurs types ont été remplacées par des erreurs types robustes HC3 (MacKinnon et White, 1985 ; Long et Ervin, 2000), les erreurs types classiques étant rappelées sous le tableau.', '; as this test was significant, standard errors were replaced by HC3 robust standard errors (MacKinnon and White, 1985; Long and Ervin, 2000), classical standard errors being given below the table.')
+        : L(' ; bien que ce test soit significatif, les erreurs types classiques ont été conservées.', '; although this test was significant, classical standard errors were kept.')));
     if (o.fam === 'binomial') out.push(L(`La discrimination a été mesurée par l'aire sous la courbe ROC, avec son IC à 95 % (DeLong et al., 1988)${M.hl ? ', et la calibration par le test de Hosmer-Lemeshow (Hosmer et al., 2013)' : ''}.`, `Discrimination was measured by the area under the ROC curve, with its 95% CI (DeLong et al., 1988)${M.hl ? ', and calibration by the Hosmer-Lemeshow test (Hosmer et al., 2013)' : ''}.`));
     if (M.pr) out.push(st.prMain ? L('L\'événement dépassant 10 %, le modèle principal est une régression de Poisson à variance robuste, qui estime directement des rapports de prévalence (Zou, 2004) ; les rapports de cotes de la régression logistique sont donnés pour comparaison.', 'As the event exceeded 10%, the main model is a Poisson regression with robust variance, which directly estimates prevalence ratios (Zou, 2004); logistic regression odds ratios are given for comparison.')
       : L('L\'événement dépassant 10 %, des rapports de prévalence ajustés ont aussi été estimés par une régression de Poisson à variance robuste (Zou, 2004).', 'As the event exceeded 10%, adjusted prevalence ratios were also estimated by Poisson regression with robust variance (Zou, 2004).'));
     if (m.nb) out.push(L('En cas de surdispersion (rapport de dispersion > 1,5), une régression binomiale négative a remplacé la régression de Poisson.', 'With overdispersion (dispersion ratio > 1.5), negative binomial regression replaced Poisson regression.'));
     if (o.S) out.push(L('Les estimations du modèle ont été pondérées et leurs variances calculées par linéarisation de Taylor (Lumley, 2004).', 'Model estimates were weighted and their variances computed by Taylor linearisation (Lumley, 2004).'));
     return out; };
-  const refs0 = () => { const st = state(), M = st.cur, r = []; if (M.empty) return r; if (o.fam === 'binomial') r.push('peduzzi', 'delong'); if (M.hl) r.push('hosmer'); if (M.pr) r.push('zou'); if (o.S) r.push('lumley'); if (M.main.nb) r.push('venables'); return r; };
+  const refs0 = () => { const st = state(), M = st.cur, r = []; if (M.empty) return r; if (o.fam === 'binomial') r.push('peduzzi', 'delong'); if (M.hl) r.push('hosmer'); if (M.pr) r.push('zou'); if (o.S) r.push('lumley'); if (M.main.nb) r.push('venables');
+  if (M.ic) r.push('akaike', 'schwarz'); if (st.lr) r.push('wilks'); if (M.bp) r.push('breusch'); if (M.hc3 && aMdl().hc3 !== false) r.push('mackinnon', 'longervin'); return r; };
   // Analyse stratifiée de Mantel-Haenszel (p31_stratifie.js) : événement binaire, sans plan de sondage
   const mh = o.fam === 'binomial' && !o.S && typeof acadMH === 'function' ? acadMH(o) : null;
   // Régression ordinale (p33_ordinal.js) : variable dépendante ordonnée à 3–7 niveaux, sans plan de sondage

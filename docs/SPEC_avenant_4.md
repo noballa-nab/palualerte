@@ -37,12 +37,22 @@ Règles intangibles :
 - Essais uniquement sur une **instance de démonstration publique de DHIS2** (vérifier d'abord laquelle est disponible et ses conditions d'utilisation), jamais sur l'instance nationale sans autorisation écrite.
 - Vérifier la documentation officielle de DHIS2 (format du manifeste, version de l'API) avant d'écrire le code.
 
-## 4. Exclusions
+## 4. Lot 4 : covariables environnementales par zone
+
+- Importer un tableau **zone × période** (mois ou semaine ISO) de covariables environnementales préparées hors de PaluAlerte : indice de végétation (NDVI), pluviométrie, température, part de la surface en eau ou inondée.
+- PaluAlerte **ne traite aucune image satellitaire** : les valeurs sont calculées en amont (par exemple dans QGIS, SNAP ou Google Earth Engine), puis importées en CSV. Fournir un **modèle de fichier** (zone, période, variable, valeur, unité, source, date d'extraction) et un court guide.
+- Chaque covariable doit indiquer sa **source** (produit, résolution, version) et sa date d'extraction ; le rapport les cite. Refuser une colonne sans source.
+- Utilisation : covariables des modèles de série temporelle et de prévision (décalage en semaines ou en mois estimé à partir des données, comme pour la pluie), cartes par zone, corrélations avec l'incidence.
+- Mise en garde automatique dans le rapport : corrélation écologique (une association entre zones ne vaut pas pour les individus) et décalages choisis après coup.
+- Contrôle R : décalages et rapports de taux recalculés avec `glm` (famille quasi-Poisson ou binomiale négative selon le module existant).
+
+## 5. Exclusions
 
 - Connexion directe à DHIS2 depuis PaluAlerte avec des identifiants saisis par l'utilisateur (risque de sécurité).
 - Écriture ou modification de données dans DHIS2.
 - Prévision « à 10 jours » à partir de données mensuelles : impossible ; avec des données hebdomadaires, l'horizon reste de 1 à 4 semaines.
+- Traitement d'images satellitaires dans PaluAlerte (Sentinel, Landsat, SNAP), classification de l'occupation du sol, bases de données PostgreSQL/PostGIS, tableaux de bord Power BI, scripts Python : hors du champ d'une application web en un seul fichier ; ils restent dans les logiciels dédiés, et PaluAlerte importe seulement leurs résultats agrégés (lot 4).
 
-## 5. Tests et compte rendu
+## 6. Tests et compte rendu
 
 Chaque calcul nouveau est vérifié contre R. Compte rendu : bilan des tests en première ligne, fichiers modifiés, captures, limites, puis demande d'accord pour le commit.

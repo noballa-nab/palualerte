@@ -93,6 +93,14 @@ const I = A.ineq([40, 33, 27, 20, 12].map((v, k) => ({ Value: v, CharacteristicO
   vm.runInContext(cut(fs.readFileSync(path.join(SRC, 'p30_multivarie.js'), 'utf8'), 'function acadUnitAuto', 'function acadUnit(') + ';this.U={acadUnitAuto}', ctx);
   const ok = ces.slice(1).map((_, i) => i).filter(i => ind[i] && Number.isFinite(age[i]) && niv[i] && raw('uterus_cicatriciel')[i]), ucic = raw('uterus_cicatriciel');
   const Xr = ok.map(i => [1, ucic[i] === 'Oui' ? 1 : 0, age[i], ...LV.slice(1).map(l => niv[i] === l ? 1 : 0)]), yr = ok.map(i => ind[i] === 'Non' ? 1 : 0), hc = ctx.glmHC0(Xr, yr, 'poisson');
+  // Étape B4b : AIC, BIC et rapport de vraisemblance (logistique, même échantillon), régression linéaire et erreurs types HC3, règle du tau-b
+  const gl1 = ctx.glm(Xr, yr, 'binomial'), gl0 = ctx.glm(Xr.map(r => r.slice(0, 3)), yr, 'binomial'), lr = ctx.lrTest(gl0, gl1);
+  const okL = ces.slice(1).map((_, i) => i).filter(i => Number.isFinite(cout[i]) && Number.isFinite(age[i]) && LV.includes(niv[i])), XL = okL.map(i => [1, age[i], ...LV.slice(1).map(l => niv[i] === l ? 1 : 0)]), yL = okL.map(i => cout[i]);
+  const lm1 = ctx.glm(XL, yL, 'gaussian'), h3 = ctx.glmHC3(XL, yL), eL = yL.map((v, i) => v - lm1.mu[i]);
+  const kwC = (a, b) => { const q = ctx.kendallWhy(a, b); return !q ? [0, 0] : q.why === 'ord' ? [2, 0] : [1, q.k]; }, seq = n => Array.from({ length: 40 }, (_, i) => i % n);
+  const parA = pair(age, raw('parite').map(num)), nivN = niv.map(v => LV.indexOf(v) + 1).filter(v => v > 0);
+  R.b4b = { logit: [gl1.aic, gl1.bic, gl0.aic, gl0.bic], lr: [lr.stat, lr.df, lr.p], n: okL.length, lin: [lm1.aic, lm1.bic], hc3Se: h3.se, hc3P: h3.pval, hc3Classic: h3.seClassic,
+    kw: [kwC(nivN, nivN.map((v, i) => (v * 7 + i) % 5 + 1)), kwC(parA.map(q => q[0]), parA.map(q => q[1])), kwC(seq(10), seq(40).map(v => v * 1.5)), kwC(seq(11), seq(40).map(v => v * 1.5)), kwC(seq(40).map(v => v / 3), seq(40).map(v => v * v))] };
   R.b2a = { prBeta: hc.beta, prSe: hc.se, prP: hc.pval, n: ok.length, units: [age, cout, poids, raw('parite').map(num)].map(v => ctx.U.acadUnitAuto(v.filter(Number.isFinite))) };
   // Étape B2b : effectifs attendus, Mantel-Haenszel (deux jeux de strates), IC exact de la médiane, IC de la moyenne, bootstrap BCa
   const mom = raw('moment_intervention'), prov = raw('provenance'), mhOf = (ex, ev, st, lv) => lv.map(l => { const ii = ex.map((_, i) => i).filter(i => st[i] === l && ex[i] && ev[i]);

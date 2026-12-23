@@ -141,6 +141,13 @@ const REFS = [
  'Kendall MG. A new measure of rank correlation. Biometrika. 1938;30(1-2):81-93.',
  'Kendall MG. The treatment of ties in ranking problems. Biometrika. 1945;33(3):239-251.',
  'Newcombe RG. Interval estimation for the difference between independent proportions: comparison of eleven methods. Stat Med. 1998;17(8):873-890.',
+ // 4.4, étape B4b (avenant n° 2) : critères d'information, rapport de vraisemblance, hétéroscédasticité (vérifiées sur Crossref ; pages de Breusch et Pagan confirmées par les références déposées des articles citants)
+ 'Akaike H. A new look at the statistical model identification. IEEE Trans Automat Contr. 1974;19(6):716-723.',
+ 'Schwarz G. Estimating the dimension of a model. Ann Stat. 1978;6(2):461-464.',
+ 'Wilks SS. The large-sample distribution of the likelihood ratio for testing composite hypotheses. Ann Math Stat. 1938;9(1):60-62.',
+ 'Breusch TS, Pagan AR. A simple test for heteroscedasticity and random coefficient variation. Econometrica. 1979;47(5):1287-1294.',
+ 'MacKinnon JG, White H. Some heteroskedasticity-consistent covariance matrix estimators with improved finite sample properties. J Econom. 1985;29(3):305-325.',
+ 'Long JS, Ervin LH. Using heteroscedasticity consistent standard errors in the linear regression model. Am Stat. 2000;54(3):217-224.',
 ];
 function renderMethods() {
   const fr = LANG === 'fr';

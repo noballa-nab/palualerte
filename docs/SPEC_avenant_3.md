@@ -51,6 +51,7 @@ Contrôle : la barre d'échelle est vérifiée sur une distance connue entre deu
 
 - Export **GeoJSON** des limites, avec les résultats en attributs : valeurs de l'indicateur, taux lissés, catégories LISA, valeurs Gi*, groupes de la typologie.
 - Export d'un fichier de **style QGIS** (`.qml`) reproduisant les classes et les couleurs de la carte PaluAlerte.
+- Export **KML** des mêmes limites et des points (lot 4, floutés si l'option est active), pour ouverture dans Google Earth Pro.
 - Court guide intégré : « Ouvrir dans QGIS, appliquer le style, faire la mise en page ».
 
 ## 7. Lot 7 : cartes spatio-temporelles
@@ -59,11 +60,18 @@ Contrôle : la barre d'échelle est vérifiée sur une distance connue entre deu
 - Export en planche PNG 300 dpi pour le mémoire.
 - Optionnel, à étudier : indice spatio-temporel (par exemple balayage de Kulldorff) ; ne pas commencer sans un avis de l'auteur.
 
-## 8. Exclusions
+## 8. Lot 8 : cartes de nombres en symboles proportionnels
 
-Géoréférencement d'images, digitalisation, changement de système de coordonnées, géotraitement général, traitement d'images satellitaires (type ENVI) : laissés à QGIS ou SAGA GIS. Une piste reste à **étudier avant toute décision** : un indice de végétation (NDVI) par zone, seulement si une source fiable, gratuite et accessible depuis le navigateur existe (vérifier les conditions d'utilisation).
+- Pour un **effectif** (nombre de cas, de décès, d'interventions), proposer une carte en **cercles proportionnels** (surface du cercle proportionnelle à la valeur) placés au centre de chaque zone, avec une légende de 3 ou 4 cercles de référence.
+- La carte choroplèthe (aplats de couleur) reste réservée aux **taux et proportions**. Avertissement si l'utilisateur colore les zones selon un effectif brut : les grandes zones ou les zones peuplées paraissent alors à tort plus touchées.
+- Option : cercles proportionnels à l'effectif superposés à une choroplèthe du taux.
+- Contrôle : rayons vérifiés par calcul (rayon proportionnel à la racine carrée de la valeur) dans le script de tests.
+
+## 9. Exclusions
+
+Géoréférencement d'images, digitalisation, changement de système de coordonnées, géotraitement général, traitement d'images satellitaires (type ENVI) : laissés à QGIS ou SAGA GIS. L'indice de végétation (NDVI) et les autres covariables environnementales ne sont pas calculés dans PaluAlerte : ils sont importés déjà agrégés par zone (avenant 4, lot 4).
 Aucun logiciel commercial (ArcGIS, ArcGIS Pro, ENVI, Global Mapper) n'est requis ni recommandé ; QGIS, SAGA GIS et Google Earth Pro sont gratuits.
 
-## 9. Tests et compte rendu
+## 10. Tests et compte rendu
 
 Chaque calcul nouveau est vérifié contre R (classInt, spdep, sf ou geosphere). Compte rendu : bilan des tests en première ligne, fichiers modifiés, captures de cartes exportées, limites, puis demande d'accord pour le commit.

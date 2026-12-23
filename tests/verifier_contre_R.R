@@ -148,6 +148,21 @@ dm <- dm[complete.cases(dm), ]; fp <- glm(y ~ cic + age + niv, family = poisson,
 test("Poisson robuste : effectif du modèle", nrow(dm), B2$n, 0.5)
 test("Poisson robuste : coefficients (log RP)", unname(coef(fp)), B2$prBeta, 1e-7)
 test("Poisson robuste : erreurs types HC0 (sandwich::vcovHC)", unname(sh), B2$prSe, 1e-7)
+# Étape B4b : AIC, BIC et test du rapport de vraisemblance (logistique, modèles emboîtés sur le même échantillon)
+B4 <- J$b4b; fl1 <- glm(y ~ cic + age + niv, family = binomial, data = dm, control = glm.control(epsilon = 1e-14, maxit = 100)); fl0 <- glm(y ~ cic + age, family = binomial, data = dm, control = glm.control(epsilon = 1e-14, maxit = 100))
+test("Logistique : AIC et BIC (complet, réduit)", c(AIC(fl1), BIC(fl1), AIC(fl0), BIC(fl0)), B4$logit, 1e-6)
+av <- anova(fl0, fl1, test = "LRT"); test("Rapport de vraisemblance, même échantillon (anova, LRT)", c(av$Deviance[2], av$Df[2], av[["Pr(>Chi)"]][2]), B4$lr, 1e-6)
+# Régression linéaire : AIC, BIC, test de Breusch-Pagan et erreurs types HC3 (sandwich::vcovHC, lmtest::coeftest)
+suppressMessages(library(lmtest)); dl <- data.frame(y = ce$cout_gnf, age = ce$age, niv = factor(ce$niveau_instruction, LV)); dl <- dl[complete.cases(dl), ]; ml <- lm(y ~ age + niv, dl)
+test("Régression linéaire : effectif", nrow(dl), B4$n, 0.5)
+test("Régression linéaire : AIC et BIC", c(AIC(ml), BIC(ml)), B4$lin, 1e-6)
+ct <- coeftest(ml, vcov. = vcovHC(ml, type = "HC3")); test("Erreurs types HC3 (sandwich::vcovHC)", unname(ct[, 2]), B4$hc3Se, 1e-6)
+test("Valeurs p avec HC3 (coeftest, loi t à n − p ddl)", unname(ct[, 4]), B4$hc3P, 1e-6)
+test("Erreurs types classiques rappelées en note", unname(sqrt(diag(vcov(ml)))), B4$hc3Classic, 1e-6)
+# Règle du tau-b : 2 = deux échelles ordinales ; 1 = une variable à 10 valeurs distinctes ou moins (k) ; 0 = pas de tau-b
+kwR <- function(x, y) { ord <- function(a) { u <- unique(a); length(u) >= 3 && length(u) <= 7 && all(u == round(u)) }; if (ord(x) && ord(y)) return(c(2, 0)); k <- min(length(unique(x)), length(unique(y))); if (k <= 10) c(1, k) else c(0, 0) }
+nv <- as.integer(niv[!is.na(niv)]); s40 <- function(n) (0:39) %% n; pa <- ce[!is.na(ce$age) & !is.na(ce$parite), ]
+test("Règle du tau-b (5 cas : ordinal, peu de valeurs, 10 et 11 valeurs, continu)", rbind(kwR(nv, (nv * 7 + seq_along(nv) - 1) %% 5 + 1), kwR(pa$age, pa$parite), kwR(s40(10), s40(40) * 1.5), kwR(s40(11), s40(40) * 1.5), kwR(s40(40) / 3, s40(40)^2)), B4$kw, 1e-12)
 test("Poisson robuste : p (z robuste)", unname(2 * pnorm(-abs(coef(fp) / sh))), B2$prP, 1e-7)
 un <- sapply(list(ce$age, ce$cout_gnf, ce$poids_naissance_g, ce$parite), function(v) 10^floor(log10(2 * sd(v, na.rm = TRUE))))
 test("Unité lisible : 10^floor(log10(2 ET))", un, B2$units, 1e-12)
