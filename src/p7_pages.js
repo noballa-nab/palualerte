@@ -130,6 +130,8 @@ const REFS = [
  'Hoenig JM, Heisey DM. The abuse of power: the pervasive fallacy of power calculations for data analysis. Am Stat. 2001;55(1):19-24.',
  // 4.4, étape B3c-1 : calculateurs au format académique (vérifiée sur Crossref, décembre 2026)
  'Woolf B. On estimating the relation between blood group and disease. Ann Hum Genet. 1955;19(4):251-253.',
+ // 4.4, étape B3c-3 : évaluation de l'alerte au format académique (vérifiée sur Crossref, décembre 2026)
+ 'Brier GW. Verification of forecasts expressed in terms of probability. Mon Weather Rev. 1950;78(1):1-3.',
 ];
 function renderMethods() {
   const fr = LANG === 'fr';

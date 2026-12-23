@@ -140,5 +140,5 @@ function addSwitchers(rep) { let n = 0; rep.sections.forEach(s => s.blocks.forEa
   const w = document.createElement('div'); w.className = 'row noprint figsw'; w.style.cssText = 'gap:8px;margin:4px 0 0;font-size:.82rem';
   w.innerHTML = `<label>${L('Forme du graphique', 'Chart type')} <select>${Object.entries(F.alts).map(([k, v]) => `<option value="${k}"${k === F.cur() ? ' selected' : ''}>${v.lab}${k === F.def ? L(' (recommandée)', ' (recommended)') : ''}</option>`).join('')}</select></label><span class="cap" style="margin:0"></span>`;
   box.after(w); const sel = w.querySelector('select'), note = w.querySelector('span'), cap = w.nextElementSibling;
-  const upd = () => { const k = F.alts[F.cur()]; note.textContent = k.warn || ''; note.style.color = k.warn ? 'var(--warn)' : ''; if (cap && cap.classList.contains('fcap')) cap.innerHTML = `<b>Figure ${num}.</b> ${F.caption}`; };
+  const upd = () => { const k = F.alts[F.cur()]; note.textContent = k.warn || ''; note.style.color = k.warn ? 'var(--warn)' : ''; if (cap && cap.classList.contains('fcap')) cap.innerHTML = `<b>Figure ${(rep._f0 || 1) - 1 + num}${typeof capSep === 'function' ? capSep(rep) : '.'}</b> ${F.caption}`; };
   sel.onchange = () => { FIGCHOICE[F.id] = sel.value; F.make(); upd(); }; upd(); })); }

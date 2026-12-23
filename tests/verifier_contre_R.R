@@ -57,7 +57,10 @@ if (requireNamespace("pROC", quietly = TRUE)) { rr <- read.csv2("donnees_roc_fic
 if (requireNamespace("metafor", quietly = TRUE)) { e <- c(0.55, 0.70, 0.48, 0.81, 0.62); lo <- c(0.40, 0.52, 0.30, 0.63, 0.45); hi <- c(0.76, 0.94, 0.77, 1.04, 0.85); m <- metafor::rma(log(e), sei = (log(hi) - log(lo))/(2*qnorm(.975)), method = "DL")
   test("Méta-analyse DerSimonian-Laird (metafor)", c(m$b, m$ci.lb, m$ci.ub, m$tau2, m$I2/100, m$QE), c(J$meta$re, J$meta$reCI, J$meta$tau2, J$meta$I2, J$meta$Q)) } else cat("metafor absent : test ignoré\n")
 if (requireNamespace("spdep", quietly = TRUE)) { sp <- read.csv2("donnees_spatiales.csv", dec = "."); nb <- spdep::knn2nb(spdep::knearneigh(cbind(sp$x, sp$y), k = 4)); lm <- spdep::localmoran(sp$v, spdep::nb2listw(nb, style = "W"), alternative = "two.sided")
-  test("Moran local : Ii et z (spdep)", c(lm[, 1], lm[, 4]), c(J$lisa$I, J$lisa$Z)); test("Getis-Ord Gi* (spdep)", as.numeric(spdep::localG(sp$v, spdep::nb2listw(spdep::include.self(nb), style = "B"))), J$gstar$Z) } else cat("spdep absent : tests spatiaux ignorés\n")
+  test("Moran local : Ii et z (spdep)", c(lm[, 1], lm[, 4]), c(J$lisa$I, J$lisa$Z)); test("Getis-Ord Gi* (spdep)", as.numeric(spdep::localG(sp$v, spdep::nb2listw(spdep::include.self(nb), style = "B"))), J$gstar$Z)
+  # 4.4, étape B3c-3 : Moran global, mêmes voisins, randomisation, test bilatéral
+  mg <- spdep::moran.test(sp$v, spdep::nb2listw(nb, style = "W"), randomisation = TRUE, alternative = "two.sided")
+  test("Moran global : I, E, variance, z, p (spdep::moran.test)", c(mg$estimate[1], mg$estimate[2], mg$estimate[3], mg$statistic, mg$p.value), c(J$moranG$I, J$moranG$E, J$moranG$V, J$moranG$Z, J$moranG$p)) } else cat("spdep absent : tests spatiaux ignorés\n")
 it <- read.csv2("donnees_serie_interrompue.csv", dec = "."); it$t <- 0:(nrow(it) - 1); it$post <- as.integer(it$t >= 48); it$tp <- it$post * (it$t - 48); a <- 2 * pi * it$m / 12
 fi <- glm.nb(adj ~ t + post + tp + sin(a) + cos(a) + sin(2*a) + cos(2*a) + offset(log(pop)), data = it)
 test("Série interrompue : coefficients (glm.nb)", coef(fi), J$its$beta, 1e-5); test("Série interrompue : erreurs types", sqrt(diag(vcov(fi))), J$its$se, 1e-5)
