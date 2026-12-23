@@ -26,6 +26,7 @@ L'auteur n'est pas développeur de métier : expliquez chaque étape simplement,
 - Construire : `node build.js` (ou `sh build.sh` avec Git Bash) → `dist/index.html` et `dist/worker.js`.
 - Vérifier la syntaxe : `node --check dist/worker.js`.
 - Tests contre R : `cd tests`, puis `node run_tests.js`, puis `Rscript verifier_contre_R.R` (paquets R : MASS, survey, lme4, epiR, pROC, metafor, spdep, car, lmtest, jsonlite). Résultat attendu : tous « RÉUSSI ».
+- Contrôle de l'export Word : `cd tests`, puis `node essai_docx.js`, puis `python verifier_docx.py` (LibreOffice utilisé s'il est installé). Résultat attendu : « Word : N contrôles réussis, 0 échec ».
 - Essai local : ouvrir `dist/index.html` dans le navigateur (les fonctions qui appellent `/api/` ne marchent qu'une fois déployé).
 - Déployer sur le Worker de test, **après accord de l'auteur** : `npx wrangler deploy`.
 

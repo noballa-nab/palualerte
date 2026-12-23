@@ -3,3 +3,4 @@ node_modules/
 .wrangler/
 tests/resultats_js.json
 .dev.vars
+tests/sortie_docx/

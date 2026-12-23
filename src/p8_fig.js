@@ -73,13 +73,23 @@ async function docxFigure(id, jpeg) { const im = await figPNG(id, 300, 16); if (
   const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(img, 0, 0); return { data: jpegWithDpi(cv.toDataURL('image/jpeg', 0.92), 300), w: im.w, h: im.h }; }
 // Export Word : styles de Word (Titre 1 à 3, Légende), légendes avec champs SEQ (numéros du rapport), table des matières et listes (champs TOC),
 // tableaux Word modifiables en trois filets, figures en image 300 dpi, numéros de page ; produit entièrement dans le navigateur
+// Archive ZIP sans entrées « dossier » (word/, word/media/…) : Word n'en a pas besoin et certains validateurs les refusent ;
+// les données compressées, les tailles et les CRC sont recopiés tels quels, seules les positions sont recalculées
+function zipNoDirs(u) { const dv = new DataView(u.buffer, u.byteOffset, u.byteLength); let e = u.length - 22; while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--; if (e < 0) return u;
+  const n = dv.getUint16(e + 10, true), parts = [], cds = [], td = new TextDecoder(); let p = dv.getUint32(e + 16, true), out = 0;
+  for (let i = 0; i < n; i++) { const nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), lo = dv.getUint32(p + 42, true), cdLen = 46 + nl + xl + cl, name = td.decode(u.subarray(p + 46, p + 46 + nl));
+    if (!name.endsWith('/')) { let len = 30 + dv.getUint16(lo + 26, true) + dv.getUint16(lo + 28, true) + dv.getUint32(p + 20, true); if (dv.getUint16(p + 8, true) & 8) len += dv.getUint32(lo + len, true) === 0x08074b50 ? 16 : 12;
+      const cd = u.slice(p, p + cdLen); new DataView(cd.buffer).setUint32(42, out, true); parts.push(u.subarray(lo, lo + len)); cds.push(cd); out += len; }
+    p += cdLen; }
+  const cdSize = cds.reduce((a, c) => a + c.length, 0), res = new Uint8Array(out + cdSize + 22); let q = 0; parts.concat(cds).forEach(x => { res.set(x, q); q += x.length; });
+  const ed = new DataView(res.buffer, q); ed.setUint32(0, 0x06054b50, true); ed.setUint16(8, cds.length, true); ed.setUint16(10, cds.length, true); ed.setUint32(12, cdSize, true); ed.setUint32(16, out, true); return res; }
 async function exportDocx(rep, fname, status) {
   const say = m => { if (status) { status.className = 'status'; status.textContent = m; } }; if (rep.academic && typeof acadRefresh === 'function') acadRefresh(rep);
   say(LANG === 'fr' ? 'Préparation du document Word…' : 'Preparing the Word document…'); await loadLib('docx');
   const fr = LANG === 'fr', A = typeof ACAD === 'object' ? ACAD : {}, P = DOCX_PRESETS[A.font] || DOCX_PRESETS.tnr12, withToc = !!rep.academic && A.toc !== '0';
   const build = async jpeg => { const d = window.docx, TW = 9070, LT = fr ? 'Tableau' : 'Table', LF = 'Figure', sep = capSep(rep) + ' ', upd = fr ? 'Clic droit, puis « Mettre à jour les champs »' : 'Right-click, then "Update Field"';
     const para = (h, o = {}) => new d.Paragraph(Object.assign({ children: docxRuns(d, h, o.run || {}), alignment: d.AlignmentType.JUSTIFIED }, o.p || {}));
-    const caption = (label, n, first, start, html) => new d.Paragraph({ style: 'Caption', keepNext: label === LT, children: [new d.TextRun({ text: label + ' ', bold: true }), new d.SimpleField(`SEQ ${label} \\* ARABIC${first && start > 1 ? ` \\r ${start}` : ''}`, String(n)), new d.TextRun({ text: sep, bold: true })].concat(docxRuns(d, html)) });
+    const caption = (label, n, first, start, html) => new d.Paragraph({ style: 'Caption', keepNext: label === LT, children: [new d.TextRun({ text: label + ' ', bold: true }), new d.SimpleField(`SEQ ${label} \\* ARABIC${first ? ` \\r ${start}` : ''}`, String(n)), new d.TextRun({ text: sep, bold: true })].concat(docxRuns(d, html)) });
     const kids = [new d.Paragraph({ heading: d.HeadingLevel.TITLE, alignment: d.AlignmentType.CENTER, children: docxRuns(d, rep.title) })];
     if (rep.subtitle) kids.push(new d.Paragraph({ alignment: d.AlignmentType.CENTER, spacing: { after: 240 }, children: docxRuns(d, rep.subtitle, { italics: true, size: P.size - 4 }) }));
     let nT = (rep._t0 || 1) - 1, nF = (rep._f0 || 1) - 1; const t0 = rep._t0 || 1, f0 = rep._f0 || 1, hasT = rep.sections.some(s => s.blocks.some(b => b.table)), hasF = rep.sections.some(s => s.blocks.some(b => b.fig));
@@ -109,15 +119,15 @@ async function exportDocx(rep, fname, status) {
           catch (e) { kids.push(para(`[${LF} ${nF} : ${e.message}]`)); }
           kids.push(caption(LF, nF, nF === f0, f0, b.fig.caption)); } } }
     kids.push(new d.Paragraph({ spacing: { before: 360 }, children: docxRuns(d, `${fr ? 'Rapport produit avec' : 'Report produced with'} PaluAlerte ${CONFIG.version} (${CONFIG.auteur}, ${CONFIG.institution}), ${new Date().toLocaleDateString(fr ? 'fr-FR' : 'en-GB')}. ${fr ? 'Les interprétations automatiques sont à relire et à adapter par l\'auteur.' : 'Automatic interpretations must be reviewed and adapted by the author.'}`, { italics: true, size: P.size - 4, color: '555555' }) }));
-    const H = (sz, it) => ({ run: { font: P.font, size: sz, bold: true, italics: it || undefined, color: '1F4E79' }, paragraph: { spacing: { before: 240, after: 120, line: 240 }, keepNext: true, keepLines: true } });
+    const H = (sz, it) => ({ run: { font: P.font, size: sz, bold: true, italics: it || undefined, color: '1F4E79' }, paragraph: { spacing: { before: 240, after: 120, line: 240, lineRule: 'auto' }, keepNext: true, keepLines: true } });
     const doc = new d.Document({ creator: CONFIG.auteur, title: stripTags(rep.title), features: { updateFields: true },
-      styles: { default: { document: { run: { font: P.font, size: P.size }, paragraph: { spacing: { line: P.line, after: 120 } } }, title: { run: { font: P.font, size: P.size + 8, bold: true }, paragraph: { spacing: { after: 120 } } }, heading1: H(P.size + 4), heading2: H(P.size + 2), heading3: H(P.size, true) },
-        paragraphStyles: [{ id: 'Caption', name: 'caption', basedOn: 'Normal', next: 'Normal', quickFormat: true, run: { font: P.font, size: P.size - 2 }, paragraph: { spacing: { before: 120, after: 160, line: 240 } } },
-          { id: 'TableText', name: 'Table Text', basedOn: 'Normal', quickFormat: true, run: { font: P.font, size: P.size - 4 }, paragraph: { spacing: { before: 0, after: 0, line: 240 } } },
-          { id: 'TableNote', name: 'Table Note', basedOn: 'Normal', quickFormat: true, run: { font: P.font, size: P.size - 4, italics: true }, paragraph: { spacing: { before: 60, after: 200, line: 240 }, alignment: d.AlignmentType.JUSTIFIED } }] },
+      styles: { default: { document: { run: { font: P.font, size: P.size, language: { value: fr ? 'fr-FR' : 'en-GB' } }, paragraph: { spacing: { line: P.line, lineRule: 'auto', after: 120 } } }, title: { run: { font: P.font, size: P.size + 8, bold: true }, paragraph: { spacing: { after: 120 } } }, heading1: H(P.size + 4), heading2: H(P.size + 2), heading3: H(P.size, true) },
+        paragraphStyles: [{ id: 'Caption', name: 'caption', basedOn: 'Normal', next: 'Normal', quickFormat: true, run: { font: P.font, size: P.size - 2 }, paragraph: { spacing: { before: 120, after: 160, line: 240, lineRule: 'auto' } } },
+          { id: 'TableText', name: 'Table Text', basedOn: 'Normal', quickFormat: true, run: { font: P.font, size: P.size - 4 }, paragraph: { spacing: { before: 0, after: 0, line: 240, lineRule: 'auto' } } },
+          { id: 'TableNote', name: 'Table Note', basedOn: 'Normal', quickFormat: true, run: { font: P.font, size: P.size - 4, italics: true }, paragraph: { spacing: { before: 60, after: 200, line: 240, lineRule: 'auto' }, alignment: d.AlignmentType.JUSTIFIED } }] },
       sections: [{ properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 1418, bottom: 1418, left: 1418, right: 1418 } } },
         footers: { default: new d.Footer({ children: [new d.Paragraph({ alignment: d.AlignmentType.CENTER, children: [new d.TextRun({ children: [d.PageNumber.CURRENT], size: P.size - 4 })] })] }) }, children: kids }] });
-    return d.Packer.toBlob(doc); };
+    const raw = new Uint8Array(await (await d.Packer.toBlob(doc)).arrayBuffer()); return new Blob([zipNoDirs(raw)], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }); };
   let blob = await build(false), jpg = false; const LIM = 15 * 1048576;
   if (blob.size > LIM) { say(fr ? 'Document de plus de 15 Mo : compression des figures…' : 'Document over 15 MB: compressing figures…'); blob = await build(true); jpg = true; }
   rep._docxSize = blob.size; saveBlob(fname + '.docx', blob); const mo = fmt(blob.size / 1048576, 1);

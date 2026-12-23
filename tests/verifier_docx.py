@@ -1,0 +1,66 @@
+# PaluAlerte : contrôle automatique des fichiers Word (.docx) produits par essai_docx.js
+# Bibliothèque standard de Python seulement (zipfile, xml) ; conversion en PDF par LibreOffice s'il est installé.
+# Usage (dans tests/) : node essai_docx.js   puis   python verifier_docx.py
+# Résultat attendu : « Word : N contrôles réussis, 0 échec ».
+import glob, json, os, re, shutil, struct, subprocess, sys, tempfile, zipfile
+import xml.etree.ElementTree as ET
+try: sys.stdout.reconfigure(encoding='utf-8')
+except Exception: pass
+ICI = os.path.dirname(os.path.abspath(__file__)); SORTIE = os.path.join(ICI, 'sortie_docx'); ok = ko = 0
+def test(nom, cond, detail=''):
+    global ok, ko
+    if cond: ok += 1
+    else: ko += 1
+    print(f"{'RÉUSSI' if cond else 'ÉCHEC '}  {nom}{'' if cond or not detail else '  (' + str(detail)[:160] + ')'}")
+def dpi(b):
+    if b[:8] == b'\x89PNG\r\n\x1a\n':
+        i = b.find(b'pHYs'); return round(struct.unpack('>I', b[i + 4:i + 8])[0] * 0.0254) if i > 0 and b[i + 12] == 1 else None
+    if b[:2] == b'\xff\xd8' and b[6:10] == b'JFIF' and b[13] == 1: return struct.unpack('>H', b[14:16])[0]
+    return None
+SOFFICE = next((p for p in [shutil.which('soffice'), r'C:\Program Files\LibreOffice\program\soffice.exe', r'C:\Program Files (x86)\LibreOffice\program\soffice.exe', '/usr/bin/soffice', '/Applications/LibreOffice.app/Contents/MacOS/soffice'] if p and os.path.exists(p)), None)
+fichiers = sorted(glob.glob(os.path.join(SORTIE, '*.docx')))
+if not fichiers: print('Aucun fichier : lancez d\'abord « node essai_docx.js ».'); sys.exit(1)
+for f in fichiers:
+    R = json.load(open(f[:-5] + '.json', encoding='utf8')); fr = R['lang'] == 'fr'; nom = R['nom']; print(f'--- {nom}')
+    z = zipfile.ZipFile(f); noms = z.namelist()
+    test(f'{nom} : archive ZIP valide', z.testzip() is None)
+    parts = [n for n in noms if n.endswith('.xml') or n.endswith('.rels')]; mal = []
+    for n in parts:
+        try: ET.fromstring(z.read(n))
+        except ET.ParseError as e: mal.append(f'{n} : {e}')
+    test(f'{nom} : {len(parts)} parties XML bien formées', not mal, mal)
+    test(f'{nom} : parties obligatoires présentes', all(p in noms for p in ['[Content_Types].xml', '_rels/.rels', 'word/document.xml', 'word/styles.xml', 'word/settings.xml']))
+    doc = z.read('word/document.xml').decode('utf8'); sty = z.read('word/styles.xml').decode('utf8'); sett = z.read('word/settings.xml').decode('utf8'); rels = z.read('word/_rels/document.xml.rels').decode('utf8')
+    lab = 'Tableau' if fr else 'Table'; seq = lambda L: [m.group(1) for m in re.finditer(r'<w:fldSimple w:instr="SEQ ' + L + r'[^"]*"[^>]*>.*?<w:t[^>]*>(\d+)</w:t>', doc, re.S)]
+    media = [n for n in noms if n.startswith('word/media/') and not n.endswith('/')]
+    test(f'{nom} : {doc.count("<w:tbl>")} tableaux Word = {R["tabAff"]} tableaux du rapport affiché', doc.count('<w:tbl>') == R['tabAff'])
+    test(f'{nom} : {len(media)} images = {R["figAff"]} figures du rapport (aucun tableau en image)', len(media) == R['figAff'] and doc.count('<w:drawing>') == R['figAff'])
+    d = [dpi(z.read(n)) for n in media]; test(f'{nom} : toutes les images à 300 dpi (résolution inscrite dans le fichier)', all(x == 300 for x in d), d)
+    emb = re.findall(r'r:embed="([^"]+)"', doc); test(f'{nom} : chaque image renvoie à un fichier de l\'archive', all(f'Id="{e}"' in rels for e in emb))
+    test(f'{nom} : numéros des légendes « {lab} n » identiques au rapport', ','.join(seq(lab)) == R['tabNums'], (seq(lab), R['tabNums']))
+    test(f'{nom} : numéros des légendes « Figure n » identiques au rapport', ','.join(seq('Figure')) == R['figNums'], (seq('Figure'), R['figNums']))
+    cap = doc.count('<w:pStyle w:val="Caption"/>'); test(f'{nom} : {cap} légendes en style Légende (une par tableau et par figure)', cap == R['tabAff'] + R['figAff'])
+    test(f'{nom} : style Légende défini (nom Word « caption »)', 'w:styleId="Caption"' in sty and '<w:name w:val="caption"/>' in sty)
+    test(f'{nom} : titres en styles Word Titre 1 et Titre 2 ou 3', '<w:pStyle w:val="Heading1"/>' in doc and ('<w:pStyle w:val="Heading2"/>' in doc or '<w:pStyle w:val="Heading3"/>' in doc))
+    toc = re.findall(r'w:instr="(TOC[^"]*)"', doc)
+    test(f'{nom} : table des matières et listes (champs TOC) : {len(toc)}', len(toc) == 1 + (R['tabAff'] > 0) + (R['figAff'] > 0), toc)
+    test(f'{nom} : mise à jour des champs demandée à l\'ouverture', bool(re.search(r'<w:updateFields(?: w:val="(?:true|1)")?/>', sett)))
+    test(f'{nom} : texte de secours « Mettre à jour les champs »', (('Mettre à jour les champs' in doc) if fr else ('Update Field' in doc)))
+    notes = doc.count('<w:pStyle w:val="TableNote"/>'); test(f'{nom} : {notes} notes de tableau = {R["notesAff"]} du rapport', notes == R['notesAff'])
+    refs = doc.count('<w:ind w:left="567" w:hanging="567"/>'); test(f'{nom} : {refs} références = {R["refsAff"]} du rapport', refs == R['refsAff'])
+    test(f'{nom} : aucune balise HTML restée dans le texte', not re.search(r'&lt;/?(b|i|sup|sub|span|br|p|div|table)\b', doc))
+    mots = ([lab] if R['tabAff'] else []) + (['Figure'] if R['figAff'] else []) + (['Résultats'] if fr else ['Results']); test(f'{nom} : langue du document ({R["lang"]})', all(m in doc for m in mots) and not ((' Table ' in doc and 'Results' in doc) if fr else ('Résultats' in doc)), mots)
+    test(f'{nom} : aucune requête réseau pendant l\'export', not R['requetes'], R['requetes'])
+    test(f'{nom} : taille {R["octets"] / 1048576:.2f} Mo (au plus 15 Mo)', R['octets'] <= 15 * 1048576)
+    dirs = [n for n in noms if n.endswith('/')]; test(f'{nom} : aucune entrée « dossier » dans l\'archive', not dirs, dirs)
+    sp = re.findall(r'<w:spacing [^>]*w:line="\d+"[^>]*/>', doc + sty); test(f'{nom} : {len(sp)} interlignes, tous en règle « auto » (lineRule)', sp and all('w:lineRule="auto"' in x for x in sp), [x for x in sp if 'lineRule' not in x][:2])
+    lg = re.findall(r'<w:lang w:val="([^"]+)"', sty); test(f'{nom} : langue déclarée {lg[:1]} ({"fr-FR" if fr else "en-GB"} attendu)', lg[:1] == (['fr-FR'] if fr else ['en-GB']))
+    s1 = lambda L: (re.findall(r'w:instr="(SEQ ' + L + r'[^"]*)"', doc) or [''])[0]
+    test(f'{nom} : premier champ SEQ avec « \\r n » (numérotation qui repart au premier numéro)', all(re.search(r'\\r ' + (R[k].split(',')[0] or '1') + r'\b', s1(L)) for L, k in ([(lab, 'tabNums')] if R['tabAff'] else []) + ([('Figure', 'figNums')] if R['figAff'] else [])), (s1(lab), s1('Figure')))
+    if SOFFICE:
+        tmp = tempfile.mkdtemp(); r = subprocess.run([SOFFICE, '--headless', '--convert-to', 'pdf', '--outdir', tmp, f], capture_output=True, timeout=300)
+        pdf = os.path.join(tmp, os.path.basename(f)[:-5] + '.pdf'); b = open(pdf, 'rb').read() if os.path.exists(pdf) else b''
+        pages = len(re.findall(rb'/Type\s*/Page[^s]', b)); test(f'{nom} : ouvert et converti en PDF par LibreOffice ({pages} pages)', r.returncode == 0 and b[:5] == b'%PDF-' and pages >= 1, r.stderr[-200:])
+        shutil.rmtree(tmp, ignore_errors=True)
+    else: print(f'(LibreOffice introuvable : conversion non testée pour {nom})')
+print(f'Word : {ok} contrôle(s) réussi(s), {ko} échec(s).'); sys.exit(1 if ko else 0)

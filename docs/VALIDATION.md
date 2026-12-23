@@ -5,6 +5,8 @@ La validation porte sur trois dimensions : l'exactitude des calculs, la validit�
 ## 1. Exactitude des calculs (fait)
 Chaque calcul statistique est comparé à sa référence dans R (`tests/`). Critère : écart inférieur à 10⁻⁶ (10⁻³ pour les modèles mixtes logistiques, limité par l'optimiseur de `glmer`). Résultat de la version 4.3 : 24 tests sur 24 réussis.
 
+**Export Word (étape C1c, décembre 2026).** `tests/essai_docx.js` produit dans Chrome sans fenêtre trois fichiers .docx (rapport académique fictif « césarienne » en français et en anglais, calculateur « tableau 2 × 2 » au format académique) ; `tests/verifier_docx.py` (Python standard) contrôle pour chacun : archive et parties XML valides ; nombre de tableaux Word et d'images égal à celui du rapport affiché ; images à 300 dpi ; numéros des légendes (champs SEQ) identiques au rapport ; styles Légende et Titre ; table des matières et listes ; mise à jour des champs à l'ouverture ; notes et références conservées ; langue ; aucune requête réseau pendant l'export ; taille au plus 15 Mo ; ouverture et conversion en PDF par LibreOffice. Résultat attendu : « Word : N contrôles réussis, 0 échec ».
+
 ## 2. Validité sur données réelles (à faire)
 | Étape | Données | Critère de réussite |
 |---|---|---|
