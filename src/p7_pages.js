@@ -327,7 +327,8 @@ function renderAbout() {
   ${C.encadrement ? `<b>${fr ? 'Encadrement scientifique' : 'Scientific supervision'}</b><span>${C.encadrement}</span>` : ''}
   ${contact ? `<b>${t('contact')}</b><span>${contact}</span>` : ''}
   <b>${t('version')}</b><span>${C.version} (${C.date})</span>
-  <b>${t('licence')}</b><span>${fr ? 'Code : licence MIT. Documentation et textes : CC BY 4.0.' : 'Code: MIT licence. Documentation and text: CC BY 4.0.'}</span></div>
+  <b>${t('licence')}</b><span>${fr ? 'Code : licence MIT. Documentation et textes : CC BY 4.0.' : 'Code: MIT licence. Documentation and text: CC BY 4.0.'}</span>
+  <b>${fr ? 'Bibliothèque intégrée' : 'Embedded library'}</b><span>${fr ? 'docx 8.5.0 (export Word, produit dans le navigateur) : licence MIT, © 2016 Dolan Miu ; copie intégrée à la page, sans appel à un serveur externe.' : 'docx 8.5.0 (Word export, produced in the browser): MIT licence, © 2016 Dolan Miu; copy embedded in the page, with no call to an external server.'}</span></div>
   <p>${fr ? 'Développement réalisé avec l\'assistance d\'outils d\'intelligence artificielle.' : 'Developed with the assistance of artificial intelligence tools.'}</p>
   <h3>${t('cite')}</h3><div class="formula" style="font-family:var(--font)">${cite}</div>
   <p class="cap">${fr ? `Ce DOI désigne toutes les versions et renvoie toujours à la plus récente. Dans un travail scientifique, citez aussi la version utilisée (liste des versions sur Zenodo). Application en ligne : ${C.url}` : `This DOI covers all versions and always resolves to the latest. In scientific work, also cite the version used (version list on Zenodo). Online application: ${C.url}`}</p>
