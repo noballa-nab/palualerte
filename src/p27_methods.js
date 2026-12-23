@@ -58,7 +58,7 @@ function modelChecks() { const fr = LANG === 'fr', R = PRJ.res, rows = [], notes
     else if (r.eff === 'OR') { const f = glm(X, y, 'binomial'), p = X.map(x => 1 / (1 + Math.exp(-(x[0] * f.beta[0] + x[1] * f.beta[1])))), hl = hosmerLemeshow(y, p), ro = rocAnalysis(p, y), ev = Math.min(y.filter(v => v === 1).length, y.filter(v => v === 0).length);
       rows.push([h.id, L('Logistique', 'Logistic'), L(`Hosmer-Lemeshow : χ² = ${fmt(hl.stat, 2)}, p ${pEq(hl.p)}`, `Hosmer-Lemeshow: χ² = ${fmt(hl.stat, 2)}, p ${pEq(hl.p)}`), L(`AUC = ${ro ? fmt(ro.auc, 2) : '–'} ; ${ev} événements pour 1 variable`, `AUC = ${ro ? fmt(ro.auc, 2) : '–'}; ${ev} events per variable`), hl.p >= 0.05 && ev >= 10 ? L('satisfaisant', 'satisfactory') : L('à examiner', 'to examine')]); }
     else { const { e } = olsFit(X, y), bp = bpTest(X, e), cd = cooks(X, e), nI = cd.filter(v => v > 4 / y.length).length, mx = Math.max(...cd), sk = (() => { const m = e.reduce((s, v) => s + v, 0) / e.length, s2 = e.reduce((s, v) => s + (v - m) ** 2, 0) / e.length; return e.reduce((s, v) => s + (v - m) ** 3, 0) / e.length / s2 ** 1.5; })();
-      rows.push([h.id, L('Linéaire', 'Linear'), L(`Breusch-Pagan : χ² = ${fmt(bp.stat, 2)}, p ${pEq(bp.p)} ; asymétrie des résidus ${fmt(sk, 2)}`, `Breusch-Pagan: χ² = ${fmt(bp.stat, 2)}, p ${pEq(bp.p)}; residual skewness ${fmt(sk, 2)}`), L(`Distance de Cook max ${fmt(mx, 2)} ; ${nI} observation(s) au-dessus de 4/n`, `Max Cook's distance ${fmt(mx, 2)}; ${nI} above 4/n`), bp.p >= 0.05 && mx < 1 && Math.abs(sk) < 1 ? L('satisfaisant', 'satisfactory') : L('à examiner', 'to examine')]);
+      rows.push([h.id, L('Linéaire', 'Linear'), L(`Breusch-Pagan : χ² = ${fmt(bp.stat, 2)}, p ${pEq(bp.p)} ; asymétrie des résidus ${fmt(sk, 2)}`, `Breusch-Pagan: χ² = ${fmt(bp.stat, 2)}, p ${pEq(bp.p)}; residual skewness ${fmt(sk, 2)}`), L(`Distance de Cook max ${fmt(mx, 2)} ; ${nI} observation${nI > 1 ? 's' : ''} au-dessus de 4/n`, `Max Cook's distance ${fmt(mx, 2)}; ${nI} above 4/n`), bp.p >= 0.05 && mx < 1 && Math.abs(sk) < 1 ? L('satisfaisant', 'satisfactory') : L('à examiner', 'to examine')]);
       if (bp.p < 0.05) notes.push(L(`${h.id} : variance des résidus non constante ; préférer des erreurs types robustes (script R : sandwich::vcovHC).`, `${h.id}: non-constant residual variance; prefer robust standard errors (R: sandwich::vcovHC).`)); } });
   if (R.adj) { const D = PRJ.data, cs = R.adj.rows.map(a => colOf(a.x)), idx = D.cols[0].raw.map((_, i) => i).filter(i => cs.every(c => Number.isFinite(c.v[i]))), V = vifs(idx.map(i => cs.map((c, j) => c.v[i] / R.adj.rows[j].unit)));
     rows.push([L('Modèle ajusté', 'Adjusted model'), L('Binomiale négative multiple', 'Multiple negative binomial'), L('Colinéarité (VIF) : ', 'Collinearity (VIF): ') + R.adj.rows.map((a, j) => `${esc(a.lab)} ${fmt(V[j], 2)}`).join(fr ? ' ; ' : '; '), L(`VIF maximal ${fmt(Math.max(...V), 2)}`, `Max VIF ${fmt(Math.max(...V), 2)}`), Math.max(...V) < 5 ? L('satisfaisant', 'satisfactory') : L('à examiner', 'to examine')]);
@@ -77,6 +77,28 @@ function pcaAnalysis(M) { const n = M.length, p = M[0].length, mu = M[0].map((_,
   const C = mu.map((_, a) => mu.map((_, b) => Z.reduce((s, r) => s + r[a] * r[b], 0) / (n - 1))), E = jacobiEig(C); E.vectors.forEach(v => { const k = v.reduce((m, x, i) => Math.abs(x) > Math.abs(v[m]) ? i : m, 0); if (v[k] < 0) v.forEach((x, i) => v[i] = -x); });
   const scores = Z.map(r => E.vectors.map(v => r.reduce((s, x, j) => s + x * v[j], 0))), load = E.vectors.map((v, k) => v.map(x => x * Math.sqrt(Math.max(E.values[k], 0)))), tot = E.values.reduce((s, v) => s + v, 0);
   return { Z, eig: E.values, pct: E.values.map(v => 100 * v / tot), load, scores, mu, sd }; }
+// Indice composite (étape B4d ; démarche du manuel de l'OCDE, Nardo et al., 2008). M : observations complètes (lignes) × composantes ;
+// rev[j] : composante inversée avant calcul (minimum + maximum − valeur). method 'z' : moyenne des scores centrés réduits (écart-type de l'échantillon, n − 1) ;
+// 'acp' : score sur le premier axe de l'ACP de la matrice des corrélations (comme prcomp(scale. = TRUE)), signe choisi pour que la majorité
+// des composantes aient un poids positif (en cas d'égalité : somme des poids positive). Alpha de Cronbach (Cronbach, 1951) sur les composantes centrées réduites
+// (alpha standardisé : les composantes n'ont pas la même unité) ; alerte si une composante va en sens contraire des autres (poids négatif sur le premier axe aligné).
+function compositeIndex(M, rev, method) { const n = M.length, k = M[0].length, lo = [], hi = [];
+  for (let j = 0; j < k; j++) { const c = M.map(r => r[j]); lo.push(Math.min(...c)); hi.push(Math.max(...c)); }
+  const X = M.map(r => r.map((v, j) => rev && rev[j] ? lo[j] + hi[j] - v : v)), mu = X[0].map((_, j) => X.reduce((s, r) => s + r[j], 0) / n), sd = mu.map((m, j) => Math.sqrt(X.reduce((s, r) => s + (r[j] - m) ** 2, 0) / (n - 1)));
+  const Z = X.map(r => r.map((v, j) => (v - mu[j]) / sd[j])), R = mu.map((_, a) => mu.map((_, b) => Z.reduce((s, r) => s + r[a] * r[b], 0) / (n - 1)));
+  const cor = (a, b) => { const ma = a.reduce((s, v) => s + v, 0) / a.length, mb = b.reduce((s, v) => s + v, 0) / b.length; let x = 0, y = 0, z = 0; a.forEach((v, i) => { x += (v - ma) * (b[i] - mb); y += (v - ma) ** 2; z += (b[i] - mb) ** 2; }); return x / Math.sqrt(y * z); };
+  const E = jacobiEig(R); let v = E.vectors[0].slice(), flip = false; const nv = v.filter(x => x < 0).length, pv = v.filter(x => x > 0).length;
+  if (nv > pv || (nv === pv && v.reduce((s, x) => s + x, 0) < 0)) { v = v.map(x => -x); flip = true; }
+  let score, w, eig = NaN, pct = NaN;
+  if (method === 'acp') { eig = E.values[0]; pct = 100 * eig / E.values.reduce((s, x) => s + x, 0); w = v; score = Z.map(r => r.reduce((s, x, j) => s + x * v[j], 0)); }
+  else { w = new Array(k).fill(1 / k); score = Z.map(r => r.reduce((s, x) => s + x, 0) / k); }
+  const load = mu.map((_, j) => cor(Z.map(r => r[j]), score)), tot = Z.map(r => r.reduce((s, x) => s + x, 0)), vr = a => { const m = a.reduce((s, v) => s + v, 0) / a.length; return a.reduce((s, v) => s + (v - m) ** 2, 0) / (a.length - 1); };
+  const alpha = k / (k - 1) * (1 - mu.reduce((s, _, j) => s + vr(Z.map(r => r[j])), 0) / vr(tot)), rest = mu.map((_, j) => cor(Z.map(r => r[j]), Z.map((r, i) => tot[i] - r[j])));
+  const mr = R.map((r, j) => r.reduce((s, x, l) => l === j ? s : s + x, 0) / (k - 1)), neg = v.map(x => x < 0);
+  return { n, k, X, Z, R, score, w, load, eig, pct, flip, alpha, rest, mr, neg, mu, sd, lo, hi, method: method === 'acp' ? 'acp' : 'z' }; }
+// Quintiles d'un indice : bornes = quantiles empiriques de type 7 (20, 40, 60 et 80 %), intervalles fermés à droite, Q1 = le plus faible
+// (comme cut(x, quantile(x, 0:5 / 5, type = 7), include.lowest = TRUE) dans R)
+function quintileCut(x) { const b = [0.2, 0.4, 0.6, 0.8].map(p => quantile(x, p)); return x.map(v => 1 + b.filter(q => v > q).length); }
 // Classification ascendante hiérarchique de Ward (équivalent de hclust(dist(Z), "ward.D2") dans R)
 function wardHC(Z) { const n = Z.length; let cl = Z.map((_, i) => ({ id: i, m: [i], size: 1 })); const D = Z.map(a => Z.map(b => a.reduce((s, v, j) => s + (v - b[j]) ** 2, 0))), d2 = new Map(); const key = (a, b) => a < b ? a + ',' + b : b + ',' + a;
   for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) d2.set(key(i, j), D[i][j]); const heights = [], merges = []; let next = n;

@@ -59,11 +59,18 @@ const I = A.ineq([40, 33, 27, 20, 12].map((v, k) => ({ Value: v, CharacteristicO
   fs.writeFileSync(D('donnees_serie_interrompue.csv'), 'm;adj;pop\n' + rows.map(r => [r.m, r.adj, r.pop].join(';')).join('\n')); const S = C.itsFit(rows, 48, true); R.its = { beta: S.f.beta, se: S.f.se, theta: S.f.theta }; }
 // 8. Taille d'échantillon, adéquation des modèles, typologie, différence de différences
 { const c27 = fs.readFileSync(path.join(SRC, 'p27_methods.js'), 'utf8'), c24 = fs.readFileSync(path.join(SRC, 'p24_lab.js'), 'utf8');
-  vm.runInContext(cut(c27, 'const zq', 'function labSize') + cut(c27, 'function olsFit', 'function modelChecks') + cut(c27, 'function jacobiEig', 'function typologyRun') + cut(c27, 'function didFit', 'function didSection') + ';this.E={sampleSize,olsFit,bpTest,cooks,vifs,pcaAnalysis,wardHC,didFit}', ctx);
+  vm.runInContext(cut(c27, 'const zq', 'function labSize') + cut(c27, 'function olsFit', 'function modelChecks') + cut(c27, 'function jacobiEig', 'function typologyRun') + cut(c27, 'function didFit', 'function didSection') + ';this.E={sampleSize,olsFit,bpTest,cooks,vifs,pcaAnalysis,wardHC,didFit,compositeIndex,quintileCut}', ctx);
   const E = ctx.E, rd = f => fs.readFileSync(D(f), 'utf8').trim().split(/\r?\n/).slice(1).map(l => l.split(';'));
   R.ss = { prop: E.sampleSize({ kind: 'prop', p: .3, d: .04, alpha: .05, deff: 2, N: 10000, nr: .1 }), p2: E.sampleSize({ kind: 'p2', p1: .3, p2: .2, alpha: .05, power: .8 }), t2: E.sampleSize({ kind: 't2', delta: 5, sd: 10, alpha: .05, power: .8 }), t2n: E.sampleSize({ kind: 't2', delta: 5, sd: 10, alpha: .05, n: 40 }) };
   const rg = rd('donnees_regression_fictives.csv').map(r => r.map(Number)), X = rg.map(r => [1, r[0], r[1], r[2]]), y = rg.map(r => r[3]), { e } = E.olsFit(X, y); R.mdiag = { bp: E.bpTest(X, e), cook: E.cooks(X, e), vif: E.vifs(rg.map(r => r.slice(0, 3))) };
   const M = rd('donnees_typologie_2024.csv').map(r => r.map(Number)), P = E.pcaAnalysis(M), W = E.wardHC(P.Z); R.typo = { eig: P.eig, h: W.heights, g3: W.cut(3) };
+  // Étape B4d : indice composite (5 composantes, dont une codée en sens inverse et une ordinale 1 à 5 ; quelques valeurs manquantes)
+  { let sd = 4321; const rr = () => (sd = (sd * 1103515245 + 12345) % 2147483648) / 2147483648, nz = () => Math.sqrt(-2 * Math.log(rr() + 1e-12)) * Math.cos(2 * Math.PI * rr()), rows = [];
+    for (let i = 0; i < 250; i++) { const fct = nz(), r5 = [10 + 3 * fct + 2 * nz(), 50 + 8 * fct + 6 * nz() + (rr() < 0.1 ? 25 : 0), 2 + fct + nz(), 5 - 1.5 * fct + nz(), Math.max(1, Math.min(5, Math.round(3 + fct + 0.8 * nz())))].map(v => +v.toFixed(3));
+      if (rr() < 0.06) r5[Math.floor(rr() * 5)] = NaN; rows.push(r5); }
+    fs.writeFileSync(D('donnees_indice.csv'), 'v1,v2,v3,v4,v5\n' + rows.map(r => r.map(v => Number.isFinite(v) ? v : '').join(',')).join('\n'));
+    const M = rows.filter(r => r.every(Number.isFinite)), cas = (rev, m) => { const q = E.compositeIndex(M, rev, m); return { score: q.score, load: q.load, eig: q.eig, pct: q.pct, alpha: q.alpha, neg: q.neg.map(b => b ? 1 : 0), quint: E.quintileCut(q.score) }; };
+    R.indice = { n: M.length, A: cas([0, 0, 0, 1, 0], 'z'), B: cas([0, 0, 0, 1, 0], 'acp'), C: cas([0, 0, 0, 0, 0], 'acp'), D: cas([0, 0, 0, 0, 0], 'z') }; }
   const dd = rd('donnees_did_fictives.csv'), units = [...new Set(dd.map(r => r[0]))], U = units.map(u => ({ u, rows: dd.filter(r => r[0] === u).map(r => ({ y: +r[1], m: +r[2], adj: +r[3] })) })), S = E.didFit(U, new Set(['CS Daka']), 2025 * 12 + 6, false); R.did = { beta: S.f.beta[S.j], se: S.f.se[S.j] }; }
 // 9. Rapport académique (étape A1) : IC de Wilson, test de Shapiro-Wilk, classes de Freedman-Diaconis, coefficient d'asymétrie
 { const ces = fs.readFileSync(D('donnees_cesarienne_fictives.csv'), 'utf8').trim().split(/\r?\n/).map(l => l.split(';')), hd = ces[0], colC = k => ces.slice(1).map(r => r[hd.indexOf(k)]).filter(v => v !== '' && v !== undefined).map(Number).filter(Number.isFinite);

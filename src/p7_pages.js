@@ -150,6 +150,9 @@ const REFS = [
  'Long JS, Ervin LH. Using heteroscedasticity consistent standard errors in the linear regression model. Am Stat. 2000;54(3):217-224.',
  // 4.4, étape B4c (avenant n° 2) : effet de plan (notice Open Library vérifiée)
  'Kish L. Survey sampling. New York: Wiley; 1965.',
+ // 4.4, étape B4d (avenant n° 2) : indice composite (OCDE : auteurs vérifiés sur le PDF de l'éditeur ; Filmer et Pritchett : Crossref)
+ 'Nardo M, Saisana M, Saltelli A, Tarantola S, Hoffmann A, Giovannini E. Handbook on constructing composite indicators: methodology and user guide. Paris: OECD Publishing; 2008.',
+ 'Filmer D, Pritchett LH. Estimating wealth effects without expenditure data—or tears: an application to educational enrollments in states of India. Demography. 2001;38(1):115-132.',
 ];
 function renderMethods() {
   const fr = LANG === 'fr';

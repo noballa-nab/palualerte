@@ -87,6 +87,23 @@ vf <- sapply(c("x1", "x2", "x3"), function(v) 1 / (1 - summary(lm(reformulate(se
 ty <- as.matrix(read.csv2("donnees_typologie_2024.csv", dec = ".")); test("ACP : valeurs propres", prcomp(ty, scale. = TRUE)$sdev^2, J$typo$eig)
 hc <- hclust(dist(scale(ty)), "ward.D2"); test("Ward : hauteurs d'agrégation", sort(hc$height), sort(J$typo$h))
 tb <- table(cutree(hc, 3), J$typo$g3); test("Ward : partition en 3 groupes identique", as.numeric(all(rowSums(tb > 0) == 1) && all(colSums(tb > 0) == 1)), 1)
+# Étape B4d : indice composite ; scale() et rowMeans, prcomp(scale. = TRUE) avec le même signe (majorité des poids positifs), alpha standardisé recalculé,
+# alerte (poids négatif sur le premier axe aligné), quintiles par cut(quantile(type = 7), include.lowest = TRUE)
+ix <- read.csv("donnees_indice.csv"); X0 <- as.matrix(ix[complete.cases(ix), ]); IX <- J$indice
+rvX <- function(r) { X <- X0; for (j in which(r == 1)) X[, j] <- min(X[, j]) + max(X[, j]) - X[, j]; X }
+aR <- function(X) { X <- scale(X); k <- ncol(X); k / (k - 1) * (1 - sum(apply(X, 2, var)) / var(rowSums(X))) }
+negR <- function(X) { v <- prcomp(X, scale. = TRUE)$rotation[, 1]; if (sum(v < 0) > sum(v > 0) || (sum(v < 0) == sum(v > 0) && sum(v) < 0)) v <- -v; unname(as.numeric(v < 0)) }
+qR <- function(s) as.integer(cut(s, quantile(s, 0:5 / 5, type = 7), include.lowest = TRUE))
+zC <- function(r, cs, nm) { X <- rvX(r); s <- rowMeans(scale(X))
+  test(paste0("Indice (moyenne des scores centrés réduits), ", nm, " : scores"), s, cs$score, 1e-9)
+  test(paste0("Indice (scores centrés réduits), ", nm, " : corrélations composante-indice"), as.vector(cor(X, s)), cs$load, 1e-9)
+  test(paste0("Indice, ", nm, " : alpha standardisé et alerte (composante en sens contraire)"), c(aR(X), negR(X)), c(cs$alpha, cs$neg), 1e-9) }
+pC <- function(r, cs, nm) { X <- rvX(r); p <- prcomp(X, scale. = TRUE); v <- p$rotation[, 1]; sg <- if (sum(v < 0) > sum(v > 0) || (sum(v < 0) == sum(v > 0) && sum(v) < 0)) -1 else 1; s <- sg * p$x[, 1]
+  test(paste0("Indice (premier axe de prcomp, scale. = TRUE, signe aligné), ", nm, " : scores"), unname(s), cs$score, 1e-8)
+  test(paste0("Indice (ACP), ", nm, " : valeur propre, part de variance et corrélations variable-axe"), c(p$sdev[1]^2, 100 * p$sdev[1]^2 / sum(p$sdev^2), as.vector(cor(X, s))), c(cs$eig, cs$pct, cs$load), 1e-8)
+  test(paste0("Indice (ACP), ", nm, " : alpha standardisé, alerte et quintiles (quantile type 7)"), c(aR(X), negR(X), qR(s)), c(cs$alpha, cs$neg, cs$quint), 1e-9) }
+test("Indice composite : observations complètes", nrow(X0), IX$n, 0.5)
+zC(c(0, 0, 0, 1, 0), IX$A, "v4 inversée"); pC(c(0, 0, 0, 1, 0), IX$B, "v4 inversée"); pC(c(0, 0, 0, 0, 0), IX$C, "sans inversion"); zC(c(0, 0, 0, 0, 0), IX$D, "sans inversion")
 dd <- read.csv2("donnees_did_fictives.csv"); dd$k <- dd$annee * 12 + dd$mois; dd$did <- as.integer(dd$unite == "CS Daka" & dd$k >= 2025 * 12 + 6)
 fd <- glm.nb(cas ~ factor(unite) + factor(k) + did, data = dd); test("Différence de différences (glm.nb à effets fixes)", c(coef(fd)["did"], sqrt(vcov(fd)["did", "did"])), c(J$did$beta, J$did$se), 1e-5)
 # 9. Rapport académique (étape A1)
