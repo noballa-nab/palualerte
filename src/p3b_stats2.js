@@ -35,8 +35,10 @@ function tInv975(df) { let lo = 0, hi = 50; for (let i = 0; i < 100; i++) { cons
 
 // Descriptifs
 function describe(a) { const v = a.filter(Number.isFinite); const n = v.length; if (!n) return { n: 0 };
-  const m = mean(v), s = sd(v), sk = n > 2 ? v.reduce((q, x) => q + ((x - m) / s) ** 3, 0) / n : 0;
-  return { n, mean: m, sd: s, median: quantile(v, .5), q1: quantile(v, .25), q3: quantile(v, .75), min: Math.min(...v), max: Math.max(...v), skew: sk }; }
+  // Asymétrie G1 et aplatissement en excès G2, corrigés pour l'échantillon (Joanes et Gill, 1998 ; type 2 de e1071, comme SPSS et Excel)
+  const m = mean(v), s = sd(v), mo = k => v.reduce((q, x) => q + (x - m) ** k, 0) / n, m2 = mo(2);
+  const sk = n > 2 ? mo(3) / m2 ** 1.5 * Math.sqrt(n * (n - 1)) / (n - 2) : 0, ku = n > 3 ? ((n + 1) * (mo(4) / (m2 * m2) - 3) + 6) * (n - 1) / ((n - 2) * (n - 3)) : NaN;
+  return { n, mean: m, sd: s, median: quantile(v, .5), q1: quantile(v, .25), q3: quantile(v, .75), min: Math.min(...v), max: Math.max(...v), skew: sk, kurt: ku }; }
 // Test de Shapiro-Wilk : algorithme AS R94 (Royston, 1995), celui de shapiro.test dans R ; 3 ≤ n ≤ 5000
 function shapiroWilk(a) { const x = a.filter(Number.isFinite).sort((p, q) => p - q), n = x.length; if (n < 3 || n > 5000 || x[n - 1] - x[0] < 1e-10) return null;
   const poly = (c, z) => { let r = c[0]; if (c.length > 1) { let p = z * c[c.length - 1]; for (let j = c.length - 2; j > 0; j--) p = (p + c[j]) * z; r += p; } return r; };
@@ -109,6 +111,16 @@ function fisherMC(tab, B = 20000, seed = 2026) { const R = tab.length, C = tab[0
 // d de Cohen (écart-type commun) et IC 95 % approché par la loi normale : ET(d) = √((n1 + n2)/(n1 n2) + d² / (2 (n1 + n2)))
 function cohenD(x, y) { const a = describe(x), b = describe(y), sp = Math.sqrt(((a.n - 1) * a.sd ** 2 + (b.n - 1) * b.sd ** 2) / (a.n + b.n - 2)), d = (a.mean - b.mean) / sp,
     se = Math.sqrt((a.n + b.n) / (a.n * b.n) + d * d / (2 * (a.n + b.n))), z = 1.959963984540054; return { d, lo: d - z * se, hi: d + z * se, se }; }
+// Tau-b de Kendall (Kendall, 1938 ; ex aequo : Kendall, 1945) et test par l'approximation normale, comme cor.test(method = "kendall", exact = FALSE) de R
+function kendallTauB(x, y) { const n = x.length; let S = 0; for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) S += Math.sign(x[i] - x[j]) * Math.sign(y[i] - y[j]);
+  const tl = a => { const c = new Map(); a.forEach(v => c.set(v, (c.get(v) || 0) + 1)); return [...c.values()].filter(k => k > 1); }, tx = tl(x), ty = tl(y), sm = (a, g) => a.reduce((s, k) => s + g(k), 0);
+  const T0 = n * (n - 1) / 2, T1 = sm(tx, k => k * (k - 1) / 2), T2 = sm(ty, k => k * (k - 1) / 2), tau = S / Math.sqrt((T0 - T1) * (T0 - T2));
+  const V = (n * (n - 1) * (2 * n + 5) - sm(tx, k => k * (k - 1) * (2 * k + 5)) - sm(ty, k => k * (k - 1) * (2 * k + 5))) / 18 + sm(tx, k => k * (k - 1)) * sm(ty, k => k * (k - 1)) / (2 * n * (n - 1))
+    + sm(tx, k => k * (k - 1) * (k - 2)) * sm(ty, k => k * (k - 1) * (k - 2)) / (9 * n * (n - 1) * (n - 2)), z = S / Math.sqrt(V);
+  return { tau, z, p: 2 * (1 - normCdf(Math.abs(z))), n }; }
+// Différence de deux proportions et IC 95 % de Newcombe (1998), méthode 10 : combinaison des intervalles de Wilson de chaque groupe
+function newcombeDiff(x1, n1, x2, n2) { const p1 = x1 / n1, p2 = x2 / n2, [l1, u1] = wilson(x1, n1), [l2, u2] = wilson(x2, n2), d = p1 - p2;
+  return { d, lo: d - Math.sqrt((p1 - l1) ** 2 + (u2 - p2) ** 2), hi: d + Math.sqrt((u1 - p1) ** 2 + (p2 - l2) ** 2) }; }
 // Test de tendance de Cochran-Armitage (Cochran, 1954 ; Armitage, 1955) : proportions x/n ordonnées, scores 1, 2, 3… par défaut ; même calcul que prop.trend.test de R
 function cochranArmitage(x, n, score) { const s = score || x.map((_, i) => i + 1), N = n.reduce((a, b) => a + b, 0), p = x.reduce((a, b) => a + b, 0) / N, sb = s.reduce((a, v, i) => a + n[i] * v, 0) / N;
   const T = x.reduce((a, v, i) => a + v * (s[i] - sb), 0), V = p * (1 - p) * n.reduce((a, v, i) => a + v * (s[i] - sb) ** 2, 0), stat = V > 0 ? T * T / V : NaN;

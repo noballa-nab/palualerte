@@ -64,7 +64,7 @@ const I = A.ineq([40, 33, 27, 20, 12].map((v, k) => ({ Value: v, CharacteristicO
     exp484: Array.from({ length: 484 }, () => -Math.log(1 - rnd())), age: colC('age'), cout: colC('cout_gnf'), poids: colC('poids_naissance_g'), parite: colC('parite'), apgar: colC('apgar_5') };
   fs.writeFileSync(D('donnees_normalite.csv'), 'serie;v\n' + Object.entries(sets).flatMap(([k, v]) => v.map(x => `${k};${x}`)).join('\n'));
   const iag = [7, 65, 81, 14], nI = iag.reduce((s, v) => s + v, 0);
-  R.acad = { names: Object.keys(sets), sw: Object.values(sets).map(v => { const s = ctx.shapiroWilk(v); return s ? [s.W, s.p] : [NaN, NaN]; }), fd: Object.values(sets).map(v => ctx.nclassFD(v)), skew: Object.values(sets).map(v => ctx.describe(v).skew),
+  R.acad = { names: Object.keys(sets), sw: Object.values(sets).map(v => { const s = ctx.shapiroWilk(v); return s ? [s.W, s.p] : [NaN, NaN]; }), fd: Object.values(sets).map(v => ctx.nclassFD(v)), skew: Object.values(sets).map(v => ctx.describe(v).skew), kurt: Object.values(sets).map(v => ctx.describe(v).kurt),
     wilson: iag.map(x => A.wilson(x, nI)), wilsonRound: iag.flatMap(x => A.wilson(x, nI).map(v => +(100 * v).toFixed(1))) };
   // Étape A2 : quantiles de la loi F (IC de Feldt de l'alpha de Cronbach)
   R.acad.fq = [[0.975, 4, 20], [0.025, 4, 20], [0.95, 1, 10], [0.5, 3, 7], [0.99, 10, 1000], [0.025, 483, 2415], [0.975, 149, 1043]].map(([p, a, b]) => ctx.fQuant(p, a, b));
@@ -84,6 +84,11 @@ const I = A.ineq([40, 33, 27, 20, 12].map((v, k) => ({ Value: v, CharacteristicO
   const ctN = LV.map(l => ind.filter((v, i) => niv[i] === l && (v === 'Oui' || v === 'Non')).length), ctX = LV.map(l => ind.filter((v, i) => niv[i] === l && v === 'Oui').length);
   const ca1 = ctx.cochranArmitage(ctX, ctN), ca2 = ctx.cochranArmitage([15, 10, 8, 4, 2], [40, 42, 39, 41, 38]), ca3 = ctx.cochranArmitage([3, 5, 9], [30, 31, 29], [0, 1, 3]);
   R.b3d = { trend: [ca1.stat, ca1.p, ca2.stat, ca2.p, ca3.stat, ca3.p] };
+  // Étape B4a : tau-b de Kendall (âge × parité ; niveau d'instruction × satisfaction, deux échelles ordinales ; une série sans ex aequo) et différence de proportions de Newcombe
+  const par = raw('parite').map(num), kA = pair(age, par), sat = raw('satisfaction'), kO = niv.map((v, i) => [LV.indexOf(v) + 1, SAT.indexOf(sat[i]) + 1]).filter(([a, b]) => a > 0 && b > 0);
+  const kt = (a, b) => { const k = ctx.kendallTauB(a, b); return [k.tau, k.z, k.p]; }, nc = (a, b, c, d) => { const q = ctx.newcombeDiff(a, b, c, d); return [q.d, q.lo, q.hi]; };
+  R.b4a = { kendall: [kt(kA.map(q => q[0]), kA.map(q => q[1])), kt(kO.map(q => q[0]), kO.map(q => q[1])), kt([1.2, 3.4, 2.2, 5.1, 4.4, 0.3, 6.6, 7.1, 2.9, 8.4], [2, 1, 4, 3, 6, 5, 8, 7, 10, 9])],
+    newcombe: [nc(56, 70, 48, 80), nc(5, 40, 0, 35), nc(12, 30, 20, 25), nc(9, 10, 10, 10)] };
   // Étape B2a : Poisson à variance robuste (HC0), unité lisible des variables continues
   vm.runInContext(cut(fs.readFileSync(path.join(SRC, 'p30_multivarie.js'), 'utf8'), 'function acadUnitAuto', 'function acadUnit(') + ';this.U={acadUnitAuto}', ctx);
   const ok = ces.slice(1).map((_, i) => i).filter(i => ind[i] && Number.isFinite(age[i]) && niv[i] && raw('uterus_cicatriciel')[i]), ucic = raw('uterus_cicatriciel');

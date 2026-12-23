@@ -85,7 +85,11 @@ sw <- t(sapply(S, function(x) { r <- shapiro.test(x); c(r$statistic, r$p.value) 
 test("Shapiro-Wilk : W (n = 3 à 484, 12 séries)", sw[, 1], J$acad$sw[, 1], 1e-6)
 test("Shapiro-Wilk : valeur p (n = 3 à 484)", sw[, 2], J$acad$sw[, 2], 1e-6)
 test("Nombre de classes de Freedman-Diaconis (nclass.FD)", sapply(S, nclass.FD), J$acad$fd, 1e-9)
-test("Coefficient d'asymétrie", sapply(S, function(x) mean(((x - mean(x)) / sd(x))^3)), J$acad$skew, 1e-9)
+# Étape B4a : asymétrie G1 et aplatissement G2 corrigés pour l'échantillon (type 2 de e1071, comme SPSS et Excel ; Joanes et Gill, 1998)
+test("Coefficient d'asymétrie G1 (e1071::skewness, type 2)", sapply(S, function(x) e1071::skewness(x, type = 2)), J$acad$skew, 1e-9)
+K4 <- sapply(S, length) >= 4; G2r <- function(x) { n <- length(x); m <- mean(x); m2 <- mean((x - m)^2); ((n + 1) * (mean((x - m)^4) / m2^2 - 3) + 6) * (n - 1) / ((n - 2) * (n - 3)) }
+test("Coefficient d'aplatissement G2 (formule recodée)", sapply(S[K4], G2r), J$acad$kurt[K4], 1e-9)
+test("Coefficient d'aplatissement G2 (e1071::kurtosis, type 2)", sapply(S[K4], function(x) e1071::kurtosis(x, type = 2)), J$acad$kurt[K4], 1e-9)
 iag <- c(7, 65, 81, 14); wl <- t(sapply(iag, function(x) prop.test(x, sum(iag), correct = FALSE)$conf.int))
 test("IC 95 % de Wilson (prop.test sans correction)", wl, J$acad$wilson, 1e-9)
 test("IC de Wilson arrondis = valeurs du cahier des charges", c(2.0, 8.4, 31.9, 46.5, 41.0, 56.0, 5.1, 13.6), J$acad$wilsonRound, 1e-9)
@@ -119,6 +123,15 @@ ow <- oneway.test(y ~ g, da, var.equal = FALSE); test("ANOVA de Welch (oneway.te
 # Étape B3d : test de tendance de Cochran-Armitage (prop.trend.test) ; effectifs recomptés dans R à partir des données
 tb <- table(niv, ind); t1 <- prop.trend.test(tb[, "Oui"], rowSums(tb)); t2 <- prop.trend.test(c(15, 10, 8, 4, 2), c(40, 42, 39, 41, 38)); t3 <- prop.trend.test(c(3, 5, 9), c(30, 31, 29), score = c(0, 1, 3))
 test("Test de tendance de Cochran-Armitage (prop.trend.test) : χ² et p", unname(c(t1$statistic, t1$p.value, t2$statistic, t2$p.value, t3$statistic, t3$p.value)), J$b3d$trend, 1e-9)
+# Étape B4a : tau-b de Kendall (cor.test, exact = FALSE) et différence de proportions avec l'IC de Newcombe (méthode 10, recodée à partir de prop.test)
+SAT <- c("Pas du tout satisfaite", "Peu satisfaite", "Moyennement satisfaite", "Satisfaite", "Très satisfaite"); K <- J$b4a$kendall
+kc <- function(x, y) { ok <- !is.na(x) & !is.na(y); r <- suppressWarnings(cor.test(x[ok], y[ok], method = "kendall", exact = FALSE)); c(r$estimate, r$statistic, r$p.value) }
+test("Tau-b de Kendall : âge × parité (ex aequo)", kc(ce$age, ce$parite), K[1, ], 1e-9)
+test("Tau-b de Kendall : deux échelles ordinales", kc(as.integer(niv), as.integer(factor(ce$satisfaction, SAT))), K[2, ], 1e-9)
+test("Tau-b de Kendall : série sans ex aequo", kc(c(1.2, 3.4, 2.2, 5.1, 4.4, 0.3, 6.6, 7.1, 2.9, 8.4), c(2, 1, 4, 3, 6, 5, 8, 7, 10, 9)), K[3, ], 1e-9)
+ncR <- function(x1, n1, x2, n2) { a <- suppressWarnings(prop.test(x1, n1, correct = FALSE)$conf.int); b <- suppressWarnings(prop.test(x2, n2, correct = FALSE)$conf.int); p1 <- x1 / n1; p2 <- x2 / n2; d <- p1 - p2
+  c(d, d - sqrt((p1 - a[1])^2 + (b[2] - p2)^2), d + sqrt((a[2] - p1)^2 + (p2 - b[1])^2)) }
+test("Différence de proportions et IC 95 % de Newcombe (4 cas, dont des cases nulles)", rbind(ncR(56, 70, 48, 80), ncR(5, 40, 0, 35), ncR(12, 30, 20, 25), ncR(9, 10, 10, 10)), J$b4a$newcombe, 1e-9)
 gh <- c(); for (i in 1:3) for (j in (i + 1):4) { x <- da$y[da$g == LV[i]]; y <- da$y[da$g == LV[j]]; vi <- var(x) / length(x); vj <- var(y) / length(y)
   q <- abs(mean(x) - mean(y)) / sqrt((vi + vj) / 2); df <- (vi + vj)^2 / (vi^2 / (length(x) - 1) + vj^2 / (length(y) - 1)); gh <- c(gh, ptukey(q, 4, df, lower.tail = FALSE)) }
 test("Games-Howell : p des 6 comparaisons", gh, B$gh, 1e-7)
