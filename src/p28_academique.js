@@ -236,9 +236,11 @@ function acadDescMethods(P, svy) { const out = [];
   if (P.has('scale')) out.push(L('La cohérence interne de chaque échelle a été mesurée par l\'alpha de Cronbach (Cronbach, 1951), avec son intervalle de confiance à 95 % (Feldt et al., 1987), la corrélation item-reste corrigée et l\'alpha obtenu en retirant chaque item ; les réponses ont été codées de 1 à k selon l\'ordre de l\'échelle et le score est la moyenne des items, après inversion des items formulés en sens contraire.', 'The internal consistency of each scale was measured by Cronbach\'s alpha (Cronbach, 1951), with its 95% confidence interval (Feldt et al., 1987), the corrected item-rest correlation and the alpha obtained when each item is removed; answers were coded 1 to k in scale order and the score is the mean of the items, after reversing reverse-worded items.'));
   return out; }
 const acadTodo = t => `<span class="acTodo">[${t}]</span>`;
+// Phrase « Logiciels » (commune au rapport d'enquête et aux outils au format académique)
+function acadSoftTxt() { const fr = aFr(), yr = String(CONFIG.date || '').slice(0, 4);
+  return fr ? `Les calculs ont été réalisés avec PaluAlerte ${CONFIG.version} (Maomou, ${yr} ; doi : ${CONFIG.doi}), outil libre dont les procédures statistiques sont vérifiées contre le logiciel R.` : `Computations were performed with PaluAlerte ${CONFIG.version} (Maomou, ${yr}; doi: ${CONFIG.doi}), an open tool whose statistical procedures are checked against R.`; }
 function acadMethodsSection(o) { // o : { nat, design, pop: [phrases], dict: () => tableau, analysis: () => [phrases] }
-  const fr = aFr(), yr = String(CONFIG.date || '').slice(0, 4);
-  const soft = fr ? `Les calculs ont été réalisés avec PaluAlerte ${CONFIG.version} (Maomou, ${yr} ; doi : ${CONFIG.doi}), outil libre dont les procédures statistiques sont vérifiées contre le logiciel R.` : `Computations were performed with PaluAlerte ${CONFIG.version} (Maomou, ${yr}; doi: ${CONFIG.doi}), an open tool whose statistical procedures are checked against R.`;
+  const fr = aFr(), soft = acadSoftTxt();
   const eth = acadTodo(L('À compléter par l\'auteur : avis du comité d\'éthique (nom, numéro, date), autorisations obtenues, consentement des participants, anonymisation des données.', 'To be completed by the author: ethics committee approval (name, number, date), permissions, participant consent, data anonymisation.'));
   return { title: ['memoire', 'these'].includes(o.nat) ? L('Méthodologie', 'Methodology') : L('Méthodes', 'Methods'), role: 'methods', blocks: [], _src: [
     { h: L('Type d\'étude', 'Study design') }, { p: o.design }, { h: L('Population et échantillon', 'Population and sample') }, { pf: () => o.pop.map(x => typeof x === 'function' ? x() : x).filter(Boolean).join(' ') },

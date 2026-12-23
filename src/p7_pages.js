@@ -128,6 +128,8 @@ const REFS = [
  'McCullagh P. Regression models for ordinal data. J R Stat Soc Series B Stat Methodol. 1980;42(2):109-127.',
  'Brant R. Assessing proportionality in the proportional odds model for ordinal logistic regression. Biometrics. 1990;46(4):1171-1178.',
  'Hoenig JM, Heisey DM. The abuse of power: the pervasive fallacy of power calculations for data analysis. Am Stat. 2001;55(1):19-24.',
+ // 4.4, étape B3c-1 : calculateurs au format académique (vérifiée sur Crossref, décembre 2026)
+ 'Woolf B. On estimating the relation between blood group and disease. Ann Hum Genet. 1955;19(4):251-253.',
 ];
 function renderMethods() {
   const fr = LANG === 'fr';
