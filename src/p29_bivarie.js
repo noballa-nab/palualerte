@@ -6,7 +6,7 @@
      (phrase de résultats au style article avec les libellés, tableau détaillé, figure) ; tests et tailles d'effet vérifiés contre R.
    Les calculs sont faits une seule fois (acadBivStats) ; le texte, qui dépend des libellés modifiables, est recomposé à chaque affichage. */
 
-Object.assign(REFKEY, { games: 'Games PA', dunn: 'Dunn OJ', holm: 'Holm S', ffh: 'Freeman GH', welch51: 'Welch BL. On the comparison', smithson: 'Smithson M', tomczak: 'Tomczak M' });
+Object.assign(REFKEY, { games: 'Games PA', dunn: 'Dunn OJ', holm: 'Holm S', ffh: 'Freeman GH', welch51: 'Welch BL. On the comparison', smithson: 'Smithson M', tomczak: 'Tomczak M', cochran54: 'Cochran WG', armitage: 'Armitage P', hedges: 'Hedges LV' });
 
 /* ===== Ordre des modalités et modalité de référence ===== */
 const B_NEG = /^(0|non|no|false|faux|absent|absente|negatif|negative|négatif|négative|non cité|not cited)$/i;
@@ -85,6 +85,8 @@ function acadBivStats(o) { // o : { Y, yv, yType ('bin' | 'num'), ev, Xs, S: { w
       if (bin) { r.rows = lv.map(l => { const il = ids2.filter(i => at(i) === l), ev = il.filter(i => yv[i] === 1).length, n = il.length;
           let p = ev / n, lo, hi; if (S) { const sp = svyProp(il.map(i => yv[i]), il.map(W), S.cl ? il.map(i => S.cl[i]) : null, S.st ? il.map(i => S.st[i]) : null); p = sp.p; lo = sp.lo; hi = sp.hi; } else [lo, hi] = wilson(ev, n);
           return { l, n, ev, non: n - ev, p, lo, hi }; });
+        // Variable ordonnée de plus de deux modalités (échelle, quintiles…) : test de tendance de Cochran-Armitage, scores 1, 2, 3…
+        if (!S && lv.length >= 3 && acadOrd(c)) { r.trend = cochranArmitage(r.rows.map(q => q.ev), r.rows.map(q => q.n)); procs.add('trend'); refs.add('cochran54'); refs.add('armitage'); }
         const tab = r.rows.map(q => [q.ev, q.non]), f = fit(ids2.map(i => [1].concat(lv.slice(1).map(l => at(i) === l ? 1 : 0))), ids2.map(i => yv[i]), ids2, 'binomial'), q = qOf(f);
         r.rows.forEach((q0, k) => { if (!k) { q0.ref = true; return; } const ref = r.rows[0], sep = !q0.ev || !q0.non || !ref.ev || !ref.non;
           q0.or = sep ? NaN : Math.exp(f.beta[k]); q0.orLo = sep ? NaN : Math.exp(f.beta[k] - q * f.se[k]); q0.orHi = sep ? NaN : Math.exp(f.beta[k] + q * f.se[k]); q0.sep = sep; });
@@ -100,7 +102,7 @@ function acadBivStats(o) { // o : { Y, yv, yType ('bin' | 'num'), ev, Xs, S: { w
         if (gs.some(g => g.length < 2)) return res.push(Object.assign(r, { np: ySkew, test: { name: 'none', p: NaN } }));
         const dn = npDec(gs, lv, ySk); r.np = dn.np; r.why = Object.assign({ k: lv.length === 2 ? 'g2' : 'g3' }, dn);
         if (S) { const f = fit(ids2.map(i => [1].concat(lv.slice(1).map(l => at(i) === l ? 1 : 0))), ids2.map(i => yv[i]), ids2, 'gaussian'), w = waldTest(f, lv.slice(1).map((_, k) => k + 1)); r.test = { name: 'wald', stat: w.stat, df: w.df1 || w.df, df2: w.df2, p: w.p }; procs.add('svy'); refs.add('lumley'); }
-        else if (lv.length === 2 && !r.np) { const t = welchT(gs[1], gs[0]), d = cohenD(gs[1], gs[0]); r.test = { name: 't', stat: t.stat, df: t.df, p: t.p }; r.eff = { name: 'd', v: d.d, lo: d.lo, hi: d.hi }; procs.add('t'); refs.add('welch'); refs.add('cohen'); }
+        else if (lv.length === 2 && !r.np) { const t = welchT(gs[1], gs[0]), d = cohenD(gs[1], gs[0]); r.test = { name: 't', stat: t.stat, df: t.df, p: t.p }; r.eff = { name: 'd', v: d.d, lo: d.lo, hi: d.hi }; procs.add('t'); refs.add('welch'); refs.add('cohen'); refs.add('hedges'); }
         else if (lv.length === 2) { const m = mwR(gs[1], gs[0]); r.test = { name: 'mw', stat: m.stat, p: m.p }; r.eff = { name: 'r', v: m.r }; procs.add('mw'); refs.add('mw'); refs.add('tomczak'); }
         else if (!r.np) { const a = welchAnova(gs); // ANOVA de Welch par défaut (ne suppose pas l'égalité des variances)
           r.test = { name: 'welchA', stat: a.stat, df: a.df1, df2: a.df2, p: a.p }; r.eff = { name: 'eta2', v: eta2(gs) }; procs.add('welchA'); refs.add('welch51');
@@ -114,7 +116,7 @@ function acadBivStats(o) { // o : { Y, yv, yType ('bin' | 'num'), ev, Xs, S: { w
         if (S) { r.test = { name: 'wald', p: f.pval[1] }; procs.add('svy'); refs.add('lumley'); }
         else if (g1.length < 2 || g0.length < 2) r.test = { name: 'none', p: NaN };
         else { const dn = npDec([g1, g0], [o.evLab(), o.nonLab()], xSk); r.np = dn.np; r.why = Object.assign({ k: 'g2', grp: true }, dn);
-          if (!dn.np) { const t = welchT(g1, g0), d = cohenD(g1, g0); r.test = { name: 't', stat: t.stat, df: t.df, p: t.p }; r.eff = { name: 'd', v: d.d, lo: d.lo, hi: d.hi }; procs.add('t'); refs.add('welch'); refs.add('cohen'); }
+          if (!dn.np) { const t = welchT(g1, g0), d = cohenD(g1, g0); r.test = { name: 't', stat: t.stat, df: t.df, p: t.p }; r.eff = { name: 'd', v: d.d, lo: d.lo, hi: d.hi }; procs.add('t'); refs.add('welch'); refs.add('cohen'); refs.add('hedges'); }
           else { const m = mwR(g1, g0); r.test = { name: 'mw', stat: m.stat, p: m.p }; r.eff = { name: 'r', v: m.r }; procs.add('mw'); refs.add('mw'); refs.add('tomczak'); } } }
       else { const y = ids.map(i => yv[i]), xOrd = bOrdinal(x); r.y = y; r.why = { k: 'cor', xSk, ySk, xOrd, yOrd };
         if (S) { const f = fit(ids.map(i => [1, numv(c.raw[i])]), y, ids, 'gaussian'); r.test = { name: 'wald', p: f.pval[1] }; procs.add('svy'); refs.add('lumley'); }
@@ -127,7 +129,8 @@ function acadBivStats(o) { // o : { Y, yv, yType ('bin' | 'num'), ev, Xs, S: { w
 /* ===== Texte (recomposé à chaque affichage : libellés modifiables) ===== */
 // OR brut d'une variable continue, exprimé pour l'unité lisible choisie (p30_multivarie.js)
 const bORu = r => { const u = typeof acadUnit === 'function' ? acadUnit(r.c, r.x) : 1, sep = !(r.sb < 8); return { u, txt: sep ? L('non estimable', 'not estimable') : bOR(Math.exp(u * r.b), Math.exp(u * (r.b - r.q * r.sb)), Math.exp(u * (r.b + r.q * r.sb))) + ' ' + (typeof acadUnitTxt === 'function' ? acadUnitTxt(u) : L('par unité', 'per unit')) }; };
-const bQ = s => aQ(esc(s)), bF = (x, d) => Number.isFinite(x) ? fmt(x, d) : '–', bCI = (lo, hi, d = 2) => `${bF(lo, d)}–${bF(hi, d)}`;
+// Nombres : signe moins typographique ; intervalle à borne négative écrit « a à b » (le tiret serait ambigu)
+const bQ = s => aQ(esc(s)), bF = (x, d) => Number.isFinite(x) ? fmt(x, d).replace(/^-(?=\d)/, '−') : '–', bCI = (lo, hi, d = 2) => lo < 0 || hi < 0 ? `${bF(lo, d)} ${L('à', 'to')} ${bF(hi, d)}` : `${bF(lo, d)}–${bF(hi, d)}`;
 function bStatTxt(t) { const fr = aFr(), sc = aSemi();
   switch (t.name) {
     case 'chi2': return `χ²(${t.df}) = ${bF(t.stat, 1)}${sc}${aP(t.p)}`;
@@ -140,8 +143,14 @@ function bStatTxt(t) { const fr = aFr(), sc = aSemi();
     case 'kw': return `H(${t.df}) = ${bF(t.stat, 2)}${sc}${aP(t.p)}`;
     case 'pearson': return aP(t.p); case 'spearman': return aP(t.p);
     default: return aP(t.p); } }
-function bEffTxt(e, withCI) { if (!e) return ''; const ci = withCI && Number.isFinite(e.lo) ? `${aSemi()}${L('IC 95 %', '95% CI')} : ${bCI(e.lo, e.hi)}`.replace(' : ', aFr() ? ' : ' : ': ') : '';
-  return { V: `V = ${bF(e.v, 2)}`, d: `d = ${bF(e.v, 2)}`, r: `r = ${bF(e.v, 2)}`, eta2: `η² = ${bF(e.v, 3)}`, eps2: `ε² = ${bF(e.v, 3)}`, rP: `r = ${bF(e.v, 2)}`, rho: `ρ = ${bF(e.v, 2)}` }[e.name] + ci; }
+// d de Cohen : valeur absolue (IC retourné de même), le sens étant donné en clair (sense : « valeurs plus élevées … »)
+function bEffTxt(e, withCI, sense) { if (!e) return ''; const neg = e.name === 'd' && e.v < 0, v = neg ? -e.v : e.v, lo = neg ? -e.hi : e.lo, hi = neg ? -e.lo : e.hi;
+  const ci = withCI && Number.isFinite(lo) ? `${aSemi()}${L('IC 95 % : ', '95% CI: ')}${bCI(lo, hi)}` : '';
+  return { V: `V = ${bF(v, 2)}`, d: `d = ${bF(v, 2)}`, r: `r = ${bF(v, 2)}`, eta2: `η² = ${bF(v, 3)}`, eps2: `ε² = ${bF(v, 3)}`, rP: `r = ${bF(v, 2)}`, rho: `ρ = ${bF(v, 2)}` }[e.name] + ci + (sense ? aSemi() + sense : ''); }
+// Sens d'un d de Cohen : groupe aux valeurs les plus élevées (o : libellés de la variable dépendante)
+const bDir = (r, o) => { const e = r.eff; if (!e || e.name !== 'd' || !Number.isFinite(e.v) || !o) return '';
+  if (r.kind === 'cat') { const g = e.v >= 0 ? r.groups[1] : r.groups[0], x = `${bQ(acadLab(r.c))} = ${bQ(bVal(r.c, g.l))}`; return L(`valeurs plus élevées en cas de ${x}`, `higher values when ${x}`); }
+  const g = bQ(`${o.yLab()} = ${e.v >= 0 ? o.evLab() : o.nonLab()}`); return L(`valeurs plus élevées dans le groupe ${g}`, `higher values in the ${g} group`); };
 const bOR = (or, lo, hi) => Number.isFinite(or) ? `${bF(or, 2)} (${bCI(lo, hi)})` : L('non estimable', 'not estimable');
 const bCen = (d, np, dk) => np ? `${bF(d.median, dk)} [${bF(d.q1, dk)}–${bF(d.q3, dk)}]` : `${bF(d.mean, dk)} ± ${bF(d.sd, dk)}`;
 const bCenWord = (np, a, b, dk, da, db) => np ? L(`médiane ${bF(da.median, dk)} contre ${bF(db.median, dk)}`, `median ${bF(da.median, dk)} vs ${bF(db.median, dk)}`) : L(`moyenne ${bF(da.mean, dk)} contre ${bF(db.mean, dk)}`, `mean ${bF(da.mean, dk)} vs ${bF(db.mean, dk)}`);
@@ -163,7 +172,7 @@ function acadBivPoints(B, o) { const fr = aFr(), bin = B.bin, Y = o.Y, yLab = o.
   // 1. Tableau de synthèse
   const rows = [];
   done.forEach(r => { const xl = esc(acadLab(r.c)), sup = r.test.name ? ` <sup>${{ chi2: 'a', fisher: 'b', ffh: 'c', wald: 'd', t: 'e', mw: 'f', anova: 'g', welchA: 'h', kw: 'i', pearson: 'j', spearman: 'k' }[r.test.name] || ''}</sup>` : '';
-    if (r.kind === 'cat') { rows.push([`<b>${xl}</b>`, '', '', '', aP(r.test.p).replace(/^p [=<>] ?/, m => m.includes('<') ? '< ' : '') + sup, bin ? '' : (r.eff ? bEffTxt(r.eff) : '')].slice(0, bin ? 6 : 5));
+    if (r.kind === 'cat') { rows.push([`<b>${xl}</b>`, '', '', '', aP(r.test.p).replace(/^p [=<>] ?/, m => m.includes('<') ? '< ' : '') + sup, bin ? '' : (r.eff ? bEffTxt(r.eff, false, bDir(r, o)) : '')].slice(0, bin ? 6 : 5));
       if (bin) r.rows.forEach(q => rows.push(['&nbsp;&nbsp;' + esc(bVal(r.c, q.l)), fmt(q.n, 0), `${fmt(q.ev, 0)} (${bF(100 * q.p, 1)})`, `${fmt(q.non, 0)} (${bF(100 * (1 - q.p), 1)})`, '', q.ref ? L('1 (réf.)', '1 (ref.)') : bOR(q.or, q.orLo, q.orHi)]));
       else r.groups.forEach(g => rows.push(['&nbsp;&nbsp;' + esc(bVal(r.c, g.l)), fmt(g.d.n, 0), bCen(g.d, B.ySkew, o.yDk), '', ''])); }
     else if (bin) rows.push([`<b>${xl}</b>, ${r.np ? L('médiane [EIQ]', 'median [IQR]') : L('moyenne ± ET', 'mean ± SD')}`, fmt(r.n, 0), bCen(r.g1, r.np, r.dk), bCen(r.g0, r.np, r.dk), aP(r.test.p).replace(/^p [=<>] ?/, m => m.includes('<') ? '< ' : '') + sup, bORu(r).txt]);
@@ -183,7 +192,7 @@ function acadBivPoints(B, o) { const fr = aFr(), bin = B.bin, Y = o.Y, yLab = o.
   pts.push(acadPoint({ id: 'eb:synthese', titre: L(`Facteurs associés à ${bQ(bin ? ev : yLab)} en analyse bivariée`, `Factors associated with ${bQ(bin ? ev : yLab)} in bivariate analysis`), level: 3, resultats: [r0], prudence: multi, def: 'table',
     table: { caption: L(`Caractéristiques de l'échantillon selon ${bQ(bin ? yLab : yLab)} et rapports de cotes bruts`, `Sample characteristics by ${bQ(yLab)} and crude odds ratios`).replace(bin ? '' : L(' et rapports de cotes bruts', ' and crude odds ratios'), '') + ` (n = ${fmt(B.n, 0)})`, head, rows, note } }));
   // 2. Un point par variable
-  done.forEach(r => { const c = r.c, xl = acadLab(c), id = 'ebf_' + norm(c.key).slice(0, 40), t = r.test, s = t.p < 0.05, st = bStatTxt(t), ef = r.eff ? sc + bEffTxt(r.eff) : '', vl = l => bVal(c, l); let txt = '', table = null, fig = null;
+  done.forEach(r => { const c = r.c, xl = acadLab(c), id = 'ebf_' + norm(c.key).slice(0, 40), t = r.test, s = t.p < 0.05, st = bStatTxt(t), ef = r.eff ? sc + bEffTxt(r.eff, ['V', 'd'].includes(r.eff.name), s ? '' : bDir(r, o)) : '', vl = l => bVal(c, l); let txt = '', table = null, fig = null;
     if (r.kind === 'cat' && bin) { const R = r.rows, hi = R.reduce((a, q) => q.p > a.p ? q : a, R[0]), lo = R.reduce((a, q) => q.p < a.p ? q : a, R[0]);
       // Deux modalités : la modalité exposée (la seconde) est décrite par rapport à la référence (la première), comme l'OR
       const ex = R[1], rf = R[0], exL = `${bQ(xl)} = ${bQ(vl(ex.l))}`;
@@ -192,9 +201,12 @@ function acadBivPoints(B, o) { const fr = aFr(), bin = B.bin, Y = o.Y, yLab = o.
       else if (s) txt = fr ? `La proportion de ${bQ(ev)} variait selon ${bQ(xl)} (${st}${ef}), de ${aPc(lo.p)} pour ${bQ(vl(lo.l))} à ${aPc(hi.p)} pour ${bQ(vl(hi.l))}.` : `The proportion of ${bQ(ev)} varied by ${bQ(xl)} (${st}${ef}), from ${aPc(lo.p)} for ${bQ(vl(lo.l))} to ${aPc(hi.p)} for ${bQ(vl(hi.l))}.`;
       else txt = fr ? `La proportion de ${bQ(ev)} ne différait pas de façon significative selon ${bQ(xl)} (de ${aPc(lo.p)} à ${aPc(hi.p)}${sc}${st}${ef}).` : `The proportion of ${bQ(ev)} did not differ significantly by ${bQ(xl)} (from ${aPc(lo.p)} to ${aPc(hi.p)}${sc}${st}${ef}).`;
       const orS = R.filter(q => !q.ref && q.sep).map(q => bQ(vl(q.l))); if (orS.length) txt += ' ' + L(`Rapport de cotes non estimable pour ${orS.join(', ')} (aucun événement ou aucun non-événement dans la modalité ou dans la référence).`, `Odds ratio not estimable for ${orS.join(', ')} (no event or no non-event in the category or the reference).`);
+      if (r.trend && Number.isFinite(r.trend.p)) { const tq = `χ²(1) = ${bF(r.trend.stat, 2)}${sc}${aP(r.trend.p)}`, up = r.trend.dir > 0, a0 = bQ(vl(R[0].l)), a1 = bQ(vl(R[R.length - 1].l));
+        txt += ' ' + (r.trend.p < 0.05 ? L(`Le test de tendance de Cochran-Armitage montrait une ${up ? 'augmentation' : 'diminution'} régulière de cette proportion de ${a0} à ${a1} (${tq}).`, `The Cochran-Armitage trend test showed a steady ${up ? 'increase' : 'decrease'} in this proportion from ${a0} to ${a1} (${tq}).`)
+          : L(`Le test de tendance de Cochran-Armitage ne mettait pas en évidence d'évolution régulière de cette proportion de ${a0} à ${a1} (${tq}).`, `The Cochran-Armitage trend test showed no steady change in this proportion from ${a0} to ${a1} (${tq}).`)); }
       table = { caption: L(`Proportion de ${bQ(ev)} selon ${bQ(xl)}`, `Proportion of ${bQ(ev)} by ${bQ(xl)}`), head: [esc(xl), 'n', L('Événements', 'Events'), `% (${L('IC 95 %', '95% CI')})`, L('OR brut (IC 95 %)', 'Crude OR (95% CI)')],
         rows: R.map(q => [esc(vl(q.l)), fmt(q.n, 0), fmt(q.ev, 0), `${bF(100 * q.p, 1)} (${aCI(q.lo, q.hi)})`, q.ref ? L('1 (réf.)', '1 (ref.)') : bOR(q.or, q.orLo, q.orHi)]),
-        note: [st.replace(/^./, m => m.toUpperCase()) + (r.eff ? `${sc}${bEffTxt(r.eff, true)}` : '') + '.', o.S ? L('% et IC pondérés.', 'Weighted % and CI.') : L('IC 95 % de Wilson.', 'Wilson 95% CI.')].join(' ') };
+        note: [st.replace(/^./, m => m.toUpperCase()) + (r.eff ? `${sc}${bEffTxt(r.eff, true, bDir(r, o))}` : '') + '.', r.trend && Number.isFinite(r.trend.p) ? L(`Tendance de Cochran-Armitage (scores 1 à ${R.length}, dans l'ordre des modalités) : χ²(1) = ${bF(r.trend.stat, 2)}${sc}${aP(r.trend.p)}.`, `Cochran-Armitage trend (scores 1 to ${R.length}, in category order): χ²(1) = ${bF(r.trend.stat, 2)}${sc}${aP(r.trend.p)}.`) : '', o.S ? L('% et IC pondérés.', 'Weighted % and CI.') : L('IC 95 % de Wilson.', 'Wilson 95% CI.')].filter(Boolean).join(' ') };
       const fr2 = R.map(q => ({ lab: `${vl(q.l)} (n = ${fmt(q.n, 0)})`, p: q.p, lo: q.lo, hi: q.hi }));
       fig = { id, caption: L(`Proportion de ${bQ(ev)} selon ${bQ(xl)} et IC 95 %`, `Proportion of ${bQ(ev)} by ${bQ(xl)} with 95% CI`), html: acadFigBox(id, 260), make: () => acadPropFig(id, fr2, `% ${ev}`) }; }
     else if (r.kind === 'cat') { const G = r.groups, dk = o.yDk, hi = G.reduce((a, g) => (r.np ? g.d.median > a.d.median : g.d.mean > a.d.mean) ? g : a, G[0]), lo = G.reduce((a, g) => (r.np ? g.d.median < a.d.median : g.d.mean < a.d.mean) ? g : a, G[0]);
@@ -210,14 +222,14 @@ function acadBivPoints(B, o) { const fr = aFr(), bin = B.bin, Y = o.Y, yLab = o.
             : L(`Aucune comparaison deux à deux (${meth}) n'était significative.`, `No pairwise comparison (${meth}) was significant.`)); } }
       if (G.length === 2 && ACAD.boot && !o.S && t.name === 'mw') txt += ' ' + bBootTxt(bBootDiff(c.key, G[1].v, G[0].v), vl(G[1].l), vl(G[0].l), dk);
       table = { caption: L(`${bQ(yLab)} selon ${bQ(xl)}`, `${bQ(yLab)} by ${bQ(xl)}`), head: [esc(xl), 'n', L('Moyenne ± ET', 'Mean ± SD'), L('Médiane [EIQ]', 'Median [IQR]')], rows: G.map(g => [esc(vl(g.l)), fmt(g.d.n, 0), bCen(g.d, false, dk), bCen(g.d, true, dk)]),
-        note: st.replace(/^./, m => m.toUpperCase()) + (r.eff ? `${sc}${bEffTxt(r.eff, true)}` : '') + '.' };
+        note: st.replace(/^./, m => m.toUpperCase()) + (r.eff ? `${sc}${bEffTxt(r.eff, true, bDir(r, o))}` : '') + '.' };
       const gg = G.map(g => ({ l: vl(g.l), v: g.v })); fig = { id, caption: L(`${bQ(yLab)} selon ${bQ(xl)} (boîtes à moustaches)`, `${bQ(yLab)} by ${bQ(xl)} (box plots)`), html: acadFigBox(id, 280), make: () => boxChart(id, gg, yLab) }; }
     else if (bin) { const hiG = (r.np ? r.g1.median >= r.g0.median : r.g1.mean >= r.g0.mean), a = hiG ? r.g1 : r.g0, b = hiG ? r.g0 : r.g1, ga = hiG ? ev : `${yLab} = ${nonLab}`, gb = hiG ? `${yLab} = ${nonLab}` : ev, cw = bCenWord(r.np, null, null, r.dk, a, b);
       txt = s ? (fr ? `Les valeurs de ${bQ(xl)} étaient plus élevées dans le groupe ${bQ(ga)} que dans le groupe ${bQ(gb)} (${cw}${sc}${st}${ef}).` : `Values of ${bQ(xl)} were higher in the ${bQ(ga)} group than in the ${bQ(gb)} group (${cw}${sc}${st}${ef}).`)
         : (fr ? `Les valeurs de ${bQ(xl)} ne différaient pas de façon significative entre les groupes ${bQ(ev)} et ${bQ(`${yLab} = ${nonLab}`)} (${bCenWord(r.np, null, null, r.dk, r.g1, r.g0)}${sc}${st}${ef}).` : `Values of ${bQ(xl)} did not differ significantly between the ${bQ(ev)} and ${bQ(`${yLab} = ${nonLab}`)} groups (${bCenWord(r.np, null, null, r.dk, r.g1, r.g0)}${sc}${st}${ef}).`);
       if (ACAD.boot && !o.S && t.name === 'mw') txt += ' ' + bBootTxt(bBootDiff(c.key, r.v1, r.v0), ev, `${yLab} = ${nonLab}`, r.dk);
       table = { caption: L(`${bQ(xl)} selon ${bQ(yLab)}`, `${bQ(xl)} by ${bQ(yLab)}`), head: [L('Groupe', 'Group'), 'n', L('Moyenne ± ET', 'Mean ± SD'), L('Médiane [EIQ]', 'Median [IQR]')], rows: [[esc(ev), fmt(r.g1.n, 0), bCen(r.g1, false, r.dk), bCen(r.g1, true, r.dk)], [esc(`${yLab} = ${nonLab}`), fmt(r.g0.n, 0), bCen(r.g0, false, r.dk), bCen(r.g0, true, r.dk)]],
-        note: st.replace(/^./, m => m.toUpperCase()) + (r.eff ? `${sc}${bEffTxt(r.eff, true)}` : '') + `. ${L('OR brut', 'Crude OR')} : ${bORu(r).txt}.` };
+        note: st.replace(/^./, m => m.toUpperCase()) + (r.eff ? `${sc}${bEffTxt(r.eff, true, bDir(r, o))}` : '') + `. ${L('OR brut', 'Crude OR')} : ${bORu(r).txt}.` };
       const gg = [{ l: evLab, v: r.v1 }, { l: nonLab, v: r.v0 }]; fig = { id, caption: L(`${bQ(xl)} selon ${bQ(yLab)} (boîtes à moustaches)`, `${bQ(xl)} by ${bQ(yLab)} (box plots)`), html: acadFigBox(id, 280), make: () => boxChart(id, gg, xl) }; }
     else { const e = r.eff, pos = e && e.v > 0, w = e ? bEffTxt(e, e.name === 'rP') : '';
       txt = s ? (fr ? `${bQ(xl)} et ${bQ(yLab)} étaient corrélés ${pos ? 'positivement' : 'négativement'} (${w}${sc}${st}).` : `${bQ(xl)} and ${bQ(yLab)} were ${pos ? 'positively' : 'negatively'} correlated (${w}${sc}${st}).`)
@@ -235,8 +247,9 @@ function acadBivMethods(P) { const out = [], fr = aFr();
   if (P.has('chi2') || P.has('fisher') || P.has('ffh')) { const ex = [P.has('fisher') ? L('test exact de Fisher pour un tableau 2 × 2 dont un effectif attendu était inférieur à 5', 'Fisher\'s exact test for a 2 × 2 table with an expected count below 5') : '', P.has('ffh') ? L('test exact de Fisher-Freeman-Halton, estimé par 20 000 simulations, pour un tableau plus grand dont plus de 20 % des effectifs attendus étaient inférieurs à 5 (Freeman et Halton, 1951)', 'Fisher-Freeman-Halton exact test, estimated by 20,000 simulations, for a larger table with more than 20% of expected counts below 5 (Freeman and Halton, 1951)') : ''].filter(Boolean).join(aFr() ? ' ; ' : '; ');
     out.push(L(`Les associations entre variables qualitatives ont été testées par le test du khi-deux de Pearson${ex ? `, ou par un test exact (${ex})` : ''}.`, `Associations between categorical variables were tested with Pearson's chi-square test${ex ? `, or an exact test (${ex})` : ''}.`)); }
   if (P.has('V')) out.push(L('Leur intensité a été mesurée par le V de Cramér (Cramér, 1946), avec un intervalle de confiance à 95 % fondé sur la loi du khi-deux non centrale (Smithson, 2003).', 'Their strength was measured by Cramér\'s V (Cramér, 1946), with a 95% confidence interval based on the noncentral chi-square distribution (Smithson, 2003).'));
+  if (P.has('trend')) out.push(L('Pour une variable ordonnée de plus de deux modalités (échelle, ou classes de rang comme les quintiles), une évolution régulière de la proportion de l\'événement selon le rang des modalités (scores 1, 2, 3…) a été recherchée par le test de tendance de Cochran-Armitage (Cochran, 1954 ; Armitage, 1955).', 'For an ordered variable with more than two categories (a scale, or rank classes such as quintiles), a steady change in the proportion of the event across category ranks (scores 1, 2, 3…) was tested with the Cochran-Armitage trend test (Cochran, 1954; Armitage, 1955).'));
   if (P.has('or')) out.push(L('Les rapports de cotes bruts et leur IC à 95 % ont été estimés par régression logistique à une variable ; la modalité de référence était la première modalité de l\'échelle pour une variable ordonnée, « Non » pour une variable binaire et, sinon, la modalité la plus fréquente.', 'Crude odds ratios and their 95% CI were estimated by single-variable logistic regression; the reference category was the first category of the scale for an ordered variable, "No" for a binary variable and otherwise the most frequent category.'));
-  const two = [P.has('t') ? L('le test t de Welch, avec le d de Cohen et son IC à 95 % (Cohen, 1988)', 'Welch\'s t test, with Cohen\'s d and its 95% CI (Cohen, 1988)') : '', P.has('mw') ? L('le test de Mann-Whitney dans les cas prévus par ces règles, avec r = |Z|/√N (Tomczak et Tomczak, 2014)', 'the Mann-Whitney test in the cases set by these rules, with r = |Z|/√N (Tomczak and Tomczak, 2014)') : ''].filter(Boolean);
+  const two = [P.has('t') ? L('le test t de Welch (Welch, 1947), avec le d de Cohen (Cohen, 1988), présenté en valeur absolue avec le groupe aux valeurs les plus élevées, et son IC à 95 % (Hedges et Olkin, 1985)', 'Welch\'s t test (Welch, 1947), with Cohen\'s d (Cohen, 1988), shown as an absolute value with the group having the higher values, and its 95% CI (Hedges and Olkin, 1985)') : '', P.has('mw') ? L('le test de Mann-Whitney dans les cas prévus par ces règles, avec r = |Z|/√N (Tomczak et Tomczak, 2014)', 'the Mann-Whitney test in the cases set by these rules, with r = |Z|/√N (Tomczak and Tomczak, 2014)') : ''].filter(Boolean);
   if (two.length) out.push(L(`Deux groupes ont été comparés par ${two.join(', ou par ')}.`, `Two groups were compared with ${two.join(', or with ')}.`));
   const more = [P.has('welchA') ? L(`l'ANOVA de Welch (Welch, 1951), avec η²${P.has('gh') ? ', suivie des comparaisons deux à deux de Games et Howell (1976)' : ''}`, `Welch's ANOVA (Welch, 1951), with η²${P.has('gh') ? ', followed by Games-Howell pairwise comparisons (1976)' : ''}`) : '',
     P.has('kw') ? L(`le test de Kruskal-Wallis, avec ε² (Tomczak et Tomczak, 2014)${P.has('dunn') ? ', suivi des comparaisons de Dunn (1964) avec correction de Holm (1979)' : ''}`, `the Kruskal-Wallis test, with ε² (Tomczak and Tomczak, 2014)${P.has('dunn') ? ', followed by Dunn\'s comparisons (1964) with Holm\'s correction (1979)' : ''}`) : ''].filter(Boolean);

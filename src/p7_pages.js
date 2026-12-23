@@ -132,6 +132,10 @@ const REFS = [
  'Woolf B. On estimating the relation between blood group and disease. Ann Hum Genet. 1955;19(4):251-253.',
  // 4.4, étape B3c-3 : évaluation de l'alerte au format académique (vérifiée sur Crossref, décembre 2026)
  'Brier GW. Verification of forecasts expressed in terms of probability. Mon Weather Rev. 1950;78(1):1-3.',
+ // 4.4, étape B3d : test de tendance et IC du d de Cohen (vérifiées sur Crossref et Open Library, décembre 2026)
+ 'Cochran WG. Some methods for strengthening the common χ² tests. Biometrics. 1954;10(4):417-451.',
+ 'Armitage P. Tests for linear trends in proportions and frequencies. Biometrics. 1955;11(3):375-386.',
+ 'Hedges LV, Olkin I. Statistical methods for meta-analysis. Orlando (FL): Academic Press; 1985.',
 ];
 function renderMethods() {
   const fr = LANG === 'fr';

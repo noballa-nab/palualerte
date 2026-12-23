@@ -109,6 +109,10 @@ function fisherMC(tab, B = 20000, seed = 2026) { const R = tab.length, C = tab[0
 // d de Cohen (écart-type commun) et IC 95 % approché par la loi normale : ET(d) = √((n1 + n2)/(n1 n2) + d² / (2 (n1 + n2)))
 function cohenD(x, y) { const a = describe(x), b = describe(y), sp = Math.sqrt(((a.n - 1) * a.sd ** 2 + (b.n - 1) * b.sd ** 2) / (a.n + b.n - 2)), d = (a.mean - b.mean) / sp,
     se = Math.sqrt((a.n + b.n) / (a.n * b.n) + d * d / (2 * (a.n + b.n))), z = 1.959963984540054; return { d, lo: d - z * se, hi: d + z * se, se }; }
+// Test de tendance de Cochran-Armitage (Cochran, 1954 ; Armitage, 1955) : proportions x/n ordonnées, scores 1, 2, 3… par défaut ; même calcul que prop.trend.test de R
+function cochranArmitage(x, n, score) { const s = score || x.map((_, i) => i + 1), N = n.reduce((a, b) => a + b, 0), p = x.reduce((a, b) => a + b, 0) / N, sb = s.reduce((a, v, i) => a + n[i] * v, 0) / N;
+  const T = x.reduce((a, v, i) => a + v * (s[i] - sb), 0), V = p * (1 - p) * n.reduce((a, v, i) => a + v * (s[i] - sb) ** 2, 0), stat = V > 0 ? T * T / V : NaN;
+  return { stat, df: 1, p: Number.isFinite(stat) ? chi2Sf(stat, 1) : NaN, dir: Math.sign(T) }; }
 // r du test de Mann-Whitney : r = |Z| / √N (Tomczak et Tomczak, 2014), Z avec correction de continuité comme wilcox.test
 function mwR(x, y) { const m = mannWhitney(x, y); return Object.assign(m, { r: Math.abs(m.z) / Math.sqrt(x.length + y.length) }); }
 // η² (ANOVA) = SCE inter / SCE totale ; ε² (Kruskal-Wallis) = H / (N − 1) (Tomczak et Tomczak, 2014)

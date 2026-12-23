@@ -104,12 +104,17 @@ function ptDescQual(c, o = {}) { const fr = aFr(), S = o.svy || null, raw = c.ra
     procs: [S ? 'freqSvy' : 'freq'], refs: [S ? 'lumley' : 'wilson'] }); }
 
 // § 5.2 Ordre d'une variable ordonnée : échelle reconnue (Likert, fréquence, niveau…), type « ordinale » du projet, ou ordre choisi par l'utilisateur
+// Classes de rang (quintiles Q1…Q5, tertiles T1…T3, quartiles, déciles) : ordre naturel des numéros ; la première classe sert de référence
+function acadQuantOrder(u) { const R = /^(q|t|quintile|quartile|tertile|tercile|d[ée]cile|quantile)\s*[-_]?\s*(\d{1,2})$/i, m = u.map(v => String(v).trim().match(R)); if (u.length < 2 || m.some(x => !x)) return null;
+  const k = m.map(x => +x[2]); if (new Set(m.map(x => x[1].toLowerCase())).size > 1 || new Set(k).size !== k.length || Math.min(...k) < 1 || Math.max(...k) > 10) return null;
+  const num = v => +String(v).trim().match(R)[2]; return u.slice().sort((a, b) => num(a) - num(b)); }
 function acadOrd(c) { const k = norm(c.key), ov = ACAD.ord[k]; if (ov && ov.on === false) return null;
   const lab = c.type === 'ord' && c.levels && c.v ? c.v.map(v => Number.isFinite(v) ? String(c.levels[v - 1]) : null) : c.raw.map(v => aFilled(v) ? String(v).trim() : null);
   const u = [...new Set(lab.filter(x => x !== null))]; if (u.length < 2) return null; let base = null;
   if (c.type === 'ord' && c.levels) base = c.levels.map(String).filter(l => u.includes(l));
   else if (c.type === 'ord') base = u.slice().sort((a, b) => numv(a) - numv(b));
   else if (['cat', 'text', 'bin'].includes(c.type) && typeof likertOf === 'function') { const S = likertOf(c.raw); if (S) base = u.slice().sort((a, b) => likIndex(S, a) - likIndex(S, b)); }
+  if (!base && ['cat', 'text'].includes(c.type)) base = acadQuantOrder(u);
   if (!base && !(ov && ov.on)) return null;
   let levels = base || u.slice().sort((a, b) => lab.filter(x => x === b).length - lab.filter(x => x === a).length);
   if (ov && Array.isArray(ov.levels)) levels = ov.levels.filter(l => u.includes(l)).concat(levels.filter(l => !ov.levels.includes(l)));
@@ -120,7 +125,10 @@ function ptDescOrd(c, info, o = {}) { const fr = aFr(), S = o.svy || null, { lev
   const name = esc(acadLab(c)), rows = st.map(q => [esc(q.m), fmt(q.n, 0), fmt(100 * q.p, 1), aCI(q.lo, q.hi, 1, ' – '), fmt(100 * Math.min(q.cum, 1), 1)]).concat([[`<b>${L('Total', 'Total')}</b>`, `<b>${fmt(N, 0)}</b>`, `<b>${fmt(100, 1)}</b>`, '', '']]);
   const mode = st.reduce((b, q) => q.p > b.p ? q : b, st[0]), med = st.find(q => q.cum >= 0.5 - 1e-12) || st[k - 1], topL = k >= 4 ? st.slice(-2) : st.slice(-1), pTop = topL.reduce((s, q) => s + q.p, 0);
   const topTxt = topL.length === 2 ? aOr(esc(topL[0].m), esc(topL[1].m)) : aQ(esc(topL[0].m));
-  const r1 = fr ? `Pour ${aQ(name)}, au total, ${aPc(pTop)} des répondants ont déclaré ${topTxt} ; la modalité la plus fréquente était ${aQ(esc(mode.m))} (${aPc(mode.p)} ; IC 95 % : ${aCI(mode.lo, mode.hi)}). La médiane se situait à ${aQ(esc(med.m))}.`
+  // « Au total, … ont déclaré » : seulement pour une échelle de Likert (réponses déclarées) ; sinon (classes de rang, niveaux) : modalité la plus fréquente et médiane
+  const lik = typeof likertOf === 'function' && !!(likertOf(c.raw) || (c.levels && likertOf(c.levels.map(String))));
+  const r1 = !lik ? L(`Pour ${aQ(name)}, la modalité la plus fréquente était ${aQ(esc(mode.m))} (${aPc(mode.p)} ; IC 95 % : ${aCI(mode.lo, mode.hi)}). La médiane se situait à ${aQ(esc(med.m))}.`, `For ${aQ(name)}, the most frequent category was ${aQ(esc(mode.m))} (${aPc(mode.p)}; 95% CI: ${aCI(mode.lo, mode.hi)}). The median was ${aQ(esc(med.m))}.`)
+    : fr ? `Pour ${aQ(name)}, au total, ${aPc(pTop)} des répondants ont déclaré ${topTxt} ; la modalité la plus fréquente était ${aQ(esc(mode.m))} (${aPc(mode.p)} ; IC 95 % : ${aCI(mode.lo, mode.hi)}). La médiane se situait à ${aQ(esc(med.m))}.`
     : `For ${aQ(name)}, overall ${aPc(pTop)} of respondents reported ${topTxt}; the most frequent category was ${aQ(esc(mode.m))} (${aPc(mode.p)}; 95% CI: ${aCI(mode.lo, mode.hi)}). The median was ${aQ(esc(med.m))}.`;
   const note = [acadPctNote(S), L('Modalités dans l\'ordre de l\'échelle ; % cumulé : part des réponses jusqu\'à la modalité incluse.', 'Categories in scale order; cumulative %: share of answers up to and including the category.'), L('Les pourcentages peuvent ne pas totaliser 100 en raison des arrondis.', 'Percentages may not total 100 because of rounding.'), acadMissNote(nMiss)].filter(Boolean).join(' ');
   const id = (o.pre || 'ac') + '_o_' + norm(c.key), cap = `${L('Répartition selon', 'Distribution by')} ${aQ(name)} (n = ${fmt(N, 0)})`;
@@ -382,7 +390,9 @@ function acadSurvey(o) { // o : { DS, Y, yType, ev, Xs, Wc, Kc, Sc, pw, clu, stv
   const desc = acadLazy(() => acadDescPoints(all, { pre: 'es', svy, yKey: Y.key })), pts0 = desc();
   const nY = Y.raw.filter(aFilled).length;
   const design = (fr ? `Il s'agissait d'une étude transversale à visée analytique, fondée sur des données individuelles (une ligne par personne ou par unité observée) issues du fichier ${aQ(esc(DS.name))}. ` : `This was an analytical cross-sectional study based on individual data (one row per person or observed unit) from the file ${aQ(esc(DS.name))}. `)
-    + acadTodo(L('Type d\'étude déduit du plan d\'analyse choisi : à confirmer, et à compléter par le lieu, la période et le mode de recrutement.', 'Design inferred from the chosen analysis plan: to be confirmed and completed with setting, period and recruitment.'));
+    + (() => { const F = typeof getFrame === 'function' ? getFrame() : {}, all = F.lieu && F.periode && F.pop;
+      const fr0 = [F.lieu && L(`Lieu : ${esc(F.lieu)}.`, `Setting: ${esc(F.lieu)}.`), F.periode && L(`Période de collecte : ${esc(F.periode)}.`, `Data collection period: ${esc(F.periode)}.`), F.pop && L(`Population et critères d'inclusion : ${esc(F.pop)}.`, `Population and eligibility criteria: ${esc(F.pop)}.`), F.src && L(`Sources des données et mode de mesure : ${esc(F.src)}.`, `Data sources and measurement: ${esc(F.src)}.`)].filter(Boolean).join(' ');
+      return acadTodo(all ? L('Type d\'étude déduit du plan d\'analyse choisi : à confirmer.', 'Design inferred from the chosen analysis plan: to be confirmed.') : L('Type d\'étude déduit du plan d\'analyse choisi : à confirmer, et à compléter par le lieu, la période et le mode de recrutement.', 'Design inferred from the chosen analysis plan: to be confirmed and completed with setting, period and recruitment.')) + (fr0 ? ' ' + fr0 : ''); })();
   const pop = [fr ? `Le fichier comptait ${fmt(DS.n, 0)} observations. La variable dépendante ${aQ(esc(Y.name))} était renseignée pour ${fmt(nY, 0)} d'entre elles${DS.n - nY ? ` ; ${fmt(DS.n - nY, 0)} observation(s) sans valeur pour cette variable ont été exclues des analyses qui la concernent` : ''}.` : `The file contained ${fmt(DS.n, 0)} observations. The outcome ${aQ(esc(Y.name))} was available for ${fmt(nY, 0)}${DS.n - nY ? `; ${fmt(DS.n - nY, 0)} observation(s) without a value were excluded from the analyses involving it` : ''}.`,
     // Effectif de chaque modèle (complet et, s'il est présenté, réduit) ; recalculé quand l'auteur change de modèle
     () => { const st = o.mdl && o.mdl.state ? o.mdl.state() : null, nF = st && !st.full.empty ? st.full.n : o.nModel; if (!(o.fam && nF)) return '';
@@ -394,7 +404,7 @@ function acadSurvey(o) { // o : { DS, Y, yType, ev, Xs, Wc, Kc, Sc, pw, clu, stv
   // Analyse statistique : seulement les procédures utilisées
   const T = (o.tests || []).join(' '), tl = [], refs = new Set(acadRefs(pts0));
   if (/khi|chi/i.test(T)) tl.push(L('le test du khi-deux de Pearson', 'Pearson\'s chi-square test')); if (/Fisher/.test(T)) tl.push(L('le test exact de Fisher (tableau 2 × 2 dont un effectif attendu était inférieur à 5)', 'Fisher\'s exact test (2 × 2 table with an expected count below 5)'));
-  if (/Welch/.test(T)) { tl.push(L('le test t de Welch', 'Welch\'s t test')); refs.add('welch'); } if (/Mann/.test(T)) { tl.push(L('le test de Mann-Whitney', 'the Mann-Whitney test')); refs.add('mw'); }
+  if (/Welch/.test(T)) { tl.push(L('le test t de Welch (Welch, 1947)', 'Welch\'s t test (Welch, 1947)')); refs.add('welch'); } if (/Mann/.test(T)) { tl.push(L('le test de Mann-Whitney', 'the Mann-Whitney test')); refs.add('mw'); }
   if (/ANOVA/.test(T)) tl.push(L('l\'analyse de variance à un facteur', 'one-way analysis of variance')); if (/Kruskal/.test(T)) { tl.push(L('le test de Kruskal-Wallis', 'the Kruskal-Wallis test')); refs.add('kw'); }
   if (/Pearson/.test(T)) tl.push(L('le coefficient de corrélation de Pearson', 'Pearson\'s correlation coefficient')); if (/Wald/.test(T)) { tl.push(L('un test de Wald tenant compte du plan de sondage', 'a design-based Wald test')); refs.add('lumley'); }
   const an = [], andList = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + L(' et ', ' and ') + a[a.length - 1];
@@ -423,6 +433,8 @@ function acadLimits(o, SVY, noNs) { const { DS, Y } = o, out = [], QQ = s => aQ(
   const B = o.biv && o.biv.stats, R = B ? B.res.filter(r => !r.skip && r.test && Number.isFinite(r.test.p)) : [], st = o.mdl && o.mdl.state ? o.mdl.state() : null, M = st && !st.cur.empty ? st.cur : null;
   // Devis transversal : vocabulaire d'association
   out.push(L('Étude transversale : les associations observées ne permettent pas de conclure à une relation de cause à effet.', 'Cross-sectional study: the associations observed do not establish cause and effect.'));
+  // Causalité inverse : rappel général dès qu'il y a des variables explicatives
+  if ((o.Xs || []).length) out.push(L('Vérifier qu\'aucune variable explicative n\'est une conséquence de la variable dépendante plutôt qu\'une cause (causalité inverse) : une telle variable doit être retirée de l\'analyse des facteurs associés, ou interprétée comme une conséquence.', 'Check that no explanatory variable is a consequence of the outcome rather than a cause (reverse causation): such a variable should be removed from the analysis of associated factors, or interpreted as a consequence.'));
   // Plus de 5 % de données manquantes sur une variable du modèle (ou de l'analyse, s'il n'y a pas de modèle)
   const vars = M ? [Y].concat(M.design.map(d => d.c)) : [Y].concat(o.Xs), mp = c => c.raw.filter(v => !aFilled(v)).length / DS.n, hiM = vars.filter(c => mp(c) > 0.05);
   if (hiM.length) out.push(L(`Plus de 5 % de données manquantes pour ${hiM.map(c => `${QQ(acadLab(c))} (${aPc(mp(c))})`).join(', ')}${M ? ` : le modèle porte sur les cas complets (${fmt(M.n, 0)} observations sur ${fmt(DS.n, 0)})` : ''} ; si ces données ne manquent pas au hasard, les résultats peuvent être biaisés.`,
@@ -462,7 +474,7 @@ function acadDiscussion(o, SVY, PRS) { const sc = aSemi(), QQ = s => aQ(esc(s)),
   const mP = o.mdl && o.mdl.points ? o.mdl.points() : [], mS = mP[0] && mP[0]._sum;
   if (mS && mS.length) mS.forEach(e => add(e, L('ajusté', 'adjusted')));
   else if (o.biv && o.biv.stats) o.biv.stats.res.filter(r => !r.skip && r.test && Number.isFinite(r.test.p)).forEach(r => { const lab = QQ(acadLab(r.c)), q = r.rows && r.rows.length === 2 ? r.rows[1] : null;
-    const e = q && Number.isFinite(q.or) ? `${L('OR brut', 'crude OR')} = ${bF(q.or, 2)}${sc}${L('IC 95 % : ', '95% CI: ')}${bCI(q.orLo, q.orHi)}${sc}${aP(r.test.p)}` : (r.eff ? bEffTxt(r.eff, true) + sc : '') + aP(r.test.p);
+    const e = q && Number.isFinite(q.or) ? `${L('OR brut', 'crude OR')} = ${bF(q.or, 2)}${sc}${L('IC 95 % : ', '95% CI: ')}${bCI(q.orLo, q.orHi)}${sc}${aP(r.test.p)}` : (r.eff ? bEffTxt(r.eff, true, bDir(r, o.biv)) + sc : '') + aP(r.test.p);
     if (r.test.p < 0.05) lit.push(`${lab}${cl}${e}. ${todo()}`); else ns.push(`${lab}${cl}${e}`); });
   // Régression ordinale
   const oP = o.mdl && o.mdl.ord ? o.mdl.ord.points() : [], oS = oP[0] && oP[0]._sum; if (oS) oS.forEach(e => add(e, L('régression ordinale', 'ordinal regression')));
@@ -493,6 +505,7 @@ function acadProjetParts(o) { // o : { M, D, nat, dictDefs }
     + (M.unite ? ' ' + (fr ? `Unité d'observation : ${esc(M.unite)}.` : `Unit of observation: ${esc(M.unite)}.`) : '');
   const pop = [fr ? `Les données comprenaient ${fmt(D.n, 0)} unités et ${D.cols.length} variables (fichier ${aQ(esc(D.name))})${M.lieu ? `, ${esc(M.lieu)}` : ''}${M.periode ? `, ${esc(M.periode)}` : ''}.` : `The data included ${fmt(D.n, 0)} units and ${D.cols.length} variables (file ${aQ(esc(D.name))})${M.lieu ? `, ${esc(M.lieu)}` : ''}${M.periode ? `, ${esc(M.periode)}` : ''}.`];
   const dict = () => acadDict(D.cols, c => TL[c.type] || c.type, D.n);
+  if (M.population) pop.push(L(`Population et critères d'inclusion : ${esc(M.population)}.`, `Population and eligibility criteria: ${esc(M.population)}.`)); if (M.sources_donnees) pop.push(L(`Sources des données et mode de mesure : ${esc(M.sources_donnees)}.`, `Data sources and measurement: ${esc(M.sources_donnees)}.`));
   // Texte habituel du projet sans sa première phrase (description) ni ses phrases sur Likert et Cronbach, remplacées par celles des points
   const std = acadStdMethodsTxt('projet'), rest = std.replace(/^[^.]*\.\s*/, '').split(/(?<=\.)\s+(?=[A-ZÀ-Ý])/).filter(s => !/Likert|Cronbach/i.test(s)).join(' ');
   const analysis = () => acadDescMethods(acadProcs(desc().concat(scales())), false).concat([rest, L('Les données manquantes n\'ont pas été imputées.', 'Missing data were not imputed.')]);

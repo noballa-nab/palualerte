@@ -80,6 +80,10 @@ const I = A.ineq([40, 33, 27, 20, 12].map((v, k) => ({ Value: v, CharacteristicO
     cvNiv: cv(xtab(niv, ind, LV, ['Non', 'Oui'])), cvSat: cv(xtab(raw('satisfaction'), raw('provenance'), SAT, ['Rural', 'Urbain'])),
     ffh: ctx.fisherMC(xtab(mot, ind60, MOT, ['Non', 'Oui'])).p, mot: MOT, cohen: [cd.d, cd.lo, cd.hi], mwr: [mr.z, mr.r, mr.p], eta2: ctx.eta2(gA), eps2: ctx.eps2KW(gC), welch: [wa.stat, wa.df2, wa.p],
     gh: ctx.gamesHowell(gA).map(o => o.p), dunn: ctx.dunnHolm(gC).map(o => o.pAdj), pearson: [pc.r, pc.lo, pc.hi, pc.p], spearman: [sr.rho, sr.p], holm: ctx.holmAdjust([0.01, 0.04, 0.03, 0.2, 0.001]) };
+  // Étape B3d : test de tendance de Cochran-Armitage (niveau d'instruction ordonné × indication documentée ; deux séries fixes, dont des scores non équidistants)
+  const ctN = LV.map(l => ind.filter((v, i) => niv[i] === l && (v === 'Oui' || v === 'Non')).length), ctX = LV.map(l => ind.filter((v, i) => niv[i] === l && v === 'Oui').length);
+  const ca1 = ctx.cochranArmitage(ctX, ctN), ca2 = ctx.cochranArmitage([15, 10, 8, 4, 2], [40, 42, 39, 41, 38]), ca3 = ctx.cochranArmitage([3, 5, 9], [30, 31, 29], [0, 1, 3]);
+  R.b3d = { trend: [ca1.stat, ca1.p, ca2.stat, ca2.p, ca3.stat, ca3.p] };
   // Étape B2a : Poisson à variance robuste (HC0), unité lisible des variables continues
   vm.runInContext(cut(fs.readFileSync(path.join(SRC, 'p30_multivarie.js'), 'utf8'), 'function acadUnitAuto', 'function acadUnit(') + ';this.U={acadUnitAuto}', ctx);
   const ok = ces.slice(1).map((_, i) => i).filter(i => ind[i] && Number.isFinite(age[i]) && niv[i] && raw('uterus_cicatriciel')[i]), ucic = raw('uterus_cicatriciel');

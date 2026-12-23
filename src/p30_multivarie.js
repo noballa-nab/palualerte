@@ -63,16 +63,16 @@ function acadWrap(s, n) { const w = String(s).split(/\s+/), out = []; let cur = 
 function acadForestSVG(rows, xlab, id) { // rows : { head, label, est, lo, hi, ref, ne }
   const W = 760, Lw = 330, R = 150, T = 26, lh = 13, wrapN = 50, lines = rows.map(r => acadWrap(r.label, r.head ? wrapN : wrapN - 3)), hs = lines.map(l => Math.max(20, l.length * lh + 7));
   const H = T + hs.reduce((s, v) => s + v, 0) + 34, v = rows.filter(r => !r.ref && !r.head && !r.ne).flatMap(r => [r.lo, r.hi]).filter(x => Number.isFinite(x) && x > 0);
-  const xmin = Math.max(1e-3, Math.min(0.5, ...v) * 0.9), xmax = Math.min(1e3, Math.max(2, ...v) * 1.1), sx = x => Lw + (W - Lw - R) * Math.log(Math.min(Math.max(x, xmin), xmax) / xmin) / Math.log(xmax / xmin);
+  const xmin = Math.max(1e-3, Math.min(0.5, ...v) * 0.9), xmax = Math.min(1e3, Math.max(4, ...v) * 1.1), sx = x => Lw + (W - Lw - R) * Math.log(Math.min(Math.max(x, xmin), xmax) / xmin) / Math.log(xmax / xmin);
   let s = `<svg id="${id}" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-width:${W}px;font-family:Segoe UI,Arial,sans-serif;font-size:11px"><rect width="${W}" height="${H}" fill="#fff"/>`;
-  [0.01, 0.02, 0.05, 0.1, 0.25, 0.5, 1, 2, 4, 8, 16, 32, 64].filter(t => t >= xmin && t <= xmax).forEach(t => s += `<line x1="${sx(t)}" x2="${sx(t)}" y1="${T - 6}" y2="${H - 28}" stroke="${t === 1 ? '#555' : '#e2e2e2'}" ${t === 1 ? '' : 'stroke-dasharray="3 3"'}/><text x="${sx(t)}" y="${H - 14}" text-anchor="middle" fill="#444">${fmt(t, t < 0.1 ? 2 : t < 1 ? 2 : 0)}</text>`);
+  [0.01, 0.02, 0.05, 0.1, 0.25, 0.5, 1, 2, 4, 8, 16, 32, 64].filter(t => t >= xmin && t <= xmax).forEach(t => s += `<line x1="${Math.round(sx(t)) + 0.5}" x2="${Math.round(sx(t)) + 0.5}" y1="${T - 6}" y2="${H - 28}" stroke-width="1" shape-rendering="crispEdges" stroke="${t === 1 ? '#555' : '#e2e2e2'}" ${t === 1 ? '' : 'stroke-dasharray="3 3"'}/><text x="${sx(t)}" y="${H - 14}" text-anchor="middle" fill="#444">${fmt(t, t < 0.1 ? 2 : t < 1 ? 2 : 0)}</text>`);
   s += `<text x="${(Lw + W - R) / 2}" y="${H - 2}" text-anchor="middle" fill="#444">${esc(xlab)}</text><text x="${W - R + 8}" y="14" fill="#444" font-weight="bold">${L('Estimation (IC 95 %)', 'Estimate (95% CI)')}</text>`;
   let y0 = T; rows.forEach((r, i) => { const h = hs[i], yc = y0 + h / 2, ls = lines[i], x = r.head ? 6 : 18;
     s += `<text x="${x}" y="${yc - (ls.length - 1) * lh / 2 + 4}" fill="#222"${r.head ? ' font-weight="bold"' : ''}>${ls.map((l, k) => `<tspan x="${x}" dy="${k ? lh : 0}">${esc(l)}</tspan>`).join('')}</text>`;
     if (r.ref) s += `<text x="${W - R + 8}" y="${yc + 4}" fill="#777">${L('référence', 'reference')}</text>`;
     else if (r.ne) s += `<text x="${W - R + 8}" y="${yc + 4}" fill="#a32b2b">${L('non estimable', 'not estimable')}</text>`;
     else if (!r.head && [r.est, r.lo, r.hi].every(Number.isFinite)) { const c = r.lo > 1 ? '#a32b2b' : r.hi < 1 ? '#2e6b3f' : '#1f4e79';
-      s += `<line x1="${sx(r.lo)}" x2="${sx(r.hi)}" y1="${yc}" y2="${yc}" stroke="${c}" stroke-width="1.6"/><rect x="${sx(r.est) - 4}" y="${yc - 4}" width="8" height="8" fill="${c}"/><text x="${W - R + 8}" y="${yc + 4}" fill="#222">${fmt(r.est, 2)} (${fmt(r.lo, 2)}–${fmt(r.hi, 2)})</text>`; }
+      s += `<line x1="${sx(r.lo)}" x2="${sx(r.hi)}" y1="${Math.round(yc)}" y2="${Math.round(yc)}" stroke="${c}" stroke-width="2" shape-rendering="crispEdges"/><rect x="${sx(r.est) - 4}" y="${Math.round(yc) - 4}" width="8" height="8" fill="${c}"/><text x="${W - R + 8}" y="${yc + 4}" fill="#222">${fmt(r.est, 2)} (${fmt(r.lo, 2)}–${fmt(r.hi, 2)})</text>`; }
     y0 += h; });
   return s + '</svg>'; }
 
@@ -118,7 +118,8 @@ function acadModel(o) { // o : { Y, yv, fam, ev, Xs, S, biv (statistiques bivari
     const what = (f, up) => m.fam === 'binomial' && !m.robust ? L(`une cote de ${evQ()} plus ${up ? 'élevée' : 'faible'}`, `${up ? 'higher' : 'lower'} odds of ${evQ()}`) : m.robust ? L(`une prévalence de ${evQ()} plus ${up ? 'élevée' : 'faible'}`, `a ${up ? 'higher' : 'lower'} prevalence of ${evQ()}`)
       : m.fam === 'poisson' ? L(`un taux de ${QQ(o.yLab())} plus ${up ? 'élevé' : 'faible'}`, `a ${up ? 'higher' : 'lower'} rate of ${QQ(o.yLab())}`) : L(`une valeur de ${QQ(o.yLab())} plus ${up ? 'élevée' : 'faible'} de ${bF(Math.abs(f.est), 2)}`, `a ${up ? 'higher' : 'lower'} value of ${QQ(o.yLab())} by ${bF(Math.abs(f.est), 2)}`);
     const up = f => m.fam === 'gaussian' && !m.robust ? f.est > 0 : f.est > 1;
-    sig.forEach((f, i) => out.push((i ? (fr ? 'De même, ' : 'Likewise, ') : L('Après ajustement, ', 'After adjustment, ')) + L(`${who(f)}${vs(f)} restait associée à ${what(f, up(f))} (${num(f)}).`, `${who(f)}${vs(f)} remained associated with ${what(f, up(f))} (${num(f)}).`)));
+    // « De même » seulement si l'effet va dans le même sens que le précédent, sinon « Par ailleurs »
+    sig.forEach((f, i) => out.push((!i ? L('Après ajustement, ', 'After adjustment, ') : up(f) === up(sig[i - 1]) ? L('De même, ', 'Likewise, ') : L('Par ailleurs, ', 'In addition, ')) + L(`${who(f)}${vs(f)} restait associée à ${what(f, up(f))} (${num(f)}).`, `${who(f)}${vs(f)} remained associated with ${what(f, up(f))} (${num(f)}).`)));
     if (!sig.length) out.push(L(`Après ajustement, aucune variable n'était associée de façon significative à ${m.fam === 'binomial' || m.robust ? evQ() : QQ(o.yLab())} au seuil de 5 %.`, `After adjustment, no variable was significantly associated with ${m.fam === 'binomial' || m.robust ? evQ() : QQ(o.yLab())} at the 5% level.`));
     const nsV = [...new Set(ns.map(f => f.tm.d))].filter(d => !sig.some(f => f.tm.d === d));
     if (sig.length && nsV.length) { const one = nsV.length === 1 && ns.filter(f => f.tm.d === nsV[0]).length === 1 ? ns.find(f => f.tm.d === nsV[0]) : null;

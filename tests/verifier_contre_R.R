@@ -116,6 +116,9 @@ da <- data.frame(y = ce$age, g = niv)[!is.na(ce$age) & !is.na(niv), ]; dc <- dat
 ss <- summary(aov(y ~ g, da))[[1]][["Sum Sq"]]; test("η² (ANOVA à un facteur)", ss[1] / sum(ss), B$eta2, 1e-9)
 test("ε² (Kruskal-Wallis) = H/(N − 1)", unname(kruskal.test(y ~ g, dc)$statistic) / (nrow(dc) - 1), B$eps2, 1e-9)
 ow <- oneway.test(y ~ g, da, var.equal = FALSE); test("ANOVA de Welch (oneway.test) : F, ddl, p", c(unname(ow$statistic), unname(ow$parameter[2]), ow$p.value), B$welch, 1e-8)
+# Étape B3d : test de tendance de Cochran-Armitage (prop.trend.test) ; effectifs recomptés dans R à partir des données
+tb <- table(niv, ind); t1 <- prop.trend.test(tb[, "Oui"], rowSums(tb)); t2 <- prop.trend.test(c(15, 10, 8, 4, 2), c(40, 42, 39, 41, 38)); t3 <- prop.trend.test(c(3, 5, 9), c(30, 31, 29), score = c(0, 1, 3))
+test("Test de tendance de Cochran-Armitage (prop.trend.test) : χ² et p", unname(c(t1$statistic, t1$p.value, t2$statistic, t2$p.value, t3$statistic, t3$p.value)), J$b3d$trend, 1e-9)
 gh <- c(); for (i in 1:3) for (j in (i + 1):4) { x <- da$y[da$g == LV[i]]; y <- da$y[da$g == LV[j]]; vi <- var(x) / length(x); vj <- var(y) / length(y)
   q <- abs(mean(x) - mean(y)) / sqrt((vi + vj) / 2); df <- (vi + vj)^2 / (vi^2 / (length(x) - 1) + vj^2 / (length(y) - 1)); gh <- c(gh, ptukey(q, 4, df, lower.tail = FALSE)) }
 test("Games-Howell : p des 6 comparaisons", gh, B$gh, 1e-7)
