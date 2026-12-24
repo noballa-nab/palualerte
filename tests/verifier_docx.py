@@ -52,6 +52,15 @@ for f in fichiers:
     mots = ([lab] if R['tabAff'] else []) + (['Figure'] if R['figAff'] else []) + (['Résultats'] if fr else ['Results']); test(f'{nom} : langue du document ({R["lang"]})', all(m in doc for m in mots) and not ((' Table ' in doc and 'Results' in doc) if fr else ('Résultats' in doc)), mots)
     test(f'{nom} : aucune requête réseau pendant l\'export', not R['requetes'], R['requetes'])
     test(f'{nom} : taille {R["octets"] / 1048576:.2f} Mo (au plus 15 Mo)', R['octets'] <= 15 * 1048576)
+    heads = [(int(m.group(1)), re.sub(r'<[^>]+>', '', ''.join(re.findall(r'<w:t[^>]*>([^<]*)</w:t>', m.group(2))))) for m in re.finditer(r'<w:p>(?:(?!</w:p>).)*?<w:pStyle w:val="Heading(\d)"/>(.*?)</w:p>', doc, re.S)]
+    pos = lambda rx: next((i for i, (_, h) in enumerate(heads) if re.search(rx, h)), -1); ian, itr, irf = pos(r'^(Annexe : carnet|Appendix: analytical decision log)'), pos(r'Traçabilité|Traceability'), pos(r'^\d*\.?\s*(Références|References)')
+    if ian >= 0: test(f'{nom} : annexe du carnet après les Références et la Traçabilité', ian > itr >= 0 and ian > irf >= 0, (irf, itr, ian))
+    nq = [h for _, h in heads if re.search(r'Contrôle de la qualité des données|Data quality control', h)]
+    if nq: test(f'{nom} : un seul titre pour le contrôle des données', len(nq) == 1, nq)
+    tb = next((x for x in re.findall(r'<w:tbl>.*?</w:tbl>', doc, re.S) if re.search(r'Date et heure|Date and time', x)), None)
+    if tb:
+        bad = [i for i, row in enumerate(re.findall(r'<w:tr[ >].*?</w:tr>', tb, re.S)) for j, cell in enumerate(re.findall(r'<w:tc>.*?</w:tc>', row, re.S)) if j >= 1 and '<w:jc w:val="center"/>' in cell]
+        test(f'{nom} : colonnes de texte de l\'annexe alignées à gauche dans le Word', not bad, bad[:5])
     dirs = [n for n in noms if n.endswith('/')]; test(f'{nom} : aucune entrée « dossier » dans l\'archive', not dirs, dirs)
     sp = re.findall(r'<w:spacing [^>]*w:line="\d+"[^>]*/>', doc + sty); test(f'{nom} : {len(sp)} interlignes, tous en règle « auto » (lineRule)', sp and all('w:lineRule="auto"' in x for x in sp), [x for x in sp if 'lineRule' not in x][:2])
     lg = re.findall(r'<w:lang w:val="([^"]+)"', sty); test(f'{nom} : langue déclarée {lg[:1]} ({"fr-FR" if fr else "en-GB"} attendu)', lg[:1] == (['fr-FR'] if fr else ['en-GB']))

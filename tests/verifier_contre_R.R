@@ -193,6 +193,13 @@ fen <- function(x) { x <- x[!is.na(x)]; q <- quantile(x, c(0.25, 0.75), type = 7
 test("Valeurs extrêmes : barrières Q1 − 3 EIQ et Q3 + 3 EIQ, nombre de valeurs (coût, âge)", unname(c(fen(au$cout), fen(au$age))), CA$fences, 1e-9)
 test("Incohérence parite <= gestite : lignes en défaut", which(!is.na(au$parite) & !is.na(au$gestite) & !(au$parite <= au$gestite)), CA$rule, 0.5)
 test("Codes de non-réponse, contraintes Kobo, période du cadre, noms de fichier (18 cas)", rep(1, 18), CA$chk, 0.5)
+# Étape C2d : carnet de décisions (contrôles logiques, sans calcul statistique)
+CD <- J$c2d
+test("Carnet 1 : fichier rouvert (même empreinte), analyse relancée sans changement (8 cas)", rep(1, 8), CD$p1, 0.5)
+test("Carnet 2 : une ligne par variable pour les tests retenus (2 cas)", rep(1, 2), CD$p2, 0.5)
+test("Carnet 3 : raison exacte du modèle réduit, FR et EN (3 cas)", rep(1, 3), CD$p3, 0.5)
+test("Carnet 4 : options de choix multiple « question : option » (5 cas)", rep(1, 5), CD$p4, 0.5)
+test("Carnet 5 : contrôle consulté sans changement, heure UTC en tête (7 cas)", rep(1, 7), CD$p5, 0.5)
 # Étape B4e : source sous les tableaux et figures (nom du fichier par défaut, jamais un nombre isolé) ; « point » au singulier sous 2
 test("Source : saisie de l'auteur, sinon nom du fichier analysé (4 cas)", 1, J$b4e$srcOk, 0.5)
 test("Source : jamais un nombre isolé comme « 0.17 »", 0, J$b4e$srcBad, 0.5)
