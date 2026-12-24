@@ -17,7 +17,7 @@ Object.assign(REFKEY, { shapiro: 'Shapiro SS', royston: 'Royston P', freedman: '
 
 /* ===== Réglages (mémorisés dans le navigateur) ===== */
 const ACAD_KEY = 'palu_acad';
-const ACAD = (() => { let s = {}; try { s = JSON.parse(localStorage.getItem(ACAD_KEY) || '{}'); } catch (e) { } const A = Object.assign({ mode: 'article', chap: '', t0: 1, f0: 1, font: 'tnr12', toc: '1' }, s); delete A.src; if (!A.srcBy || typeof A.srcBy !== 'object') A.srcBy = {};
+const ACAD = (() => { let s = {}; try { s = JSON.parse(localStorage.getItem(ACAD_KEY) || '{}'); } catch (e) { } const A = Object.assign({ mode: 'article', chap: '', t0: 1, f0: 1, font: 'tnr12', toc: '1', real: '', sig: '' }, s); delete A.src; if (!A.srcBy || typeof A.srcBy !== 'object') A.srcBy = {};
   ['pt', 'lab', 'ord', 'multi', 'titles', 'vlab', 'xls'].forEach(k => { if (!A[k] || typeof A[k] !== 'object') A[k] = {}; }); return A; })();
 const acadSave = () => { try { localStorage.setItem(ACAD_KEY, JSON.stringify(ACAD)); } catch (e) { } };
 let ACAD_GEN = 0; const ACAD_OPEN = new Set();
@@ -281,7 +281,7 @@ function acadSoftTxt() { const fr = aFr(), yr = String(CONFIG.date || '').slice(
 function acadMethodsSection(o) { // o : { nat, design, pop: [phrases], dict: () => tableau, analysis: () => [phrases] }
   const fr = aFr(), soft = acadSoftTxt();
   const eth = acadTodo(L('À compléter par l\'auteur : avis du comité d\'éthique (nom, numéro, date), autorisations obtenues, consentement des participants, anonymisation des données.', 'To be completed by the author: ethics committee approval (name, number, date), permissions, participant consent, data anonymisation.'));
-  return { title: ['memoire', 'these'].includes(o.nat) ? L('Méthodologie', 'Methodology') : L('Méthodes', 'Methods'), role: 'methods', blocks: [], _src: [
+  return { title: ['memoire', 'these'].includes(o.nat || acadNat(null)) ? L('Méthodologie', 'Methodology') : L('Méthodes', 'Methods'), role: 'methods', blocks: [], _src: [
     { h: L('Type d\'étude', 'Study design') }, { p: o.design }, { h: L('Population et échantillon', 'Population and sample') }, { pf: () => o.pop.map(x => typeof x === 'function' ? x() : x).filter(Boolean).join(' ') },
     { h: L('Variables', 'Variables') }, { tf: o.dict },
     { h: L('Analyse statistique', 'Statistical analysis') }, { pf: () => o.analysis().filter(Boolean).join(' ') }, { h: L('Logiciels', 'Software') }, { p: soft }, { h: L('Considérations éthiques', 'Ethical considerations') }, { p: eth }] }; }
@@ -310,17 +310,24 @@ function acadSrcText(file, typed) { const s = String(typed || '').trim(), fl = S
 const acadSrcOf = rep => acadSrcText(rep && rep.srcFile, rep && rep.srcFile ? (ACAD.srcBy || {})[rep.srcFile] : '');
 function acadRefresh(rep, early) { if (!rep || !rep.academic) return rep; ACAD_GEN++; if (!early) acadTitle(rep);
   if (rep._refBuild && rep._refBlock && !early) try { rep._refBlock.ul = rep._refBuild(); } catch (e) { console.warn(e); }
-  const S = rep.sections, ri = S.findIndex(s => s.role === 'results'), ch = parseInt(ACAD.chap, 10);
+  // Format thèse : sigles en tête, annexes lettrées après les Références, numérotation des tableaux et figures par chapitre
+  // Liste des sigles : thèse et mémoire (pas en article)
+  const TH = acadIsThesis(rep), SG = acadWantsSig(rep); rep._byChap = TH; if (!early) { if (SG) acadSigSection(rep); if (TH) acadThesisLayout(rep); }
+  const S = rep.sections, ri = S.findIndex(s => s.role === 'results'), ch = parseInt(ACAD.chap, 10), noNum = s => s.role === 'annex' || s.role === 'front';
   rep._t0 = Math.max(1, parseInt(ACAD.t0, 10) || 1); rep._f0 = Math.max(1, parseInt(ACAD.f0, 10) || 1);
-  const src = acadSrcOf(rep), srcTxt = src ? ' ' + L('Source : ', 'Source: ') + esc(src) + '.' : '';
-  S.forEach((s, i) => { s._num = s.role === 'annex' ? '' : ch > 0 ? (i === ri ? String(ch) : (s.role === 'methods' && i === ri - 1 && ch > 1 ? String(ch - 1) : '')) : String(i + 1 - S.slice(0, i).filter(x => x.role === 'annex').length);
+  const src = acadSrcOf(rep), srcTxt = src ? ' ' + L('Source : ', 'Source: ') + esc(src) + '.' : '', real = String(ACAD.real || '').trim();
+  // Légende d'une figure : source, puis ligne facultative « Réalisation : nom, année »
+  const figCap = c => c + (src ? '. ' + L('Source : ', 'Source: ') + esc(src) : '') + (real ? '. ' + L('Réalisation : ', 'Prepared by: ') + esc(real) : '');
+  S.forEach((s, i) => { s._num = noNum(s) ? '' : ch > 0 ? (i === ri ? String(ch) : (s.role === 'methods' && i === ri - 1 && ch > 1 ? String(ch - 1) : '')) : String(i + 1 - S.slice(0, i).filter(noNum).length);
+    // Préfixe des numéros de tableaux et de figures en format thèse : lettre de l'annexe, sinon numéro de la partie (ou du chapitre)
+    s._chap = TH ? (s.role === 'annex' ? s._letter || 'A' : s._num || (ch > 0 ? String(ch) : String(i + 1))) : undefined;
     if (!s._src) return; let k2 = 0, k3 = 0; const num = (a, b) => [s._num, a, b].filter(v => v !== '' && v !== 0 && v !== undefined).join('.'), out = [];
     const addPoint = pt => { if (pt.level === 2) { k2++; k3 = 0; } else k3++; const own = (ACAD.pt[pt.id] || {}).title, sh = acadShow(pt);
       out.push({ h: own ? esc(own) : pt.titre, level: pt.level, num: pt.level === 2 ? num(k2) : num(k2, k3), pid: pt.id });
       if (pt.ord) out.push({ html: acadOrdHTML(pt) });
       if (pt.resultats.length) out.push({ p: pt.resultats.join(' ') });
       if (sh.tab) out.push({ table: Object.assign({}, pt.table, { note: (pt.table.note || '') + srcTxt }) });
-      if (sh.fig) out.push({ fig: Object.assign({}, pt.fig, { caption: pt.fig.caption + (src ? '. ' + L('Source : ', 'Source: ') + esc(src) : '') }) });
+      if (sh.fig) out.push({ fig: Object.assign({}, pt.fig, { caption: figCap(pt.fig.caption) }) });
       if (pt.prudence.length) out.push({ p: `<i>${pt.prudence.join(' ')}</i>` }); };
     s._src.forEach(b => {
       // Titre conditionnel { hf: () => titre ou rien } : affiché seulement si la partie a un contenu (données appariées…)
@@ -331,7 +338,55 @@ function acadRefresh(rep, early) { if (!rep || !rep.academic) return rep; ACAD_G
       if (b.pf) return out.push({ p: b.pf() }); if (b.tf) return out.push({ table: b.tf() }); out.push(b); });
     s.blocks = out; });
   if (rep._masked && typeof maskSmall === 'function') maskSmall(rep);
+  if (SG && !early) S.filter(s => s._k === 'sig').forEach(s => { s.blocks = acadSiglesBlocks(rep); });
   return rep; }
+
+/* ===== Format thèse (étape C3a) ===== */
+// Le format vient de la fiche du projet guidé (rep.nat) ou, ailleurs, du type choisi dans le cadre du document
+const acadNat = rep => (rep && rep.nat) || (typeof getFrame === 'function' ? getFrame().type || '' : '');
+const acadIsThesis = rep => acadNat(rep) === 'these', acadWantsSig = rep => ['these', 'memoire'].includes(acadNat(rep));
+// Liste des sigles et abréviations : première partie du rapport, sans numéro
+function acadSigSection(rep) { const S = rep.sections; let s = S.find(x => x._k === 'sig'); if (!s) s = { title: '', role: 'front', _k: 'sig', blocks: [] }; else S.splice(S.indexOf(s), 1);
+  s.title = L('Liste des sigles et abréviations', 'List of abbreviations'); S.unshift(s); }
+// Ordre : liste des sigles, corps du rapport, statut et citation, Références, puis les annexes lettrées :
+// A. Traçabilité (avec le contrôle du fichier du projet guidé), B. Grille de rédaction, C. Carnet de décisions analytiques
+function acadThesisLayout(rep) { const S = rep.sections, of = k => S.filter(s => s._k === k);
+  const tr = of('trace')[0], qc = of('qc'); if (tr && qc.length && !tr._qc) { tr._qc = true; tr.blocks = qc.flatMap(s => s.blocks).concat(tr.blocks); }
+  const ann = [tr, of('grid')[0], of('carnet')[0]].filter(Boolean).concat(tr ? [] : qc), own = new Set(['sig', 'cite', 'mask', 'refs', 'trace', 'grid', 'carnet', 'qc']);
+  const base = { trace: L('Traçabilité', 'Traceability'), carnet: L('Carnet de décisions analytiques', 'Analytical decision log'), qc: L('Contrôle des données', 'Data check') };
+  ann.forEach((s, j) => { if (s._t0 === undefined) s._t0 = s.title; s._letter = String.fromCharCode(65 + j); s.role = 'annex'; s.title = `${L('Annexe', 'Appendix')} ${s._letter}. ${s._k === 'grid' ? s._t0 : base[s._k]}`; });
+  S.splice(0, S.length, ...of('sig').concat(S.filter(s => !own.has(s._k)), of('cite'), of('mask'), of('refs'), ann)); }
+// Sigles connus : [sigle FR, signification FR, sigle EN, signification EN] ; seuls ceux qui figurent dans le rapport sont listés
+const ACAD_SIGLES = () => [['ACP', 'analyse en composantes principales', 'PCA', 'principal component analysis'], ['AIC', 'critère d\'information d\'Akaike', 'AIC', 'Akaike information criterion'],
+  ['ANOVA', 'analyse de la variance', 'ANOVA', 'analysis of variance'], ['APC', 'variation annuelle en pourcentage (annual percent change)', 'APC', 'annual percent change'], ['BCa', 'bootstrap corrigé du biais et accéléré', 'BCa', 'bias-corrected and accelerated bootstrap'],
+  ['BIC', 'critère d\'information bayésien de Schwarz', 'BIC', 'Bayesian information criterion (Schwarz)'], ['DHIS2', 'District Health Information Software 2', 'DHIS2', 'District Health Information Software 2'], ['EDS', 'enquête démographique et de santé', 'DHS', 'Demographic and Health Survey'],
+  ['EIQ', 'écart interquartile', 'IQR', 'interquartile range'], ['EPV', 'événements par paramètre', 'EPV', 'events per parameter'], ['EQUATOR', 'Enhancing the QUAlity and Transparency Of health Research', 'EQUATOR', 'Enhancing the QUAlity and Transparency Of health Research'],
+  ['GATHER', 'Guidelines for Accurate and Transparent Health Estimates Reporting', 'GATHER', 'Guidelines for Accurate and Transparent Health Estimates Reporting'], ['GNF', 'franc guinéen', 'GNF', 'Guinean franc'],
+  ['HC3', 'erreurs types robustes à l\'hétéroscédasticité, variante HC3', 'HC3', 'heteroskedasticity-consistent standard errors, HC3 variant'], ['IC', 'intervalle de confiance', 'CI', 'confidence interval'], ['ICC', 'coefficient de corrélation intraclasse', 'ICC', 'intraclass correlation coefficient'],
+  ['LISA', 'indicateur local d\'association spatiale', 'LISA', 'local indicator of spatial association'], ['NSP', 'ne sait pas', '', ''], ['OMS', 'Organisation mondiale de la santé', 'WHO', 'World Health Organization'], ['OR', 'rapport de cotes (odds ratio)', 'OR', 'odds ratio'],
+  ['RECORD', 'REporting of studies Conducted using Observational Routinely-collected health Data', 'RECORD', 'REporting of studies Conducted using Observational Routinely-collected health Data'], ['ROC', 'caractéristique de fonctionnement du récepteur (receiver operating characteristic)', 'ROC', 'receiver operating characteristic'],
+  ['RP', 'rapport de prévalences', 'PR', 'prevalence ratio'], ['RR', 'risque relatif ou rapport de taux', 'RR', 'risk ratio or rate ratio'], ['SHA-256', 'algorithme de hachage sécurisé à 256 bits (Secure Hash Algorithm)', 'SHA-256', 'Secure Hash Algorithm, 256 bits'],
+  ['STARD', 'Standards for Reporting of Diagnostic Accuracy Studies', 'STARD', 'Standards for Reporting of Diagnostic Accuracy Studies'], ['STROBE', 'Strengthening the Reporting of Observational Studies in Epidemiology', 'STROBE', 'Strengthening the Reporting of Observational Studies in Epidemiology'],
+  ['TDR', 'test de diagnostic rapide', 'RDT', 'rapid diagnostic test'], ['TRIPOD', 'Transparent Reporting of a multivariable prediction model for Individual Prognosis Or Diagnosis', 'TRIPOD', 'Transparent Reporting of a multivariable prediction model for Individual Prognosis Or Diagnosis'],
+  ['UTC', 'temps universel coordonné', 'UTC', 'Coordinated Universal Time'], ['VIF', 'facteur d\'inflation de la variance', 'VIF', 'variance inflation factor'], ['VPN', 'valeur prédictive négative', 'NPV', 'negative predictive value'], ['VPP', 'valeur prédictive positive', 'PPV', 'positive predictive value'],
+  ['PNLP', 'Programme national de lutte contre le paludisme', 'NMCP', 'National Malaria Control Programme'], ['MILDA', 'moustiquaire imprégnée d\'insecticide à longue durée d\'action', 'LLIN', 'long-lasting insecticidal net'],
+  ['CPN', 'consultation prénatale', 'ANC', 'antenatal care'], ['CAP', 'connaissances, attitudes et pratiques', 'KAP', 'knowledge, attitudes and practices'], ['NNT', 'nombre de sujets à traiter', 'NNT', 'number needed to treat']];
+// Texte affiché d'un rapport (hors Références et liste des sigles), pour repérer les sigles employés
+// (les commandes d'écran placées dans le rapport, cases, listes et volets repliables, ne comptent pas : elles ne sont ni imprimées ni exportées)
+const acadHtmlText = h => { if (typeof document === 'undefined' || !document.createElement) return stripTags(h); const d = document.createElement('div'); d.innerHTML = h;
+  d.querySelectorAll('.noprint,select,input,label,details,button,script,style').forEach(e => e.remove()); return d.textContent || ''; };
+function acadReportText(rep) { const t = [], add = x => { if (x !== undefined && x !== null && x !== '') t.push(stripTags(String(x))); };
+  rep.sections.forEach(s => { if (s._k === 'sig' || s._k === 'refs') return; add(s.title);
+    s.blocks.forEach(b => { add(b.h); add(b.p); if (b.html) add(acadHtmlText(b.html)); (b.ul || []).forEach(add); if (b.table) { add(b.table.caption); add(b.table.note); (b.table.head || []).forEach(add); (b.table.rows || []).forEach(r => r.forEach(add)); } if (b.fig) add(b.fig.caption); }); });
+  return ' ' + t.join(' \n ') + ' '; }
+// Liste des sigles : sigles connus présents dans le texte, plus ceux que l'auteur ajoute (« SIGLE = signification » ; « SIGLE = » retire un sigle)
+function acadSiglesList(rep) { const fr = aFr(), T = acadReportText(rep), M = new Map();
+  const has = sg => new RegExp(`(^|[^A-Za-zÀ-ÿ0-9])${sg.replace(/[.*+?^${}()|[\]\\-]/g, '\\$&')}(?![A-Za-zÀ-ÿ0-9])`).test(T);
+  ACAD_SIGLES().forEach(e => { const sg = fr ? e[0] : e[2], df = fr ? e[1] : e[3]; if (sg && has(sg)) M.set(sg, df); });
+  String(ACAD.sig || '').split('\n').forEach(l => { const m = l.match(/^\s*([^=]+?)\s*=\s*(.*)$/); if (!m) return; if (m[2].trim()) M.set(m[1], m[2].trim()); else M.delete(m[1]); });
+  return [...M].sort((a, b) => a[0].localeCompare(b[0], fr ? 'fr' : 'en', { sensitivity: 'base' })); }
+function acadSiglesBlocks(rep) { const list = acadSiglesList(rep);
+  return list.length ? list.map(([s, d]) => ({ p: `<b>${esc(s)}</b>${L(' : ', ': ')}${esc(d)}` })) : [{ p: L('Aucun sigle relevé dans ce rapport.', 'No abbreviation found in this report.') }]; }
 
 /* ===== Affichage : réglages, libellés, ordre des modalités, titres modifiables, choix tableau ou figure ===== */
 const ACAD_REPS = {}; let ACAD_RID = 0;
@@ -371,15 +426,21 @@ async function acadImportXLSForm(file, V) { await loadLib('xlsx'); const wb = XL
 function acadOrdHTML(pt) { const o = pt.ord, key = 'ord:' + o.k;
   const items = o.levels.map((l, i) => `<li class="acOrdItem" data-v="${esc(l)}"><button class="b acOrdMv" data-k="${esc(o.k)}" data-i="${i}" data-d="-1"${i ? '' : ' disabled'} title="${L('Monter', 'Move up')}">↑</button><button class="b acOrdMv" data-k="${esc(o.k)}" data-i="${i}" data-d="1"${i < o.levels.length - 1 ? '' : ' disabled'} title="${L('Descendre', 'Move down')}">↓</button> ${esc(acadVal({ key: o.k }, l))}</li>`).join('');
   return acadDet(key, L('Ordre des modalités', 'Order of categories'), `<label class="cap"><input class="acOrdOn" data-k="${esc(o.k)}" type="checkbox"${o.on ? ' checked' : ''}> ${L('Variable ordonnée (échelle) : tableau dans cet ordre, % cumulé, médiane, couleurs du clair au foncé', 'Ordered variable (scale): table in this order, cumulative %, median, light-to-dark colours')}</label><ol class="acOrdList">${items}</ol>`, 'acOrd'); }
-function acadBarHTML(rep) { const sel = (k, opts) => `<select class="acSet" data-k="${k}">${opts.map(([v, t]) => `<option value="${v}"${String(ACAD[k]) === v ? ' selected' : ''}>${t}</option>`).join('')}</select>`;
+function acadBarHTML(rep) { const TH = acadIsThesis(rep), sel =(k, opts) => `<select class="acSet" data-k="${k}">${opts.map(([v, t]) => `<option value="${v}"${String(ACAD[k]) === v ? ' selected' : ''}>${t}</option>`).join('')}</select>`;
   return `<div class="noprint acBar"><div class="row" style="gap:10px;flex-wrap:wrap"><b>${L('Format académique', 'Academic format')}</b>
    <label>${L('Tableaux et figures', 'Tables and figures')} ${sel('mode', [['article', L('mode article : jamais les mêmes chiffres deux fois', 'article mode: never the same figures twice')], ['memoire', L('mode mémoire : tableau et figure', 'thesis mode: table and figure')]])}</label>
    <label>${L('Document Word', 'Word document')} ${sel('font', [['tnr12', L('Times New Roman 12, interligne 1,5', 'Times New Roman 12, 1.5 spacing')], ['arial11', L('Arial 11, interligne 1,5', 'Arial 11, 1.5 spacing')], ['calibri11', L('Calibri 11, interligne simple', 'Calibri 11, single spacing')]])} ${sel('toc', [['1', L('avec table des matières et listes', 'with contents and lists')], ['0', L('sans table des matières', 'without contents')]])}</label>
    <label>${L('Numéro du chapitre', 'Chapter number')} <input class="acSet" data-k="chap" type="number" min="1" max="30" style="width:64px" value="${esc(ACAD.chap || '')}" placeholder="–"></label>
-   <label>${L('Premier tableau', 'First table')} <input class="acSet" data-k="t0" type="number" min="1" style="width:64px" value="${esc(ACAD.t0 || 1)}"></label>
-   <label>${L('Première figure', 'First figure')} <input class="acSet" data-k="f0" type="number" min="1" style="width:64px" value="${esc(ACAD.f0 || 1)}"></label>
+   ${TH ? `<span class="cap" style="margin:0">${L('Format thèse : tableaux et figures numérotés par chapitre (Tableau 3.2) et par annexe (Tableau A.1)', 'Doctoral thesis format: tables and figures numbered by chapter (Table 3.2) and by appendix (Table A.1)')}</span>`
+    : `<label>${L('Premier tableau', 'First table')} <input class="acSet" data-k="t0" type="number" min="1" style="width:64px" value="${esc(ACAD.t0 || 1)}"></label>
+   <label>${L('Première figure', 'First figure')} <input class="acSet" data-k="f0" type="number" min="1" style="width:64px" value="${esc(ACAD.f0 || 1)}"></label>`}
+   <label>${L('Réalisation (facultatif)', 'Prepared by (optional)')} <input class="acSet" data-k="real" type="text" style="width:170px" value="${esc(ACAD.real || '')}" placeholder="${L('ex. : M. Maomou, 2026', 'e.g. M. Maomou, 2026')}"></label>
    <label>${L('Source des données', 'Data source')} <input class="acSrc" type="text" style="width:220px" value="${esc(rep && rep.srcFile ? (ACAD.srcBy || {})[rep.srcFile] || '' : '')}" placeholder="${esc(rep && rep.srcFile ? acadSrcText(rep.srcFile, '') : L('ex. : registre de la maternité, 2025', 'e.g. maternity register, 2025'))}"></label></div>
-   <span class="cap" style="margin:0">${L('Titre du rapport et titres des points modifiables (cliquez dessus) ; tableau ou figure au choix pour chaque point.', 'Report title and point titles are editable (click them); choose table or figure for each point.')}</span>${acadVarsHTML(rep)}</div>`; }
+   <span class="cap" style="margin:0">${L('Titre du rapport et titres des points modifiables (cliquez dessus) ; tableau ou figure au choix pour chaque point.', 'Report title and point titles are editable (click them); choose table or figure for each point.')}</span>${acadWantsSig(rep) ? acadSigHTML(rep) : ''}${acadVarsHTML(rep)}</div>`; }
+// Format thèse : sigles relevés automatiquement, et sigles ajoutés ou retirés par l'auteur
+function acadSigHTML(rep) { const n = acadSiglesList(rep).length;
+  return acadDet('sig', `${L('Liste des sigles et abréviations', 'List of abbreviations')} (${n})`, `<p class="cap">${L('Les sigles connus employés dans le rapport sont listés automatiquement. Ajoutez-en un par ligne sous la forme « SIGLE = signification » ; « SIGLE = » sans signification le retire de la liste.', 'Known abbreviations used in the report are listed automatically. Add one per line as "ABBR = meaning"; "ABBR =" with no meaning removes it from the list.')}</p>
+    <textarea class="acSig" style="width:100%;min-height:60px;font-family:var(--sans)" placeholder="${L('ex. : CSU = centre de santé urbain', 'e.g. UHC = urban health centre')}">${esc(ACAD.sig || '')}</textarea>`); }
 function acadHeadHTML(b) { const tag = b.level === 3 ? 'h4' : 'h3', num = b.num ? `<span class="acNum">${b.num}</span> ` : '';
   if (!b.pid) return `<${tag} class="acH">${num}${b.h}</${tag}>`;
   const c = (ACAD.pt[b.pid] || {}).show || 'auto', opts = [['auto', L('forme automatique', 'automatic form')], ['table', L('tableau', 'table')], ['fig', L('figure', 'figure')], ['both', L('tableau et figure', 'table and figure')]];
@@ -392,6 +453,7 @@ const acadOrdList = el => [...el.closest('.acOrd').querySelectorAll('.acOrdItem'
 if (typeof document !== 'undefined' && document.addEventListener) {
   document.addEventListener('change', e => { const t = e.target; if (!t || !t.classList) return; const k = t.dataset && t.dataset.k;
     if (t.classList.contains('acSet')) { ACAD[k] = t.value; acadSave(); acadRerender(t); }
+    else if (t.classList.contains('acSig')) { ACAD.sig = t.value; ACAD_OPEN.add('sig'); acadSave(); acadRerender(t); }
     else if (t.classList.contains('acSrc')) { const rp = acadRepOf(t), fl = rp && rp.srcFile; if (fl) { const v = t.value.trim(); if (v) ACAD.srcBy[fl] = v; else delete ACAD.srcBy[fl]; acadSave(); acadRerender(t); } }
     else if (t.classList.contains('acShow')) { (ACAD.pt[t.dataset.pid] = ACAD.pt[t.dataset.pid] || {}).show = t.value; acadSave(); acadRerender(t); }
     else if (t.classList.contains('acLab')) { ACAD.lab[k] = t.value.trim(); { const rp = acadRepOf(t); if (typeof carnetAdd === 'function') carnetAdd(rp && rp.srcFile, 'label', () => L(`Libellé de la variable « ${carnetVarOf(rp, k)} » modifié`, `Label of variable "${carnetVarOf(rp, k)}" changed`)); } acadSave(); acadRerender(t); }
@@ -417,9 +479,9 @@ const acadStdMethodsTxt = kind => { const t = withMethods0_std({ sections: [] },
 withMethods0 = function (rep, kind, extra) { if (!rep || !rep.academic) return withMethods0_std(rep, kind, extra);
   const tmp = withMethods0_std({ sections: [] }, kind, extra), stdRefs = (tmp.sections[1] && tmp.sections[1].blocks[0].ul) || [];
   // Liste recalculée à chaque affichage : des références s'ajoutent quand l'auteur active une option (Mantel-Haenszel, bootstrap…)
-  rep._refBuild = () => { const keys = [...new Set((rep.refKeys || []).concat(rep.refFn ? rep.refFn() : []))], mine = keys.map(k => REFKEY[k] && REFS.find(r => r.startsWith(REFKEY[k]))).filter(Boolean);
+  rep._refBuild = () => { const keys = [...new Set((rep.refKeys || []).concat(rep.refFn ? rep.refFn() : []))], mine = keys.map(k => REFKEY[k] && REFS.find(r => r.startsWith(REFKEY[k]))).filter(Boolean).map(refLang);
     return [...new Set(mine.concat(rep.refMerge ? stdRefs : []))].sort((a, b) => a.localeCompare(b)); };
-  rep._refBlock = { ul: rep._refBuild() }; rep.sections.push({ title: L('Références', 'References'), blocks: [rep._refBlock] });
+  rep._refBlock = { ul: rep._refBuild() }; rep.sections.push({ title: L('Références', 'References'), _k: 'refs', blocks: [rep._refBlock] });
   rep.sections.push(traceSection(kind, rep)); acadRefresh(rep, true); return rep; };
 
 /* ===== Analyse libre (« Analyse statistique et rapport », enquête) : Méthodes et description de l'échantillon ===== */

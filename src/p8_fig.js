@@ -46,13 +46,21 @@ function saveBlob(name, blob) { const a = document.createElement('a'); a.href = 
 // Numéro d'une section : numérotation propre au format académique (s._num, voir p28_academique.js), sinon 1, 2, 3…
 const secNum = (s, i) => s._num !== undefined ? (s._num ? s._num + '. ' : '') : (i + 1) + '. ';
 const capSep = rep => rep.academic ? (LANG === 'fr' ? ' :' : ':') : '.';
-function renderReportHTML(rep) { if (rep.academic && typeof acadRefresh === 'function') acadRefresh(rep); let nF = (rep._f0 || 1) - 1, nT = (rep._t0 || 1) - 1; const rid = rep.academic && typeof acadReg === 'function' ? acadReg(rep) : 0;
+// Numéros des tableaux et des figures, dans l'ordre du rapport : continus (premier numéro réglable, rep._t0 et rep._f0) ou,
+// en format thèse (rep._byChap), par chapitre : « Tableau 3.2 », et « Tableau A.1 » dans l'annexe A (s._chap, voir p28_academique.js).
+// Chaque numéro : { lab: texte affiché, pre: préfixe (« 3. »), k: rang dans le chapitre, reset: numéro de départ du champ SEQ de Word, ou null }
+function capNums(rep) { const T = [], F = [], byC = !!rep._byChap, t0 = rep._t0 || 1, f0 = rep._f0 || 1; let kT = t0 - 1, kF = f0 - 1, cT = null, cF = null;
+  rep.sections.forEach((s, i) => { const pre = byC ? String(s._chap || i + 1) + '.' : '';
+    s.blocks.forEach(b => { if (b.table) { const first = byC ? pre !== cT : !T.length; if (byC && first) kT = 0; cT = pre; kT++; T.push({ lab: pre + kT, pre, k: kT, reset: first ? (byC ? 1 : t0) : null }); }
+      if (b.fig) { const first = byC ? pre !== cF : !F.length; if (byC && first) kF = 0; cF = pre; kF++; F.push({ lab: pre + kF, pre, k: kF, reset: first ? (byC ? 1 : f0) : null }); } }); });
+  return { T, F }; }
+function renderReportHTML(rep) { if (rep.academic && typeof acadRefresh === 'function') acadRefresh(rep); const CN = capNums(rep); let nF = 0, nT = 0; const rid = rep.academic && typeof acadReg === 'function' ? acadReg(rep) : 0;
   let h = `<div class="report"${rid ? ` data-acad="${rid}"` : ''}><h1 class="rt${rid ? ' acRepTitle" contenteditable="true" spellcheck="false" title="' + (LANG === 'fr' ? 'Titre modifiable' : 'Editable title') : ''}">${rep.title}</h1>${rep.subtitle ? '<p class="cap">' + rep.subtitle + '</p>' : ''}${rid && typeof acadBarHTML === 'function' ? acadBarHTML(rep) : ''}`;
   rep.sections.forEach((s, i) => { h += `<h2>${secNum(s, i)}${s.title}</h2>`;
     s.blocks.forEach(b => { if (b.h !== undefined) h += typeof acadHeadHTML === 'function' ? acadHeadHTML(b) : `<h3>${b.num ? b.num + ' ' : ''}${b.h}</h3>`;
       if (b.html) h += b.html; if (b.p) h += `<p>${b.p}</p>`; if (b.ul) h += '<ul>' + b.ul.map(x => '<li>' + x + '</li>').join('') + '</ul>';
-      if (b.table) { nT++; const T = b.table, tx = tabTextCols(T), cl = j => tx[j] ? ' class="tx"' : ''; h += `<p class="tcap"><b>${LANG === 'fr' ? 'Tableau' : 'Table'} ${nT}${capSep(rep)}</b> ${T.caption}</p><div class="tw"><table><thead><tr>${T.head.map((x, j) => `<th${cl(j)}>` + x + '</th>').join('')}</tr></thead><tbody>${T.rows.map(r => '<tr>' + r.map((x, j) => `<td${cl(j)}>` + x + '</td>').join('') + '</tr>').join('')}</tbody></table></div>${T.note ? '<p class="cap">' + T.note + '</p>' : ''}`; }
-      if (b.fig) { nF++; const F = b.fig; if (!F.ref) h += F.html ? F.html : `<div class="chart ${F.cls || ''}"><canvas id="${F.id}"></canvas></div>`; h += `<p class="fcap"><b>Figure ${nF}${capSep(rep)}</b> ${F.caption}</p>`; } }); });
+      if (b.table) { const T = b.table, tx = tabTextCols(T), cl = j => tx[j] ? ' class="tx"' : ''; h += `<p class="tcap"><b>${LANG === 'fr' ? 'Tableau' : 'Table'} ${CN.T[nT++].lab}${capSep(rep)}</b> ${T.caption}</p><div class="tw"><table><thead><tr>${T.head.map((x, j) => `<th${cl(j)}>` + x + '</th>').join('')}</tr></thead><tbody>${T.rows.map(r => '<tr>' + r.map((x, j) => `<td${cl(j)}>` + x + '</td>').join('') + '</tr>').join('')}</tbody></table></div>${T.note ? '<p class="cap">' + T.note + '</p>' : ''}`; }
+      if (b.fig) { const F = b.fig; if (!F.ref) h += F.html ? F.html : `<div class="chart ${F.cls || ''}"><canvas id="${F.id}"></canvas></div>`; h += `<p class="fcap"><b>Figure ${CN.F[nF++].lab}${capSep(rep)}</b> ${F.caption}</p>`; } }); });
   return h + '</div>'; }
 // Colonnes de texte (alignées à gauche à l'écran) : la majorité des cellules renseignées contient des mots (au moins 4 lettres) ; les colonnes de nombres restent à droite
 function tabTextCols(T) { const nc = T.head.length; return Array.from({ length: nc }, (_, j) => { const v = T.rows.map(r => stripTags(r[j] === undefined ? '' : String(r[j])).trim()).filter(s => s && s !== '–'); return j > 0 && v.length > 0 && v.filter(s => /[A-Za-zÀ-ÿ]{4,}/.test(s)).length > v.length / 2; }); }
@@ -89,57 +97,65 @@ async function exportDocx(rep, fname, status) {
   const say = m => { if (status) { status.className = 'status'; status.textContent = m; } }; if (rep.academic && typeof acadRefresh === 'function') acadRefresh(rep);
   say(LANG === 'fr' ? 'Préparation du document Word…' : 'Preparing the Word document…'); await loadLib('docx');
   const fr = LANG === 'fr', A = typeof ACAD === 'object' ? ACAD : {}, P = DOCX_PRESETS[A.font] || DOCX_PRESETS.tnr12, withToc = !!rep.academic && A.toc !== '0';
-  const build = async jpeg => { const d = window.docx, TW = 9070, LT = fr ? 'Tableau' : 'Table', LF = 'Figure', sep = capSep(rep) + ' ', upd = fr ? 'Clic droit, puis « Mettre à jour les champs »' : 'Right-click, then "Update Field"';
+  const build = async jpeg => { const d = window.docx, TW = 9070, TWL = 14002, LT = fr ? 'Tableau' : 'Table', LF = 'Figure', sep = capSep(rep) + ' ', upd = fr ? 'Clic droit, puis « Mettre à jour les champs »' : 'Right-click, then "Update Field"';
     const para = (h, o = {}) => new d.Paragraph(Object.assign({ children: docxRuns(d, h, o.run || {}), alignment: d.AlignmentType.JUSTIFIED }, o.p || {}));
-    const caption = (label, n, first, start, html) => new d.Paragraph({ style: 'Caption', keepNext: label === LT, children: [new d.TextRun({ text: label + ' ', bold: true }), new d.SimpleField(`SEQ ${label} \\* ARABIC${first ? ` \\r ${start}` : ''}`, String(n)), new d.TextRun({ text: sep, bold: true })].concat(docxRuns(d, html)) });
-    const kids = [new d.Paragraph({ heading: d.HeadingLevel.TITLE, alignment: d.AlignmentType.CENTER, children: docxRuns(d, rep.title) })];
+    // Légende : « Tableau » + préfixe du chapitre en format thèse (« 3. ») + champ SEQ (repart à c.reset au premier tableau du chapitre ou du rapport)
+    const caption = (label, c, html) => new d.Paragraph({ style: 'Caption', keepNext: label === LT, children: [new d.TextRun({ text: label + ' ' + c.pre, bold: true }), new d.SimpleField(`SEQ ${label} \\* ARABIC${c.reset !== null ? ` \\r ${c.reset}` : ''}`, String(c.k)), new d.TextRun({ text: sep, bold: true })].concat(docxRuns(d, html)) });
+    // Sections Word : portrait, sauf pour les tableaux larges (8 colonnes ou plus, ou trop larges pour la page même en 9 points), placés dans une section en paysage
+    const segs = [{ land: false, kids: [] }]; let kids = segs[0].kids; const orient = land => { if (segs[segs.length - 1].land !== land) segs.push({ land, kids: [] }); kids = segs[segs.length - 1].kids; };
+    kids.push(new d.Paragraph({ heading: d.HeadingLevel.TITLE, alignment: d.AlignmentType.CENTER, children: docxRuns(d, rep.title) }));
     if (rep.subtitle) kids.push(new d.Paragraph({ alignment: d.AlignmentType.CENTER, spacing: { after: 240 }, children: docxRuns(d, rep.subtitle, { italics: true, size: P.size - 4 }) }));
-    let nT = (rep._t0 || 1) - 1, nF = (rep._f0 || 1) - 1; const t0 = rep._t0 || 1, f0 = rep._f0 || 1, hasT = rep.sections.some(s => s.blocks.some(b => b.table)), hasF = rep.sections.some(s => s.blocks.some(b => b.fig));
+    const CN = capNums(rep); let nT = 0, nF = 0; const hasT = CN.T.length > 0, hasF = CN.F.length > 0;
     if (withToc) { const tocP = (title, instr) => [new d.Paragraph({ spacing: { before: 240, after: 120 }, children: [new d.TextRun({ text: title, bold: true, size: P.size + 4, color: '1F4E79' })] }), new d.Paragraph({ children: [new d.SimpleField(instr, upd)] })];
       kids.push(...tocP(fr ? 'Table des matières' : 'Contents', 'TOC \\o "1-3" \\h \\z \\u')); if (hasT) kids.push(...tocP(fr ? 'Liste des tableaux' : 'List of tables', `TOC \\h \\z \\c "${LT}"`)); if (hasF) kids.push(...tocP(fr ? 'Liste des figures' : 'List of figures', `TOC \\h \\z \\c "${LF}"`));
       kids.push(new d.Paragraph({ children: [new d.PageBreak()] })); }
     const none = { style: d.BorderStyle.NONE, size: 0, color: 'FFFFFF' }, rule = { style: d.BorderStyle.SINGLE, size: 8, color: '000000' }, thin = { style: d.BorderStyle.SINGLE, size: 4, color: '000000' };
     for (const [i, s] of rep.sections.entries()) { const isRef = /^(références|references|bibliographie)/i.test(stripTags(s.title));
-      kids.push(new d.Paragraph({ heading: d.HeadingLevel.HEADING_1, children: docxRuns(d, `${secNum(s, i)}${s.title}`) }));
+      orient(false); kids.push(new d.Paragraph({ heading: d.HeadingLevel.HEADING_1, pageBreakBefore: !!(rep._byChap && s.role === 'annex') || undefined, children: docxRuns(d, `${secNum(s, i)}${s.title}`) }));
       for (const b of s.blocks) {
+        if (!b.table) orient(false);
         if (b.h !== undefined) kids.push(new d.Paragraph({ heading: b.level === 3 ? d.HeadingLevel.HEADING_3 : d.HeadingLevel.HEADING_2, children: docxRuns(d, `${b.num ? b.num + ' ' : ''}${b.h}`) }));
         if (b.p) kids.push(para(b.p));
         if (b.ul) b.ul.forEach(x => kids.push(isRef ? new d.Paragraph({ children: docxRuns(d, x), indent: { left: 567, hanging: 567 }, spacing: { after: 80 } }) : new d.Paragraph({ children: docxRuns(d, x), bullet: { level: 0 }, spacing: { after: 60 } })));
-        if (b.table) { nT++; const T = b.table, nc = T.head.length, txtLen = c => Math.min(60, Math.max(4, ...[T.head[c]].concat(T.rows.map(r => r[c])).map(x => stripTags(x === undefined ? '' : x).length)));
+        if (b.table) { const cn = CN.T[nT++], T = b.table, nc = T.head.length, txtLen = c => Math.min(60, Math.max(4, ...[T.head[c]].concat(T.rows.map(r => r[c])).map(x => stripTags(x === undefined ? '' : x).length)));
           // Largeur des colonnes : proportionnelle au contenu, mais au moins le mot le plus long (en-tête compris) ; reste réparti à proportion
-          const word = c => Math.max(3, ...[T.head[c]].concat(T.rows.map(r => r[c])).map(x => Math.max(0, ...stripTags(x === undefined ? '' : x).split(/[\s\u00a0]+/).map(w => w.length)))), chw0 = Math.round((P.size - 4) * 5.6), wide = Array.from({ length: nc }, (_, c) => Math.min(TW / 2, word(c) * chw0 + 160)).reduce((a, v) => a + v, 0) > TW, chw = wide ? Math.round((P.size - 6) * 5.6) : chw0, tsz = wide ? P.size - 6 : undefined;
-          const L = Array.from({ length: nc }, (_, c) => txtLen(c)), mins = Array.from({ length: nc }, (_, c) => Math.min(TW / 2, word(c) * chw + 160)), msum = mins.reduce((a, v) => a + v, 0);
-          let cw; if (msum >= TW) cw = mins.map(v => Math.floor(TW * v / msum)); else { const extra = TW - msum, sum = L.reduce((a, v) => a + v, 0); cw = mins.map((v, c) => Math.floor(v + extra * L[c] / sum)); } cw[0] += TW - cw.reduce((a, v) => a + v, 0);
-          kids.push(caption(LT, nT, nT === t0, t0, T.caption)); const txc = tabTextCols(T);
+          const word = c => Math.max(3, ...[T.head[c]].concat(T.rows.map(r => r[c])).map(x => Math.max(0, ...stripTags(x === undefined ? '' : x).split(/[\s\u00a0]+/).map(w => w.length)))), need = (cw1, tw) => Array.from({ length: nc }, (_, c) => Math.min(tw / 2, word(c) * cw1 + 160)).reduce((a, v) => a + v, 0);
+          // Paysage : 8 colonnes ou plus, ou largeur minimale en 9 points (18 demi-points) supérieure à la largeur utile du portrait
+          const land = nc >= 8 || need(Math.round(18 * 5.6), TW) > TW, TWx = land ? TWL : TW; orient(land);
+          const chw0 = Math.round((P.size - 4) * 5.6), wide = need(chw0, TWx) > TWx, chw = wide ? Math.round((P.size - 6) * 5.6) : chw0, tsz = wide ? P.size - 6 : undefined;
+          const L = Array.from({ length: nc }, (_, c) => txtLen(c)), mins = Array.from({ length: nc }, (_, c) => Math.min(TWx / 2, word(c) * chw + 160)), msum = mins.reduce((a, v) => a + v, 0);
+          let cw; if (msum >= TWx) cw = mins.map(v => Math.floor(TWx * v / msum)); else { const extra = TWx - msum, sum = L.reduce((a, v) => a + v, 0); cw = mins.map((v, c) => Math.floor(v + extra * L[c] / sum)); } cw[0] += TWx - cw.reduce((a, v) => a + v, 0);
+          kids.push(caption(LT, cn, T.caption)); const txc = tabTextCols(T);
           const cell = (x, c, hdr, last) => { const t = x === undefined ? '' : String(x), plain = stripTags(t), center = c > 0 && !txc[c] && plain.length <= 25;
             return new d.TableCell({ width: { size: cw[c], type: d.WidthType.DXA }, borders: { top: hdr ? rule : none, bottom: hdr ? thin : last ? rule : none, left: none, right: none }, margins: { top: 30, bottom: 30, left: 70, right: 70 },
               children: [new d.Paragraph({ style: 'TableText', alignment: center ? d.AlignmentType.CENTER : d.AlignmentType.LEFT, indent: /^(&nbsp;)+/.test(t) ? { left: 200 } : undefined, children: docxRuns(d, t.replace(/^(&nbsp;)+/, ''), { bold: hdr || undefined, size: tsz }) })] }); };
-          kids.push(new d.Table({ width: { size: TW, type: d.WidthType.DXA }, columnWidths: cw, rows: [new d.TableRow({ tableHeader: true, cantSplit: true, children: T.head.map((x, c) => cell(x, c, true)) })].concat(T.rows.map((r, ri) => new d.TableRow({ cantSplit: true, children: Array.from({ length: nc }, (_, c) => cell(r[c], c, false, ri === T.rows.length - 1)) }))) }));
+          kids.push(new d.Table({ width: { size: TWx, type: d.WidthType.DXA }, columnWidths: cw, rows: [new d.TableRow({ tableHeader: true, cantSplit: true, children: T.head.map((x, c) => cell(x, c, true)) })].concat(T.rows.map((r, ri) => new d.TableRow({ cantSplit: true, children: Array.from({ length: nc }, (_, c) => cell(r[c], c, false, ri === T.rows.length - 1)) }))) }));
           kids.push(T.note ? new d.Paragraph({ style: 'TableNote', children: docxRuns(d, T.note) }) : new d.Paragraph({ spacing: { after: 120 }, children: [] })); }
-        if (b.fig) { nF++; say('Figure ' + nF + '…');
+        if (b.fig) { const cn = CN.F[nF++]; say('Figure ' + cn.lab + '…');
           try { const im = await docxFigure(b.fig.id, jpeg); kids.push(new d.Paragraph({ alignment: d.AlignmentType.CENTER, keepNext: true, spacing: { before: 120, after: 0 }, children: [new d.ImageRun({ data: im.data, transformation: { width: im.w, height: im.h } })] })); }
-          catch (e) { kids.push(para(`[${LF} ${nF} : ${e.message}]`)); }
-          kids.push(caption(LF, nF, nF === f0, f0, b.fig.caption)); } } }
-    kids.push(new d.Paragraph({ spacing: { before: 360 }, children: docxRuns(d, `${fr ? 'Rapport produit avec' : 'Report produced with'} PaluAlerte ${CONFIG.version} (${CONFIG.auteur}, ${CONFIG.institution}), ${new Date().toLocaleDateString(fr ? 'fr-FR' : 'en-GB')}. ${fr ? 'Les interprétations automatiques sont à relire et à adapter par l\'auteur.' : 'Automatic interpretations must be reviewed and adapted by the author.'}`, { italics: true, size: P.size - 4, color: '555555' }) }));
+          catch (e) { kids.push(para(`[${LF} ${cn.lab} : ${e.message}]`)); }
+          kids.push(caption(LF, cn, b.fig.caption)); } } }
+    orient(false); kids.push(new d.Paragraph({ spacing: { before: 360 }, children: docxRuns(d, `${fr ? 'Rapport produit avec' : 'Report produced with'} PaluAlerte ${CONFIG.version} (${CONFIG.auteur}, ${CONFIG.institution}), ${new Date().toLocaleDateString(fr ? 'fr-FR' : 'en-GB')}. ${fr ? 'Les interprétations automatiques sont à relire et à adapter par l\'auteur.' : 'Automatic interpretations must be reviewed and adapted by the author.'}`, { italics: true, size: P.size - 4, color: '555555' }) }));
     const H = (sz, it) => ({ run: { font: P.font, size: sz, bold: true, italics: it || undefined, color: '1F4E79' }, paragraph: { spacing: { before: 240, after: 120, line: 240, lineRule: 'auto' }, keepNext: true, keepLines: true } });
     const doc = new d.Document({ creator: CONFIG.auteur, title: stripTags(rep.title), features: { updateFields: true },
       styles: { default: { document: { run: { font: P.font, size: P.size, language: { value: fr ? 'fr-FR' : 'en-GB' } }, paragraph: { spacing: { line: P.line, lineRule: 'auto', after: 120 } } }, title: { run: { font: P.font, size: P.size + 8, bold: true }, paragraph: { spacing: { after: 120 } } }, heading1: H(P.size + 4), heading2: H(P.size + 2), heading3: H(P.size, true) },
         paragraphStyles: [{ id: 'Caption', name: 'caption', basedOn: 'Normal', next: 'Normal', quickFormat: true, run: { font: P.font, size: P.size - 2 }, paragraph: { spacing: { before: 120, after: 160, line: 240, lineRule: 'auto' } } },
           { id: 'TableText', name: 'Table Text', basedOn: 'Normal', quickFormat: true, run: { font: P.font, size: P.size - 4 }, paragraph: { spacing: { before: 0, after: 0, line: 240, lineRule: 'auto' } } },
           { id: 'TableNote', name: 'Table Note', basedOn: 'Normal', quickFormat: true, run: { font: P.font, size: P.size - 4, italics: true }, paragraph: { spacing: { before: 60, after: 200, line: 240, lineRule: 'auto' }, alignment: d.AlignmentType.JUSTIFIED } }] },
-      sections: [{ properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 1418, bottom: 1418, left: 1418, right: 1418 } } },
-        footers: { default: new d.Footer({ children: [new d.Paragraph({ alignment: d.AlignmentType.CENTER, children: [new d.TextRun({ children: [d.PageNumber.CURRENT], size: P.size - 4 })] })] }) }, children: kids }] });
+      // A4 portrait, ou paysage (docx inverse largeur et hauteur quand l'orientation est « paysage ») ; numéros de page continus d'une section à l'autre
+      sections: segs.map(sg => ({ properties: { page: { size: Object.assign({ width: 11906, height: 16838 }, sg.land ? { orientation: d.PageOrientation.LANDSCAPE } : {}), margin: { top: 1418, bottom: 1418, left: 1418, right: 1418 } } },
+        footers: { default: new d.Footer({ children: [new d.Paragraph({ alignment: d.AlignmentType.CENTER, children: [new d.TextRun({ children: [d.PageNumber.CURRENT], size: P.size - 4 })] })] }) }, children: sg.kids })) });
     const raw = new Uint8Array(await (await d.Packer.toBlob(doc)).arrayBuffer()); return new Blob([zipNoDirs(raw)], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }); };
   let blob = await build(false), jpg = false; const LIM = 15 * 1048576;
   if (blob.size > LIM) { say(fr ? 'Document de plus de 15 Mo : compression des figures…' : 'Document over 15 MB: compressing figures…'); blob = await build(true); jpg = true; }
   rep._docxSize = blob.size; saveBlob(fname + '.docx', blob); const mo = fmt(blob.size / 1048576, 1);
   say(fr ? `Document Word téléchargé (${mo} Mo${jpg ? ', figures compressées en JPEG 300 dpi' : ''}).` : `Word document downloaded (${mo} MB${jpg ? ', figures compressed as JPEG 300 dpi' : ''}).`); }
 async function exportFigsZip(rep, fname, status) { const say = m => { if (status) { status.className = 'status'; status.textContent = m; } };
-  if (rep.academic && typeof acadRefresh === 'function') acadRefresh(rep); await loadLib('jszip'); const z = new JSZip(); let n = (rep._f0 || 1) - 1;
-  for (const s of rep.sections) for (const b of s.blocks) if (b.fig) { n++; say('Figure ' + n + '…'); try { const im = await figPNG(b.fig.id, 300, 16); z.file(`Figure_${String(n).padStart(2, '0')}_${norm(stripTags(b.fig.caption)).slice(0, 40)}.png`, pngWithDpi(im.url, 300)); } catch (e) { } }
-  let nT = (rep._t0 || 1) - 1; for (const s of rep.sections) for (const b of s.blocks) if (b.table) { nT++; z.file(`Tableau_${String(nT).padStart(2, '0')}.csv`, '﻿' + [b.table.head].concat(b.table.rows).map(r => r.map(c => '"' + stripTags(c).replace(/"/g, '""') + '"').join(';')).join('\n')); }
+  if (rep.academic && typeof acadRefresh === 'function') acadRefresh(rep); await loadLib('jszip'); const z = new JSZip(), CN = capNums(rep), fn = c => c.lab.split('.').map(x => /^\d+$/.test(x) ? x.padStart(2, '0') : x).join('-'); let nf = 0, nt = 0;
+  for (const s of rep.sections) for (const b of s.blocks) if (b.fig) { const c = CN.F[nf++]; say('Figure ' + c.lab + '…'); try { const im = await figPNG(b.fig.id, 300, 16); z.file(`Figure_${fn(c)}_${norm(stripTags(b.fig.caption)).slice(0, 40)}.png`, pngWithDpi(im.url, 300)); } catch (e) { } }
+  for (const s of rep.sections) for (const b of s.blocks) if (b.table) { const c = CN.T[nt++]; z.file(`Tableau_${fn(c)}.csv`, '﻿' + [b.table.head].concat(b.table.rows).map(r => r.map(c => '"' + stripTags(c).replace(/"/g, '""') + '"').join(';')).join('\n')); }
   if (rep.srcFile && typeof carnetOf === 'function' && carnetOf(rep.srcFile).entries.length) z.file('carnet_decisions.txt', '\ufeff' + carnetText(rep.srcFile));
-  saveBlob(fname + '_figures_300dpi.zip', await z.generateAsync({ type: 'blob' })); const nf = n - (rep._f0 || 1) + 1, nt = nT - (rep._t0 || 1) + 1; say((LANG === 'fr' ? `${nf} figures (300 dpi) et ${nt} tableaux téléchargés.` : `${nf} figures (300 dpi) and ${nt} tables downloaded.`)); }
+  saveBlob(fname + '_figures_300dpi.zip', await z.generateAsync({ type: 'blob' })); say((LANG === 'fr' ? `${nf} figures (300 dpi) et ${nt} tableaux téléchargés.` : `${nf} figures (300 dpi) and ${nt} tables downloaded.`)); }
 function printReport(containerId) { document.body.classList.add('print-report'); document.querySelectorAll('.print-target').forEach(e => e.classList.remove('print-target')); $(containerId).classList.add('print-target');
   const done = () => { document.body.classList.remove('print-report'); window.removeEventListener('afterprint', done); }; window.addEventListener('afterprint', done); setTimeout(() => window.print(), 100); }
 function exportBar(prefix, rep, fname, containerId) {

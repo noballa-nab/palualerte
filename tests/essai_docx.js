@@ -12,10 +12,11 @@ fs.mkdirSync(OUT, { recursive: true }); const prof = fs.mkdtempSync(path.join(os
 const proc = spawn(CHROME, ['--headless=new', '--disable-gpu', '--no-first-run', '--window-size=1200,1600', `--remote-debugging-port=${PORT}`, `--user-data-dir=${prof}`, 'about:blank'], { stdio: 'ignore' });
 
 // Dans la page : ce que montre le rapport affiché (conteneur box)
-const SEEN = box => { const R = box.querySelector('.report'), num = s => [...R.querySelectorAll(s + ' b')].map(b => b.innerText.replace(/\D+/g, '')).join(',');
+const SEEN = box => { const R = box.querySelector('.report'), num = s => [...R.querySelectorAll(s + ' b')].map(b => b.innerText.replace(/^\s*(Tableau|Table|Figure)\s+/, '').replace(/\s*[:.]\s*$/, '').trim()).join(',');
   const h2 = [...R.querySelectorAll('h2')].find(h => /Références|References/.test(h.innerText)); let refs = 0; if (h2) { let e = h2.nextElementSibling; while (e && e.tagName !== 'H2') { refs += e.tagName === 'UL' ? e.querySelectorAll('li').length : 0; e = e.nextElementSibling; } }
   const notes = [...R.querySelectorAll('p.tcap')].filter(p => { const tw = p.nextElementSibling, n = tw && tw.nextElementSibling; return n && n.matches('p.cap'); }).length;
-  return { tabAff: R.querySelectorAll('p.tcap').length, figAff: R.querySelectorAll('p.fcap').length, tabNums: num('p.tcap'), figNums: num('p.fcap'), refsAff: refs, notesAff: notes }; };
+  const h2s = [...R.querySelectorAll('h2')].map(h => h.innerText.trim()), figCaps = [...R.querySelectorAll('p.fcap')].map(p => p.innerText);
+  return { h2: h2s, figCaps, tabCols: [...R.querySelectorAll('table')].map(t => t.querySelectorAll('thead th').length), tabAff: R.querySelectorAll('p.tcap').length, figAff: R.querySelectorAll('p.fcap').length, tabNums: num('p.tcap'), figNums: num('p.fcap'), refsAff: refs, notesAff: notes }; };
 // Dans la page : export Word sans téléchargement réel (le fichier est récupéré en base 64)
 const EXPORT = async rep => { let blob = null; const keep = saveBlob; saveBlob = (n, b) => { blob = b; }; try { await exportDocx(rep, 'rapport', null); } finally { saveBlob = keep; }
   const u = new Uint8Array(await blob.arrayBuffer()); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
@@ -27,9 +28,15 @@ const CASES = [
   { nom: 'audit_fr', lang: 'fr', js: `(async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); localStorage.removeItem('palu_acad'); ACAD.audit = { 'donnees_audit_fictives.csv': { id: 'id', codes: { age: '99' }, bounds: { age: ['15', '49'] }, kobo: {}, rules: 'parite <= gestite', d0: '2025-03-01', d1: '2025-06-30', recode: { age: [99], satisfaction: [9] }, dropDup: true } };
       applyLang('fr'); await wait(300); goTab('vAnalyse'); loadDataset(AUDCSV, 'donnees_audit_fictives.csv', 'file'); await wait(300); const kOf = n => (DS.cols.find(c => c.name === n) || {}).key; $('xDesign').value = 'enquete'; $('xDesign').onchange(); $('xY').value = kOf('apgar'); $('xY').onchange();
       document.querySelectorAll('.xX').forEach(b => { if (!b.disabled) b.checked = ['age', 'parite', 'cout'].map(kOf).includes(b.value); }); AREP = anaSurvey(); showReport(AREP); await wait(3000); window.__REP = AREP; window.__BOX = $('xOut'); })()` },
-  { nom: 'calculateur_2x2_fr', lang: 'fr', js: `(async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); localStorage.removeItem('palu_acad'); applyLang('fr'); await wait(300); goTab('vSante'); await wait(300); if (!$('l2Go')) renderLab(); await wait(300);
+  // Format thèse : cadre du document « Thèse », chapitre 3, ligne « Réalisation » ; sigles, annexes A à C, numérotation 3.k et A.k, paysage
+  { nom: 'these_fr', lang: 'fr', js: null },
+  // Format mémoire : liste des sigles, sans annexes lettrées ni numérotation par chapitre
+  { nom: 'memoire_fr', lang: 'fr', js: null },
+  { nom: 'calculateur_2x2_fr', lang: 'fr', js: `(async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); localStorage.removeItem('palu_acad'); localStorage.removeItem('palu_frame'); applyLang('fr'); await wait(300); goTab('vSante'); await wait(300); if (!$('l2Go')) renderLab(); await wait(300);
       ACAD.tool = { l2: true }; const keep = labShow; labShow = (id, rep, p) => { window.__REP = rep; keep(id, rep, p); }; lab2x2(); labShow = keep; await wait(1500); window.__BOX = $('l2Res'); })()` }];
 CASES[1].js = CASES[0].js.replace("applyLang('fr')", "applyLang('en')");
+CASES[4].js = CASES[0].js.replace("localStorage.removeItem('palu_acad');", "localStorage.removeItem('palu_acad'); localStorage.setItem('palu_frame', JSON.stringify({ type: 'memoire' }));");
+CASES[3].js = CASES[0].js.replace("localStorage.removeItem('palu_acad');", "localStorage.removeItem('palu_acad'); localStorage.setItem('palu_frame', JSON.stringify({ type: 'these' })); ACAD.chap = '3'; ACAD.real = 'M. Maomou, 2026'; ACAD.sig = 'CSU = centre de santé urbain';");
 
 (async () => { let ws, ok = true; try {
   let tgt; for (let k = 0; k < 50 && !tgt; k++) { await sleep(200); try { tgt = (await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json()).find(t => t.type === 'page'); } catch (e) { } }

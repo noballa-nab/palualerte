@@ -37,8 +37,12 @@ for f in fichiers:
     test(f'{nom} : {len(media)} images = {R["figAff"]} figures du rapport (aucun tableau en image)', len(media) == R['figAff'] and doc.count('<w:drawing>') == R['figAff'])
     d = [dpi(z.read(n)) for n in media]; test(f'{nom} : toutes les images à 300 dpi (résolution inscrite dans le fichier)', all(x == 300 for x in d), d)
     emb = re.findall(r'r:embed="([^"]+)"', doc); test(f'{nom} : chaque image renvoie à un fichier de l\'archive', all(f'Id="{e}"' in rels for e in emb))
-    test(f'{nom} : numéros des légendes « {lab} n » identiques au rapport', ','.join(seq(lab)) == R['tabNums'], (seq(lab), R['tabNums']))
-    test(f'{nom} : numéros des légendes « Figure n » identiques au rapport', ','.join(seq('Figure')) == R['figNums'], (seq('Figure'), R['figNums']))
+    # Numéro complet de chaque légende (préfixe du chapitre compris : « 3.2 », « A.1 ») : texte du paragraphe de style Légende
+    caps = [(m.group(1), m.group(2)) for p in re.findall(r'<w:p>(?:(?!</w:p>).)*?<w:pStyle w:val="Caption"/>.*?</w:p>', doc, re.S) for m in [re.match(r'^(\S+)\s+(\S+?)\s*[:.](?:\s|$)', ''.join(re.findall(r'<w:t[^>]*>([^<]*)</w:t>', p)))] if m]
+    capn = lambda L: ','.join(n for k, n in caps if k == L)
+    test(f'{nom} : numéros des légendes « {lab} n » identiques au rapport', capn(lab) == R['tabNums'], (capn(lab), R['tabNums']))
+    test(f'{nom} : numéros des légendes « Figure n » identiques au rapport', capn('Figure') == R['figNums'], (capn('Figure'), R['figNums']))
+    test(f'{nom} : champs SEQ cohérents avec les numéros affichés', ','.join(seq(lab)) == ','.join(n.split('.')[-1] for n in R['tabNums'].split(',') if n) and ','.join(seq('Figure')) == ','.join(n.split('.')[-1] for n in R['figNums'].split(',') if n))
     cap = doc.count('<w:pStyle w:val="Caption"/>'); test(f'{nom} : {cap} légendes en style Légende (une par tableau et par figure)', cap == R['tabAff'] + R['figAff'])
     test(f'{nom} : style Légende défini (nom Word « caption »)', 'w:styleId="Caption"' in sty and '<w:name w:val="caption"/>' in sty)
     test(f'{nom} : titres en styles Word Titre 1 et Titre 2 ou 3', '<w:pStyle w:val="Heading1"/>' in doc and ('<w:pStyle w:val="Heading2"/>' in doc or '<w:pStyle w:val="Heading3"/>' in doc))
@@ -65,7 +69,37 @@ for f in fichiers:
     sp = re.findall(r'<w:spacing [^>]*w:line="\d+"[^>]*/>', doc + sty); test(f'{nom} : {len(sp)} interlignes, tous en règle « auto » (lineRule)', sp and all('w:lineRule="auto"' in x for x in sp), [x for x in sp if 'lineRule' not in x][:2])
     lg = re.findall(r'<w:lang w:val="([^"]+)"', sty); test(f'{nom} : langue déclarée {lg[:1]} ({"fr-FR" if fr else "en-GB"} attendu)', lg[:1] == (['fr-FR'] if fr else ['en-GB']))
     s1 = lambda L: (re.findall(r'w:instr="(SEQ ' + L + r'[^"]*)"', doc) or [''])[0]
-    test(f'{nom} : premier champ SEQ avec « \\r n » (numérotation qui repart au premier numéro)', all(re.search(r'\\r ' + (R[k].split(',')[0] or '1') + r'\b', s1(L)) for L, k in ([(lab, 'tabNums')] if R['tabAff'] else []) + ([('Figure', 'figNums')] if R['figAff'] else [])), (s1(lab), s1('Figure')))
+    test(f'{nom} : premier champ SEQ avec « \\r n » (numérotation qui repart au premier numéro)', all(re.search(r'\\r ' + (R[k].split(',')[0].split('.')[-1] or '1') + r'\b', s1(L)) for L, k in ([(lab, 'tabNums')] if R['tabAff'] else []) + ([('Figure', 'figNums')] if R['figAff'] else [])), (s1(lab), s1('Figure')))
+    # Paysage : chaque tableau de 8 colonnes ou plus est dans une section en paysage (sectPr suivant le tableau) ; portrait pour les figures
+    tbls = [(m.start(), len(re.findall(r'<w:gridCol ', m.group(0)))) for m in re.finditer(r'<w:tbl>.*?</w:tbl>', doc, re.S)]
+    sects = [(m.start(), 'w:orient="landscape"' in m.group(0)) for m in re.finditer(r'<w:sectPr\b.*?</w:sectPr>', doc, re.S)]
+    landOf = lambda pos: next((l for s, l in sects if s > pos), False)
+    bad = [nc for pos, nc in tbls if nc >= 8 and not landOf(pos)]
+    test(f'{nom} : tableaux de 8 colonnes ou plus en paysage ({sum(1 for _, nc in tbls if nc >= 8)} tableau(x), {sum(1 for _, l in sects if l)} section(s) paysage)', not bad, bad)
+    lsz = [m.group(0) for m in re.finditer(r'<w:pgSz [^>]*/>', doc)]
+    test(f'{nom} : sections paysage au format A4 couché (16838 × 11906)', all(('w:w="16838"' in x and 'w:h="11906"' in x) == ('landscape' in x) for x in lsz), lsz)
+    imgs = [m.start() for m in re.finditer(r'<w:drawing>', doc)]
+    test(f'{nom} : figures en portrait', not any(landOf(p) for p in imgs))
+    if nom.startswith('memoire'):
+        H1 = [h for lv, h in heads if lv == 1]
+        test(f'{nom} : liste des sigles en tête du rapport (mémoire)', H1 and re.search(r'Liste des sigles|List of abbreviations', H1[0]), H1[:2])
+        test(f'{nom} : pas d\'annexes lettrées ni de numéros par chapitre (réservés à la thèse)', not any(re.match(r'^(Annexe|Appendix) [A-Z]\.', h) for h in H1) and all(re.match(r'^\d+$', n) for n in R['tabNums'].split(',')), (H1[-3:], R['tabNums'][:30]))
+    if nom.startswith('cesarienne') or nom.startswith('calculateur'):
+        test(f'{nom} : pas de liste des sigles hors thèse et mémoire', not re.search(r'Liste des sigles|List of abbreviations', doc))
+    if nom == 'cesarienne_en':
+        test(f'{nom} : référence de Welch avec guillemets anglais', '“Student' in doc and '«' not in doc, [m for m in re.findall(r'.{30}Student.{20}', doc)][:1])
+    if nom.startswith('these'):
+        H1 = [h for lv, h in heads if lv == 1]
+        test(f'{nom} : liste des sigles en tête du rapport', H1 and re.search(r'Liste des sigles|List of abbreviations', H1[0]), H1[:2])
+        an = [h for h in H1 if re.match(r'^(Annexe|Appendix) [A-Z]\.', h)]
+        test(f'{nom} : annexes A. Traçabilité, B. Grille de rédaction, C. Carnet de décisions analytiques', [re.sub(r'\s*:.*$', '', h) for h in an] == (['Annexe A. Traçabilité', 'Annexe B. Grille de rédaction', 'Annexe C. Carnet de décisions analytiques'] if fr else ['Appendix A. Traceability', 'Appendix B. Reporting checklist', 'Appendix C. Analytical decision log']), an)
+        ir = next((i for i, h in enumerate(H1) if re.search(r'Références|References', h)), -1)
+        test(f'{nom} : annexes regroupées à la fin, juste après les Références', ir >= 0 and H1[ir + 1:] == an, H1[ir:])
+        test(f'{nom} : tableaux numérotés par chapitre (3.k) et par annexe (A.k)', R['tabNums'] and all(re.match(r'^(\d+|[A-Z])\.\d+$', n) for n in R['tabNums'].split(',')) and any(n.startswith('3.') for n in R['tabNums'].split(',')) and any(n.startswith('A.') for n in R['tabNums'].split(',')), R['tabNums'])
+        test(f'{nom} : numérotation qui repart à 1 dans chaque chapitre (SEQ « \\r 1 »)', all(re.search(r'\\r 1\b', i) for i in re.findall(r'w:instr="(SEQ [^"]*\\r[^"]*)"', doc)) and len(re.findall(r'w:instr="SEQ [^"]*\\r', doc)) >= 2)
+        test(f'{nom} : ligne « Réalisation » sous chaque figure', R['figCaps'] and all('Réalisation : M. Maomou, 2026' in c for c in R['figCaps']) and doc.count('Réalisation : M. Maomou, 2026') >= R['figAff'])
+        test(f'{nom} : sigles relevés (IC, OR) et sigle ajouté par l\'auteur (CSU)', all(s in doc for s in ['intervalle de confiance', 'rapport de cotes', 'centre de santé urbain']))
+        test(f'{nom} : saut de page avant chaque annexe', doc.count('<w:pageBreakBefore/>') >= len(an))
     if SOFFICE:
         tmp = tempfile.mkdtemp(); r = subprocess.run([SOFFICE, '--headless', '--convert-to', 'pdf', '--outdir', tmp, f], capture_output=True, timeout=300)
         pdf = os.path.join(tmp, os.path.basename(f)[:-5] + '.pdf'); b = open(pdf, 'rb').read() if os.path.exists(pdf) else b''
