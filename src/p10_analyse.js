@@ -38,7 +38,7 @@ function loadDataset(text, name, origin) { const { head, rows } = readTable(text
   const names = text.replace(/\r/g, '').split('\n').find(l => l.trim() && !l.trim().startsWith('#')); const delim = [';', '\t', ','].map(d => [d, names.replace(/"[^"]*"/g, '').split(d).length]).sort((a, b) => b[1] - a[1])[0][0];
   const lab = names.split(delim).map(s => s.replace(/^"|"$/g, '').trim());
   const cols = head.map((h, j) => { const raw = rows.map(r => r[j]); return { key: h, name: lab[j] || h, raw, type: detectType(h, raw) }; });
-  DS = { name, origin, cols, n: rows.length }; if (typeof auditApply === 'function') auditApply(DS); if (typeof idxApplyAll === 'function') idxApplyAll(); renderVarPanel(); }
+  DS = { name, origin, cols, n: rows.length }; if (typeof carnetOpen === 'function') carnetOpen(name, text, rows.length, cols.length); if (typeof auditApply === 'function') auditApply(DS); if (typeof idxApplyAll === 'function') idxApplyAll(); renderVarPanel(); }
 function suggestDesign() { const c = DS.cols, t = k => c.filter(x => x.type === k);
   const per = t('date')[0] || t('year')[0]; if (per) { const u = new Set(per.raw.filter(v => !isMiss(v))); if (u.size >= 0.8 * DS.n && c.some(x => ['num', 'count'].includes(x.type))) return 'serie'; }
   if (t('zone').length && c.some(x => /pop/.test(x.key))) return 'zone'; return 'enquete'; }
@@ -50,12 +50,13 @@ function renderVarPanel() { const fr = LANG === 'fr', TL = TYPE_LAB(), d = sugge
    ${C.map((c, j) => { const miss = c.raw.filter(isMiss).length, u = [...new Set(c.raw.filter(v => !isMiss(v)))]; return `<tr><td>${c.name}</td><td><select data-j="${j}" class="vtype">${Object.keys(TL).map(k => `<option value="${k}"${k === c.type ? ' selected' : ''}>${TL[k]}</option>`).join('')}</select></td><td>${miss} (${pct(miss / DS.n, 0)})</td><td>${u.slice(0, 5).join(', ')}${u.length > 5 ? ', … (' + u.length + ')' : ''}</td></tr>`; }).join('')}
    </tbody></table></div></section>
    ${typeof auditPanelHTML === 'function' ? auditPanelHTML(DS, 'au') : ''}
+   ${typeof carnetPanelHTML === 'function' ? `<section>${carnetPanelHTML(DS.name, 'au')}</section>` : ''}
    ${typeof idxPanelHTML === 'function' ? idxPanelHTML() : ''}
    <section><h2>${L('Plan d\'analyse', 'Analysis plan')}</h2><div class="grid">
    <label class="f"><span>${L('Type d\'étude', 'Study type')}</span><select id="xDesign"><option value="enquete"${d === 'enquete' ? ' selected' : ''}>${L('Enquête transversale ou cohorte (une ligne par individu)', 'Cross-sectional survey or cohort (one row per person)')}</option><option value="serie"${d === 'serie' ? ' selected' : ''}>${L('Série chronologique (une ligne par période)', 'Time series (one row per period)')}</option><option value="zone"${d === 'zone' ? ' selected' : ''}>${L('Données agrégées par zone géographique', 'Data aggregated by area')}</option></select></label></div><div id="xPlan"></div>
    <div class="row" style="margin-top:10px"><button class="b primary" id="xRun">${L('Analyser et produire le rapport', 'Analyse and produce the report')}</button><span id="xSerAcad">${typeof acadToolBox === 'function' ? acadToolBox('ser') : ''}</span><span class="status" id="xRunSt"></span></div></section>`;
-  $('xVars').innerHTML = h; $('xOut').innerHTML = ''; if (typeof idxBind === 'function') idxBind(); if (typeof auditBind === 'function') auditBind($('xVars'), DS, () => { if (typeof idxApplyAll === 'function') idxApplyAll(); renderVarPanel(); });
-  document.querySelectorAll('.vtype').forEach(s => s.onchange = () => { DS.cols[+s.dataset.j].type = s.value; planUI(); });
+  $('xVars').innerHTML = h; $('xOut').innerHTML = ''; if (typeof idxBind === 'function') idxBind(); if (typeof auditBind === 'function') auditBind($('xVars'), DS, () => { if (typeof idxApplyAll === 'function') idxApplyAll(); renderVarPanel(); }); if (typeof carnetBind === 'function') carnetBind($('xVars'), DS.name, renderVarPanel);
+  document.querySelectorAll('.vtype').forEach(s => s.onchange = () => { const c = DS.cols[+s.dataset.j], old = c.type; c.type = s.value; if (typeof carnetAdd === 'function') carnetAdd(DS.name, 'type', () => L(`Type de « ${c.name} » : ${TYPE_LAB()[old] || old} → ${TYPE_LAB()[c.type] || c.type}`, `Type of "${c.name}": ${TYPE_LAB()[old] || old} → ${TYPE_LAB()[c.type] || c.type}`)); planUI(); });
   const planUI = () => { const ds = $('xDesign').value; let p = '';
     // Variable dépendante proposée : jamais une option de question à choix multiple (« question/option » ou codes séparés par des espaces)
     let MGy = { used: new Set(), byKey: {} };
@@ -200,6 +201,8 @@ function anaSurvey() { const fr = LANG === 'fr', Y = col($('xY').value), ev = $(
     // « Éléments pour la discussion » remplace « Limites et précautions d'interprétation » : limites détectées (§ 6), résultats non significatifs,
     // comparaisons avec la littérature ; recalculés à chaque affichage
     const lim = sec.find(s => s.title === L('Limites et précautions d\'interprétation', 'Limitations')); if (lim && acad.discussion) { lim.title = L('Éléments pour la discussion', 'Points for discussion'); lim._src = [{ bf: acad.discussion }]; } }
+  // Carnet : plan, tests retenus et modèle au moment du rapport ; annexe du rapport académique
+  if (acad && typeof carnetSurvey === 'function') { carnetSurvey(DS.name, { Y, Xs: Xs0, ev, yType, biv, mdl, svy: SVY ? [Wc && Wc.name, Kc && Kc.name, Sc && Sc.name].filter(Boolean).join(', ') : '' }); const cs = carnetSection(DS.name); if (cs) sec.push(cs); }
   return withMethods({ title: (fr ? 'Rapport d\'analyse : ' : 'Analysis report: ') + Y.name, subtitle: `${DS.name} · ${L('produit le', 'produced on')} ${new Date().toLocaleDateString(fr ? 'fr-FR' : 'en-GB')} · PaluAlerte ${CONFIG.version}`, sections: sec, academic: !!acad, srcFile: DS.name, refKeys: acad ? acad.refKeys : [], refFn: acad ? acad.refFn : null, acadVars: acad ? acad.vars : null,
     traceExtra: (typeof idxTrace === 'function' ? idxTrace([Y, ...Xs]) : []).concat([[L('Variable dépendante', 'Outcome'), esc(Y.name) + (yType === 'bin' ? ` (${L('événement : ', 'event: ')}${esc(ev)})` : '')], [L('Variables explicatives', 'Explanatory variables'), (typeof acadVarList === 'function' ? acadVarList(Xs0) : Xs0.map(c => esc(c.name)).join(', ')) || '–'],
       [L('Plan de sondage', 'Survey design'), SVY ? [Wc ? L('poids : ', 'weight: ') + esc(Wc.name) : '', Kc ? L('grappes : ', 'clusters: ') + esc(Kc.name) : '', Sc ? L('strates : ', 'strata: ') + esc(Sc.name) : ''].filter(Boolean).join(aFr() ? ' ; ' : '; ') : L('aucun (échantillon simple)', 'none (simple sample)')],

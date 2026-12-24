@@ -275,7 +275,7 @@ function acadBivMethods(P) { const out = [], fr = aFr();
   return out; }
 
 if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('change', e => { const t = e.target; if (!t || !t.classList) return;
-  if (t.classList.contains('acBoot')) { ACAD.boot = t.checked; acadSave(); acadRerender(t); }
+  if (t.classList.contains('acBoot')) { ACAD.boot = t.checked; { const rp = acadRepOf(t), on = t.checked; if (typeof carnetAdd === 'function') carnetAdd(rp && rp.srcFile, 'report', () => L(on ? 'IC 95 % par bootstrap BCa ajoutés (différences de médianes)' : 'IC par bootstrap retirés', on ? 'BCa bootstrap 95% CIs added (differences in medians)' : 'Bootstrap CIs removed')); } acadSave(); acadRerender(t); }
   else if (t.classList.contains('acBootSeed')) { const v = parseInt(t.value, 10); if (v > 0) ACAD.bootSeed = v; else delete ACAD.bootSeed; acadSave(); acadRerender(t); } });
 
 /* ===== Point d'entrée : analyse bivariée du rapport d'enquête ===== */
