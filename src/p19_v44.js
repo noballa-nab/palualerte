@@ -184,7 +184,7 @@ function decisionNote() { const fr = LANG === 'fr', C = REAL.cardClim, G = REAL.
     { title: L('Degré de certitude', 'Level of certainty'), blocks: [{ table: { caption: L('Nature et fiabilité de chaque source', 'Nature and reliability of each source'), head: [L('Information', 'Information'), L('Source', 'Source'), L('Certitude', 'Certainty')], rows: cert } }] },
     { title: L('Ce qu\'il faut vérifier', 'What to check'), blocks: [{ ul: check }] }] }, 'note'); }
 function showNote() { const box = $('hNoteOut'); if (!box) return; const rep = decisionNote(); NOTE_REP = rep;
-  box.innerHTML = `<section class="print-target-able">${exportBar('n', () => NOTE_REP, 'note_decisionnelle_' + norm(iso3Name(CUR)), 'hNoteOut')}${renderReportHTML(rep)}</section>`; box.scrollIntoView({ behavior: 'smooth' }); }
+  box.innerHTML = `<section class="print-target-able">${exportBar('n', () => NOTE_REP, 'note_decisionnelle_' + fileSlug(iso3Name(CUR)), 'hNoteOut')}${renderReportHTML(rep)}</section>`; box.scrollIntoView({ behavior: 'smooth' }); }
 let NOTE_REP = null;
 
 /* ===== 7. Accueil guidé : tâches en un clic ===== */

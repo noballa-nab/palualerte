@@ -186,6 +186,13 @@ test("Régression linéaire : AIC et BIC", c(AIC(ml), BIC(ml)), B4$lin, 1e-6)
 ct <- coeftest(ml, vcov. = vcovHC(ml, type = "HC3")); test("Erreurs types HC3 (sandwich::vcovHC)", unname(ct[, 2]), B4$hc3Se, 1e-6)
 test("Valeurs p avec HC3 (coeftest, loi t à n − p ddl)", unname(ct[, 4]), B4$hc3P, 1e-6)
 test("Erreurs types classiques rappelées en note", unname(sqrt(diag(vcov(ml)))), B4$hc3Classic, 1e-6)
+# Étape C2a : contrôle de la qualité des données (fichier fictif) ; doublons (duplicated), barrières extérieures de Tukey (quantile type 7), règle parite <= gestite
+au <- read.csv2("donnees_audit_fictives.csv", dec = ".", na.strings = ""); CA <- J$c2a
+test("Doublons sur l'identifiant (duplicated, première ligne gardée)", which(duplicated(au$id)), CA$dupExtra, 0.5)
+fen <- function(x) { x <- x[!is.na(x)]; q <- quantile(x, c(0.25, 0.75), type = 7); lo <- q[1] - 3 * diff(q); hi <- q[2] + 3 * diff(q); c(lo, hi, sum(x < lo | x > hi)) }
+test("Valeurs extrêmes : barrières Q1 − 3 EIQ et Q3 + 3 EIQ, nombre de valeurs (coût, âge)", unname(c(fen(au$cout), fen(au$age))), CA$fences, 1e-9)
+test("Incohérence parite <= gestite : lignes en défaut", which(!is.na(au$parite) & !is.na(au$gestite) & !(au$parite <= au$gestite)), CA$rule, 0.5)
+test("Codes de non-réponse, contraintes Kobo, période du cadre, noms de fichier (18 cas)", rep(1, 18), CA$chk, 0.5)
 # Étape B4e : source sous les tableaux et figures (nom du fichier par défaut, jamais un nombre isolé) ; « point » au singulier sous 2
 test("Source : saisie de l'auteur, sinon nom du fichier analysé (4 cas)", 1, J$b4e$srcOk, 0.5)
 test("Source : jamais un nombre isolé comme « 0.17 »", 0, J$b4e$srcBad, 0.5)

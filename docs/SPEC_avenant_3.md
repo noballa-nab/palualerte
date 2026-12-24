@@ -14,14 +14,14 @@ Chaque carte affichée ou exportée (PNG 300 dpi et SVG) porte :
 - un titre « Carte n : … (année, indicateur) » et une numérotation propre (« Carte » distincte de « Figure », ou intégrée aux figures selon un réglage) ;
 - une **légende titrée** avec l'unité (« Incidence pour 1 000 habitants ») ;
 - une **flèche du nord** et une **barre d'échelle** en kilomètres, calculée à partir de l'emprise et de la latitude ;
-- une ligne **Source** (données et limites administratives) et la **projection** utilisée ;
+- une ligne **Source** (données et limites administratives), une ligne **Réalisation** (nom de l'auteur et année, facultative, comme dans les mémoires et thèses francophones) et la **projection** utilisée ;
 - un mode **niveaux de gris** pour l'impression.
 
 Contrôle : la barre d'échelle est vérifiée sur une distance connue entre deux chefs-lieux (formule de la distance orthodromique, comparée à `sf::st_distance` ou `geosphere::distHaversine` dans R).
 
 ## 2. Lot 2 : méthode de classes
 
-- Choix de la **méthode de discrétisation** : quantiles (par défaut), seuils naturels de Jenks (Jenks, 1967), intervalles égaux, écart-type, seuils saisis à la main ; choix du nombre de classes (3 à 7).
+- Choix de la **méthode de discrétisation** : quantiles (par défaut), seuils naturels de Jenks (Jenks, 1967), intervalles égaux, écart-type, **progression géométrique par doublement** (chaque classe double la précédente, utile pour des taux très étalés), seuils saisis à la main ; choix du nombre de classes (3 à 7).
 - La méthode et les seuils sont écrits sous la carte et dans le paragraphe Méthodes.
 - Avertissement quand une classe est vide ou ne contient qu'une unité.
 - Contrôle R : `classInt::classIntervals(style = "quantile" | "jenks" | "equal" | "sd")`.
@@ -58,7 +58,7 @@ Contrôle : la barre d'échelle est vérifiée sur une distance connue entre deu
 
 - **Petites cartes multiples** (une par mois ou par année), avec la même échelle de couleurs pour toutes, et option d'animation dans le navigateur.
 - Export en planche PNG 300 dpi pour le mémoire.
-- Optionnel, à étudier : indice spatio-temporel (par exemple balayage de Kulldorff) ; ne pas commencer sans un avis de l'auteur.
+- Le balayage de Kulldorff est traité au lot 9.
 
 ## 8. Lot 8 : cartes de nombres en symboles proportionnels
 
@@ -67,11 +67,21 @@ Contrôle : la barre d'échelle est vérifiée sur une distance connue entre deu
 - Option : cercles proportionnels à l'effectif superposés à une choroplèthe du taux.
 - Contrôle : rayons vérifiés par calcul (rayon proportionnel à la racine carrée de la valeur) dans le script de tests.
 
-## 9. Exclusions
+## 9. Lot 9 : balayage spatial de Kulldorff et nuage de Moran
+
+- **Nuage de points de Moran** (valeur standardisée de chaque zone en abscisse, moyenne de ses voisins en ordonnée, pente égale au I de Moran global), affiché avec la carte LISA, ses quatre quadrants nommés comme sur la carte (Anselin, 1996, à vérifier).
+- **Statistique de balayage spatial de Kulldorff**, modèle de Poisson, purement spatiale (Kulldorff, 1997, à vérifier) : cas et population par zone, centroïdes ; fenêtres circulaires jusqu'à 50 % de la population ; valeur p par simulation de Monte-Carlo (999 répétitions, graine fixée et écrite dans la traçabilité) ; pour chaque agrégat : zones, cas observés et attendus, **risque relatif**, rapport de vraisemblance, p.
+- **Tableau du I de Moran global par année** quand plusieurs années sont disponibles (année, taux moyen, I, valeur attendue, z, p), avec la même matrice de voisinage, et petites cartes LISA multiples (une par année, même légende).
+- Carte des agrégats et tableau ; phrase prudente (agrégat statistique, à confronter aux données de terrain et à la qualité des données).
+- Version spatio-temporelle (fenêtres cylindriques) : seulement après validation de la version spatiale, et sur avis de l'auteur.
+- Contrôle R : `SpatialEpi::kulldorff()` sur les mêmes données (agrégat le plus probable, risque relatif, rapport de vraisemblance ; valeur p comparée avec une tolérance adaptée à la simulation).
+- Origine : méthodes utilisées dans des thèses récentes sur le paludisme en Afrique de l'Ouest (GeoDa et SaTScan) ; PaluAlerte les rend disponibles dans le navigateur, vérifiées contre R.
+
+## 10. Exclusions
 
 Géoréférencement d'images, digitalisation, changement de système de coordonnées, géotraitement général, traitement d'images satellitaires (type ENVI) : laissés à QGIS ou SAGA GIS. L'indice de végétation (NDVI) et les autres covariables environnementales ne sont pas calculés dans PaluAlerte : ils sont importés déjà agrégés par zone (avenant 4, lot 4).
 Aucun logiciel commercial (ArcGIS, ArcGIS Pro, ENVI, Global Mapper) n'est requis ni recommandé ; QGIS, SAGA GIS et Google Earth Pro sont gratuits.
 
-## 10. Tests et compte rendu
+## 11. Tests et compte rendu
 
 Chaque calcul nouveau est vérifié contre R (classInt, spdep, sf ou geosphere). Compte rendu : bilan des tests en première ligne, fichiers modifiés, captures de cartes exportées, limites, puis demande d'accord pour le commit.

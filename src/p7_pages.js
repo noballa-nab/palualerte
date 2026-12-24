@@ -152,6 +152,8 @@ const REFS = [
  'Kish L. Survey sampling. New York: Wiley; 1965.',
  // 4.4, étape B4d (avenant n° 2) : indice composite (OCDE : auteurs vérifiés sur le PDF de l'éditeur ; Filmer et Pritchett : Crossref)
  'Nardo M, Saisana M, Saltelli A, Tarantola S, Hoffmann A, Giovannini E. Handbook on constructing composite indicators: methodology and user guide. Paris: OECD Publishing; 2008.',
+ // 4.4, étape C2a (avenant n° 1, § 3.1) : contrôle de la qualité des données (notice Open Library de l'édition de 1977 vérifiée)
+ 'Tukey JW. Exploratory data analysis. Reading (MA): Addison-Wesley; 1977.',
  'Filmer D, Pritchett LH. Estimating wealth effects without expenditure data—or tears: an application to educational enrollments in states of India. Demography. 2001;38(1):115-132.',
 ];
 function renderMethods() {

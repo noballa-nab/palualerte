@@ -38,7 +38,7 @@ function loadDataset(text, name, origin) { const { head, rows } = readTable(text
   const names = text.replace(/\r/g, '').split('\n').find(l => l.trim() && !l.trim().startsWith('#')); const delim = [';', '\t', ','].map(d => [d, names.replace(/"[^"]*"/g, '').split(d).length]).sort((a, b) => b[1] - a[1])[0][0];
   const lab = names.split(delim).map(s => s.replace(/^"|"$/g, '').trim());
   const cols = head.map((h, j) => { const raw = rows.map(r => r[j]); return { key: h, name: lab[j] || h, raw, type: detectType(h, raw) }; });
-  DS = { name, origin, cols, n: rows.length }; if (typeof idxApplyAll === 'function') idxApplyAll(); renderVarPanel(); }
+  DS = { name, origin, cols, n: rows.length }; if (typeof auditApply === 'function') auditApply(DS); if (typeof idxApplyAll === 'function') idxApplyAll(); renderVarPanel(); }
 function suggestDesign() { const c = DS.cols, t = k => c.filter(x => x.type === k);
   const per = t('date')[0] || t('year')[0]; if (per) { const u = new Set(per.raw.filter(v => !isMiss(v))); if (u.size >= 0.8 * DS.n && c.some(x => ['num', 'count'].includes(x.type))) return 'serie'; }
   if (t('zone').length && c.some(x => /pop/.test(x.key))) return 'zone'; return 'enquete'; }
@@ -49,11 +49,12 @@ function renderVarPanel() { const fr = LANG === 'fr', TL = TYPE_LAB(), d = sugge
    <div class="tw"><table><thead><tr><th>${L('Variable', 'Variable')}</th><th>${L('Type', 'Type')}</th><th>${L('Manquants', 'Missing')}</th><th>${L('Aperçu', 'Preview')}</th></tr></thead><tbody>
    ${C.map((c, j) => { const miss = c.raw.filter(isMiss).length, u = [...new Set(c.raw.filter(v => !isMiss(v)))]; return `<tr><td>${c.name}</td><td><select data-j="${j}" class="vtype">${Object.keys(TL).map(k => `<option value="${k}"${k === c.type ? ' selected' : ''}>${TL[k]}</option>`).join('')}</select></td><td>${miss} (${pct(miss / DS.n, 0)})</td><td>${u.slice(0, 5).join(', ')}${u.length > 5 ? ', … (' + u.length + ')' : ''}</td></tr>`; }).join('')}
    </tbody></table></div></section>
+   ${typeof auditPanelHTML === 'function' ? auditPanelHTML(DS, 'au') : ''}
    ${typeof idxPanelHTML === 'function' ? idxPanelHTML() : ''}
    <section><h2>${L('Plan d\'analyse', 'Analysis plan')}</h2><div class="grid">
    <label class="f"><span>${L('Type d\'étude', 'Study type')}</span><select id="xDesign"><option value="enquete"${d === 'enquete' ? ' selected' : ''}>${L('Enquête transversale ou cohorte (une ligne par individu)', 'Cross-sectional survey or cohort (one row per person)')}</option><option value="serie"${d === 'serie' ? ' selected' : ''}>${L('Série chronologique (une ligne par période)', 'Time series (one row per period)')}</option><option value="zone"${d === 'zone' ? ' selected' : ''}>${L('Données agrégées par zone géographique', 'Data aggregated by area')}</option></select></label></div><div id="xPlan"></div>
    <div class="row" style="margin-top:10px"><button class="b primary" id="xRun">${L('Analyser et produire le rapport', 'Analyse and produce the report')}</button><span id="xSerAcad">${typeof acadToolBox === 'function' ? acadToolBox('ser') : ''}</span><span class="status" id="xRunSt"></span></div></section>`;
-  $('xVars').innerHTML = h; $('xOut').innerHTML = ''; if (typeof idxBind === 'function') idxBind();
+  $('xVars').innerHTML = h; $('xOut').innerHTML = ''; if (typeof idxBind === 'function') idxBind(); if (typeof auditBind === 'function') auditBind($('xVars'), DS, () => { if (typeof idxApplyAll === 'function') idxApplyAll(); renderVarPanel(); });
   document.querySelectorAll('.vtype').forEach(s => s.onchange = () => { DS.cols[+s.dataset.j].type = s.value; planUI(); });
   const planUI = () => { const ds = $('xDesign').value; let p = '';
     // Variable dépendante proposée : jamais une option de question à choix multiple (« question/option » ou codes séparés par des espaces)
@@ -85,7 +86,7 @@ function renderVarPanel() { const fr = LANG === 'fr', TL = TYPE_LAB(), d = sugge
     setTimeout(() => { try { const ds = $('xDesign').value; AREP = ds === 'enquete' ? anaSurvey() : ds === 'serie' ? anaSeries() : anaZone(); showReport(AREP); st.textContent = L('Rapport prêt.', 'Report ready.'); $('xOut').scrollIntoView({ behavior: 'smooth' }); }
       catch (e) { st.className = 'status err'; st.textContent = e.message; console.error(e); } }, 30); };
 }
-function showReport(rep) { $('xOut').innerHTML = `<section>${exportBar('x', () => AREP, 'rapport_' + norm(DS.name).slice(0, 30), 'xOut')}${renderReportHTML(rep)}</section>`;
+function showReport(rep) { $('xOut').innerHTML = `<section>${exportBar('x', () => AREP, 'rapport_' + fileSlug(DS.name), 'xOut')}${renderReportHTML(rep)}</section>`;
   rep.sections.forEach(s => s.blocks.forEach(b => { if (b.fig && b.fig.make) b.fig.make(); })); if (typeof addSwitchers === 'function') addSwitchers(rep); }
 const col = k => DS.cols.find(c => c.key === k);
 

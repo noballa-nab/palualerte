@@ -27,6 +27,7 @@ Règles intangibles :
 - La table est **fournie par l'auteur** à partir de la liste officielle du PNLP (noms et identifiants UID). Ne pas inventer de noms ou d'identifiants : tant que la liste officielle manque, garder la correspondance manuelle actuelle et proposer seulement une reconnaissance par mots-clés, que l'utilisateur confirme.
 - La table est un fichier JSON modifiable sans toucher au code, versionné, et citée dans le rapport.
 - Indicateurs dérivés : taux de positivité, taux de dépistage, part des cas confirmés traités, complétude et promptitude des rapports, avec leurs définitions dans le rapport.
+- **Incidence ajustée** en option, à côté de l'incidence brute : correction pour la complétude des rapports, pour les cas suspects non testés (selon le taux de positivité) et, si l'auteur fournit le taux de recours aux soins, pour les malades non vus dans les formations sanitaires (démarche de l'OMS ; Cibulskis et al., 2011, à vérifier). Chaque correction est affichée séparément, avec ses hypothèses ; l'incidence brute reste toujours présentée.
 
 ## 3. Lot 3 : PaluAlerte comme application DHIS2
 

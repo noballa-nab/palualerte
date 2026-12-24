@@ -1,11 +1,12 @@
 // PaluAlerte : production automatique des fichiers Word (.docx) à contrôler, dans Chrome sans fenêtre.
-// Rapports produits (données FICTIVES) : rapport académique « césarienne » en français et en anglais, calculateur « tableau 2 × 2 » au format académique.
+// Rapports produits (données FICTIVES) : rapport académique « césarienne » en français et en anglais, rapport « audit » (contrôle de la qualité des données, diagramme de flux),
+// calculateur « tableau 2 × 2 » au format académique.
 // Pour chaque fichier, on note ce que montre le rapport affiché (tableaux, figures, numéros, références, notes) et les requêtes réseau pendant l'export.
 // Usage (dans tests/) : node essai_docx.js [chemin de chrome.exe]   → sortie_docx/*.docx et sortie_docx/*.json ; puis : python verifier_docx.py
 const { spawn } = require('child_process'), fs = require('fs'), path = require('path'), os = require('os');
 const CHROME = process.argv[2] || ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome', '/usr/bin/chromium'].find(p => fs.existsSync(p));
 const HTML = path.resolve(__dirname, '../dist/index.html'), OUT = path.join(__dirname, 'sortie_docx'), PORT = 9431, sleep = ms => new Promise(r => setTimeout(r, ms));
-const CSV = fs.readFileSync(path.join(__dirname, 'donnees_cesarienne_fictives.csv'), 'utf8');
+const CSV = fs.readFileSync(path.join(__dirname, 'donnees_cesarienne_fictives.csv'), 'utf8'), AUDCSV = fs.readFileSync(path.join(__dirname, 'donnees_audit_fictives.csv'), 'utf8');
 if (!CHROME) { console.log('Chrome introuvable : indiquez son chemin, par exemple node essai_docx.js "C:/Program Files/Google/Chrome/Application/chrome.exe"'); process.exit(1); }
 fs.mkdirSync(OUT, { recursive: true }); const prof = fs.mkdtempSync(path.join(os.tmpdir(), 'palu_docx_'));
 const proc = spawn(CHROME, ['--headless=new', '--disable-gpu', '--no-first-run', '--window-size=1200,1600', `--remote-debugging-port=${PORT}`, `--user-data-dir=${prof}`, 'about:blank'], { stdio: 'ignore' });
@@ -23,6 +24,9 @@ const CASES = [
       const kOf = n => (DS.cols.find(c => c.name === n) || {}).key; $('xDesign').value = 'enquete'; $('xDesign').onchange(); $('xY').value = kOf('indication_documentee'); $('xY').onchange(); $('xYlev').value = 'Oui';
       AREP = anaSurvey(); showReport(AREP); await wait(3000); window.__REP = AREP; window.__BOX = $('xOut'); })()` },
   { nom: 'cesarienne_en', lang: 'en', js: null },
+  { nom: 'audit_fr', lang: 'fr', js: `(async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); localStorage.removeItem('palu_acad'); ACAD.audit = { 'donnees_audit_fictives.csv': { id: 'id', codes: { age: '99' }, bounds: { age: ['15', '49'] }, kobo: {}, rules: 'parite <= gestite', d0: '2025-03-01', d1: '2025-06-30', recode: { age: [99], satisfaction: [9] }, dropDup: true } };
+      applyLang('fr'); await wait(300); goTab('vAnalyse'); loadDataset(AUDCSV, 'donnees_audit_fictives.csv', 'file'); await wait(300); const kOf = n => (DS.cols.find(c => c.name === n) || {}).key; $('xDesign').value = 'enquete'; $('xDesign').onchange(); $('xY').value = kOf('apgar'); $('xY').onchange();
+      document.querySelectorAll('.xX').forEach(b => { if (!b.disabled) b.checked = ['age', 'parite', 'cout'].map(kOf).includes(b.value); }); AREP = anaSurvey(); showReport(AREP); await wait(3000); window.__REP = AREP; window.__BOX = $('xOut'); })()` },
   { nom: 'calculateur_2x2_fr', lang: 'fr', js: `(async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); localStorage.removeItem('palu_acad'); applyLang('fr'); await wait(300); goTab('vSante'); await wait(300); if (!$('l2Go')) renderLab(); await wait(300);
       ACAD.tool = { l2: true }; const keep = labShow; labShow = (id, rep, p) => { window.__REP = rep; keep(id, rep, p); }; lab2x2(); labShow = keep; await wait(1500); window.__BOX = $('l2Res'); })()` }];
 CASES[1].js = CASES[0].js.replace("applyLang('fr')", "applyLang('en')");
@@ -38,7 +42,7 @@ CASES[1].js = CASES[0].js.replace("applyLang('fr')", "applyLang('en')");
   await send('Runtime.enable', {}); await send('Network.enable', {});
   for (const C of CASES) {
     await send('Page.navigate', { url: 'file:///' + HTML.replace(/\\/g, '/') }); let ready = false; for (let k = 0; k < 400 && !ready; k++) { await sleep(250); ready = await ev("document.readyState==='complete'&&typeof ACAD==='object'&&typeof exportDocx==='function'", false); }
-    await ev(`window.CSV = ${JSON.stringify(CSV)}; ${C.js}`); const seen = await ev(`(${SEEN})(window.__BOX)`, false);
+    await ev(`window.CSV = ${JSON.stringify(CSV)}; window.AUDCSV = ${JSON.stringify(AUDCSV)}; ${C.js}`); const seen = await ev(`(${SEEN})(window.__BOX)`, false);
     reqs.length = 0; watch = true; const t0 = Date.now(), b64 = await ev(`(${EXPORT})(window.__REP)`); watch = false;
     const buf = Buffer.from(b64, 'base64'); fs.writeFileSync(path.join(OUT, C.nom + '.docx'), buf);
     fs.writeFileSync(path.join(OUT, C.nom + '.json'), JSON.stringify(Object.assign({ nom: C.nom, lang: C.lang, octets: buf.length, ms: Date.now() - t0, requetes: reqs.slice(), docxCharge: await ev('typeof window.docx', false) }, seen), null, 1));
