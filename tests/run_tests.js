@@ -40,7 +40,7 @@ const I = A.ineq([40, 33, 27, 20, 12].map((v, k) => ({ Value: v, CharacteristicO
   const Xn = rows.map(r => [1, r[c('zone_montagne')], r[c('pluie_normale_mm')] / 100, r[c('temp_moy_normale_c')], r[c('mois_favorables_normale')]]), yn = rows.map(r => r[c('cas_confirmes_2024')]), on = rows.map(r => Math.log(r[c('population_2024')]));
   const F = A.nbML(Xn, yn, on); R.nb = { beta: F.beta, se: F.se, theta: F.theta, ll: F.ll }; }
 // 6. Questionnaire (données fictives) : alpha de Cronbach, khi-deux, V de Cramér, régression logistique avec modalité de référence
-{ vm.runInContext(cut(fs.readFileSync(path.join(SRC, 'p22_disciplines.js'), 'utf8'), 'function cronbach', 'function applyScales') + ';this.B={cronbach}', ctx);
+{ vm.runInContext(cut(fs.readFileSync(path.join(SRC, 'p22_disciplines.js'), 'utf8'), 'function cronbach', 'function applyScales') + ';this.B={cronbach,capScore}', ctx);
   const t = fs.readFileSync(D('donnees_education_fictives.csv'), 'utf8').trim().split(/\r?\n/), h = t[0].split(';'), rows = t.slice(1).map(l => l.split(';')), c = k => h.indexOf(k);
   const LK = ['Pas du tout d\'accord', 'Pas d\'accord', 'Ni d\'accord ni pas d\'accord', 'D\'accord', 'Tout à fait d\'accord'], it = ['meta1', 'meta2', 'meta3', 'meta4', 'meta5', 'meta6'];
   const M = rows.map(r => it.map(k => { const v = LK.indexOf(r[c(k)]) + 1; return k === 'meta4' ? 6 - v : v; })), cr = ctx.B.cronbach(M); R.alpha = { alpha: cr.alpha, rdrop: cr.items.map(x => x.r), adrop: cr.items.map(x => x.alphaDel), feldt: ctx.alphaFeldt(cr.alpha, cr.n, cr.k), n: cr.n, k: cr.k };
@@ -56,7 +56,17 @@ const I = A.ineq([40, 33, 27, 20, 12].map((v, k) => ({ Value: v, CharacteristicO
   const pts = C.GEO_GIN.map(C.centroid), xs = pts.map(p => 100 + 40 * p[1] + 15 * Math.sin(3 * p[0])); fs.writeFileSync(D('donnees_spatiales.csv'), 'x;y;v\n' + pts.map((p, i) => [p[0], p[1], xs[i]].join(';')).join('\n'));
   R.lisa = C.localMoran(pts, xs); R.gstar = C.localGstar(pts, xs); { const g = C.moranGlobal(pts, xs); R.moranG = { I: g.I, E: g.E, V: g.V, Z: g.Z, p: g.p }; }
   const rows = []; for (let t = 0; t < 84; t++) { const m = t % 12, mu = Math.exp(7 + 0.004 * t - (t >= 48 ? 0.25 + 0.01 * (t - 48) : 0) + 0.6 * Math.sin(2 * Math.PI * m / 12)); rows.push({ y: 2018 + Math.floor(t / 12), m, adj: Math.round(mu * (1 + 0.15 * nrm())), pop: 500000 * Math.pow(1.002, t) }); }
-  fs.writeFileSync(D('donnees_serie_interrompue.csv'), 'm;adj;pop\n' + rows.map(r => [r.m, r.adj, r.pop].join(';')).join('\n')); const S = C.itsFit(rows, 48, true); R.its = { beta: S.f.beta, se: S.f.se, theta: S.f.theta }; }
+  fs.writeFileSync(D('donnees_serie_interrompue.csv'), 'm;adj;pop\n' + rows.map(r => [r.m, r.adj, r.pop].join(';')).join('\n')); const S = C.itsFit(rows, 48, true);
+  // Étape C3c : IC de Youden (Wald), efficacité et NNT, Ljung-Box sur les résidus de la série interrompue
+  { const g = C.diagTest(90, 12, 10, 188); R.c3c = { diag: [g.se, g.sp, g.ppv, g.npv, g.acc, g.lrp, g.lrn, g.youden], diagLo: [g.seCI[0], g.spCI[0], g.ppvCI[0], g.npvCI[0], g.accCI[0], g.lrpCI[0], g.lrnCI[0]], diagHi: [g.seCI[1], g.spCI[1], g.ppvCI[1], g.npvCI[1], g.accCI[1], g.lrpCI[1], g.lrnCI[1]], youdenCI: g.youdenCI, youdenCI0: C.diagTest(3, 1, 1, 3).youdenCI };
+    const p = C.twoByTwo(15, 85, 30, 70), h = C.twoByTwo(30, 70, 15, 85), x = C.twoByTwo(12, 88, 15, 85);
+    Object.assign(R.c3c, { eff: [p.eff, ...p.effCI], effOR: [p.effOR, ...p.effORCI], nntB: [p.nnt.v, p.nnt.lo, p.nnt.hi], nntH: [h.nnt.v, h.nnt.lo, h.nnt.hi], nntX: [x.nnt.v, x.nnt.nntb, x.nnt.nnth], kinds: [p.nnt.kind, h.nnt.kind, x.nnt.kind, String(x.nnt.cross)].join(' '),
+      lbIts: [S.lb.Q, S.lb.p, S.lb.lag], lbVec: (v => [v.Q, v.p, v.df])(ctx.ljungBox(Array.from({ length: 60 }, (_, t) => Math.sin(t + 1) + 0.3 * Math.cos(3 * (t + 1))), 10, 2)), lbLag: vm.runInContext("[lbLag(84), lbLag(300), lbLag(30)]", ctx) }); }
+  // Score CAP : 200 répondants fictifs, 8 items notés 0/1 (générateur déterministe), seuils 60 et 80 %
+  { let sd = 7; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647, k = 8, M = Array.from({ length: 200 }, () => { const ab = rnd() * 2 - 0.6; return Array.from({ length: k }, (_, j) => rnd() < 1 / (1 + Math.exp(-(ab + 0.8 - 0.25 * j))) ? 1 : 0); });
+    M[5][2] = NaN; M[17][7] = NaN; fs.writeFileSync(D('donnees_cap_fictives.csv'), Array.from({ length: k }, (_, j) => 'q' + (j + 1)).join(';') + '\n' + M.map(r => r.map(v => Number.isFinite(v) ? v : '').join(';')).join('\n'));
+    const cs = ctx.B.capScore(M, [60, 80]), cr = ctx.B.cronbach(M); R.cap = { pct: cs.pct.map(v => Number.isFinite(v) ? v : -1), n: [1, 2, 3].map(l => cs.lvl.filter(v => v === l).length), alpha: cr.alpha }; }
+  R.its = { beta: S.f.beta, se: S.f.se, theta: S.f.theta }; }
 // 8. Taille d'échantillon, adéquation des modèles, typologie, différence de différences
 { const c27 = fs.readFileSync(path.join(SRC, 'p27_methods.js'), 'utf8'), c24 = fs.readFileSync(path.join(SRC, 'p24_lab.js'), 'utf8');
   vm.runInContext(cut(c27, 'const zq', 'function labSize') + cut(c27, 'function olsFit', 'function modelChecks') + cut(c27, 'function jacobiEig', 'function typologyRun') + cut(c27, 'function didFit', 'function didSection') + ';this.E={sampleSize,olsFit,bpTest,cooks,vifs,pcaAnalysis,wardHC,didFit,compositeIndex,quintileCut}', ctx);

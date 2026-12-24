@@ -48,7 +48,7 @@ function itsFit(rows, i0, usePop) { const n = rows.length, X = [], y = [], off =
   const mu = X.map((x, i) => Math.exp(x.reduce((s, v, j) => s + v * f.beta[j], 0) + off[i])), cf = X.map((x, i) => Math.exp(x.reduce((s, v, j) => s + (j === 2 || j === 3 ? 0 : v * f.beta[j]), 0) + off[i]));
   const res = y.map((v, i) => (v - mu[i]) / Math.sqrt(mu[i] + mu[i] * mu[i] / f.theta)), r1 = res.slice(1).reduce((s, v, i) => s + v * res[i], 0) / res.reduce((s, v) => s + v * v, 0);
   const post = X.map((x, i) => x[2] ? i : -1).filter(i => i >= 0), diff = post.reduce((s, i) => s + (cf[i] - mu[i]), 0), year = Math.exp(12 * f.beta[3]), yLo = Math.exp(12 * (f.beta[3] - 1.96 * f.se[3])), yHi = Math.exp(12 * (f.beta[3] + 1.96 * f.se[3]));
-  return { f, pre: e(1), level: e(2), slope: e(3), year: { est: year, lo: yLo, hi: yHi }, mu, cf, y, r1, diff, nPre: i0, nPost: post.length }; }
+  return { f, pre: e(1), level: e(2), slope: e(3), year: { est: year, lo: yLo, hi: yHi }, mu, cf, y, r1, diff, nPre: i0, nPost: post.length, res, lb: ljungBox(res, lbLag(res.length)) }; }
 function itsSection() { const fr = LANG === 'fr'; let P; try { P = parseDistrict($('dCsv').value); } catch (e) { return; } const R = P.rows; if (R.length < 24) return; const host = $('dOut'); if (!host || $('itsBox')) return;
   // Mois proposé par défaut : premier mois MILDA ; à défaut, le milieu de la série (au moins 12 mois avant et 6 après)
   const iM = R.findIndex(q => q.milda === 1), iDef = iM >= 0 ? iM : Math.min(Math.max(Math.floor(R.length / 2), 12), R.length - 6);

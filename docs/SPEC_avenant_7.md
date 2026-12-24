@@ -121,6 +121,9 @@ Analyse des correspondances multiples et profils ; modèles multiniveaux ; indic
 ### 5.8 Services de santé, clinique et spécialités
 Performance hospitalière (durée de séjour, taux d'occupation, mortalité ajustée) ; disponibilité des intrants et jours de rupture ; coût de la maladie, dépenses catastrophiques et appauvrissantes, ratio coût-efficacité ; essais cliniques (intention de traiter, per protocole, non-infériorité, CONSORT) ; survie et modèles pronostiques (calibration, discrimination) ; pharmacovigilance (ROR, PRR) ; observance (proportion de jours couverts) ; dépistage ; indices d'odontologie (CAO/DMFT, CPITN) ; acuité visuelle en logMAR et catégories OMS ; audiométrie ; échelles de gériatrie et de handicap (Washington Group) ; activité physique (IPAQ, METs) ; détection automatique d'épidémies (EARS, Farrington) et nombre de reproduction effectif ; traumatismes et sécurité routière ; écologie et biodiversité (Shannon, Simpson, Pielou, raréfaction) ; ethnobotanique (fréquence de citation, valeur d'usage, consensus des informateurs, niveau de fidélité) ; santé au travail (taux de fréquence et de gravité, SMR, SIR, matrices de risques, questionnaire nordique) ; profils de dissolution ; taux de fonctionnalité des équipements.
 
+### 5.9 Sciences de l'environnement, territoires et développement durable
+Sols et agronomie : granulométrie, pH, matière organique, capacité d'échange cationique, indices de fertilité, érosion (équation universelle révisée des pertes en terre), rendements et facteurs associés. Ressources en eau : bilan hydrique simple, régimes de débits, **indices de sécheresse SPI et SPEI**, suivi piézométrique. Biodiversité et écologie : richesse, **Shannon, Simpson, Pielou**, courbes de raréfaction et d'accumulation, similarité entre sites (Jaccard, Bray-Curtis), ordination (ACP, et positionnement multidimensionnel non métrique). Forêts et occupation des sols : **taux annuel de déforestation**, matrices de changement entre deux dates, fragmentation (indices simples) à partir de surfaces importées. Déchets et économie circulaire : production par habitant et par jour, composition, **taux de valorisation et de collecte**. Énergie : accès, consommation, part des énergies renouvelables, cuisson propre. **Industries extractives et mines** : suivi des rejets et des normes, indicateurs d'une étude d'impact environnemental et social, réhabilitation des sites, plaintes et doléances des riverains, exposition perçue et symptômes déclarés. Climat : **indices climatiques standardisés** (jours de forte chaleur, précipitations extrêmes, longueur de la saison des pluies), tendances (déjà présentes). Développement durable et éducation : **indicateurs des ODD** choisis par l'auteur, échelles de comportement et d'attitude pro-environnementale, évaluation avant-après d'une action d'éducation au développement durable, empreinte simple (eau, déchets, énergie) à partir de facteurs déclarés et sourcés.
+
 ## 5. Calendrier proposé
 
 | Version | Contenu | Période indicative |
@@ -134,7 +137,8 @@ Performance hospitalière (durée de séjour, taux d'occupation, mortalité ajus
 | 5.5 | laboratoire, biologie et vecteurs | octobre et novembre 2027 |
 | 5.6 | nutrition, santé maternelle et populations | décembre 2027 et janvier 2028 |
 | 5.7 | sociologie, éducation et inégalités | février 2028 |
-| 5.8 | services de santé, clinique et spécialités | à partir de mars 2028 |
+| 5.8 | services de santé, clinique et spécialités | mars et avril 2028 |
+| 5.9 | sciences de l'environnement et développement durable | à partir de mai 2028 |
 
 Ce calendrier est indicatif. Chaque sous-version est publiée seulement quand ses tests contre R passent et que l'auteur a validé son essai en ligne.
 

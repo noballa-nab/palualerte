@@ -62,6 +62,25 @@ test("2 x 2 : OR et IC (Woolf)", c(30*85/(70*15), exp(log(30*85/(70*15)) + c(-1,
 test("2 x 2 : Fisher exact", fisher.test(mt)$p.value, J$t22$pFisher)
 test("Test diagnostique : sensibilité et IC exact", c(90/100, binom.test(90, 100)$conf.int), c(J$diag$se, J$diag$seCI))
 test("Test diagnostique : spécificité et IC exact", c(188/200, binom.test(188, 200)$conf.int), c(J$diag$sp, J$diag$spCI))
+# Étape C3c : IC de Wald de l'indice de Youden (borné entre −1 et 1) ; comparaison à epiR::epi.tests (IC exacts de Clopper-Pearson)
+C3 <- J$c3c; se <- 90/100; sp <- 188/200; yW <- (se + sp - 1) + c(-1, 1) * qnorm(.975) * sqrt(se*(1-se)/100 + sp*(1-sp)/200)
+test("Indice de Youden : IC de Wald (Se(1-Se)/n1 + Sp(1-Sp)/n0)", yW, C3$youdenCI, 1e-6)
+s0 <- 0.75; y0 <- pmin(1, pmax(-1, (2*s0 - 1) + c(-1, 1) * qnorm(.975) * sqrt(2 * s0*(1-s0)/4)))
+test("Indice de Youden : IC de Wald borné entre -1 et 1 (petits effectifs)", y0, C3$youdenCI0, 1e-6)
+if (requireNamespace("epiR", quietly = TRUE)) { et <- epiR::epi.tests(as.table(matrix(c(90, 12, 10, 188), nrow = 2, byrow = TRUE)), method = "exact", digits = 4)$detail; g <- function(s) et[et$statistic == s, ]
+  ks <- c("se", "sp", "pv.pos", "pv.neg", "diag.ac", "lr.pos", "lr.neg"); test("Test diagnostique : Se, Sp, VPP, VPN, exactitude, RV+, RV-, Youden (epiR::epi.tests)", c(sapply(ks, function(s) g(s)$est), g("youden")$est), C3$diag, 1e-9)
+  test("Test diagnostique : bornes inférieures des IC (Clopper-Pearson ; RV de Simel) (epiR)", sapply(ks, function(s) g(s)$lower), C3$diagLo, 1e-6)
+  test("Test diagnostique : bornes supérieures des IC (epiR)", sapply(ks, function(s) g(s)$upper), C3$diagHi, 1e-6)
+  cat(sprintf("        Indice de Youden : IC de Wald %.4f–%.4f ; IC d'epiR (somme des bornes de Se et Sp) %.4f–%.4f\n", C3$youdenCI[1], C3$youdenCI[2], g("youden")$lower, g("youden")$upper))
+  e2 <- epiR::epi.2by2(as.table(matrix(c(15, 85, 30, 70), nrow = 2, byrow = TRUE)), method = "cohort.count")$massoc.detail
+  test("Efficacité (1 - RR) x 100 et IC (epiR, RR de Wald)", c(100 * (1 - e2$RR.strata.wald$est), 100 * (1 - e2$RR.strata.wald$upper), 100 * (1 - e2$RR.strata.wald$lower)), C3$eff, 1e-6)
+  test("NNT et IC d'Altman (epiR::epi.2by2, NNT de Wald)", c(abs(e2$NNT.strata.wald$est), sort(abs(c(e2$NNT.strata.wald$lower, e2$NNT.strata.wald$upper)))), C3$nntB, 1e-6)
+} else cat("epiR absent : comparaisons du test diagnostique, de l'efficacité et du NNT ignorées\n")
+orp <- 15*70/(85*30); so <- sqrt(1/15 + 1/85 + 1/30 + 1/70); test("Efficacité (1 - OR) x 100 et IC (Woolf)", c(100*(1 - orp), 100*(1 - orp*exp(qnorm(.975)*so)), 100*(1 - orp*exp(-qnorm(.975)*so))), C3$effOR, 1e-6)
+nn <- function(a, b, c, d) { p1 <- a/(a+b); p0 <- c/(c+d); rd <- p1 - p0; s <- sqrt(p1*(1-p1)/(a+b) + p0*(1-p0)/(c+d)); list(rd = rd, ci = rd + c(-1, 1) * qnorm(.975) * s) }
+h <- nn(30, 70, 15, 85); test("NNTH (exposition nuisible) et IC d'Altman", c(1/h$rd, sort(1/h$ci)), C3$nntH, 1e-6)
+x <- nn(12, 88, 15, 85); test("NNT non significatif : NNTB et NNTH (bornes inversées, Altman 1998)", c(1/abs(x$rd), 1/abs(x$ci[1]), 1/x$ci[2]), C3$nntX, 1e-6)
+test("NNT : sens (B, H, B) et passage par l'infini", as.numeric(C3$kinds == "B H B true"), 1, 1e-12)
 if (requireNamespace("pROC", quietly = TRUE)) { rr <- read.csv2("donnees_roc_fictives.csv", dec = "."); ro <- pROC::roc(rr$reference, rr$score, direction = "<", levels = c(0, 1), quiet = TRUE); ci <- pROC::ci.auc(ro, method = "delong")
   test("ROC : AUC et IC de DeLong (pROC)", c(as.numeric(pROC::auc(ro)), ci[1], ci[3]), c(J$roc$auc, J$roc$ci)) } else cat("pROC absent : test ROC ignoré\n")
 if (requireNamespace("metafor", quietly = TRUE)) { e <- c(0.55, 0.70, 0.48, 0.81, 0.62); lo <- c(0.40, 0.52, 0.30, 0.63, 0.45); hi <- c(0.76, 0.94, 0.77, 1.04, 0.85); m <- metafor::rma(log(e), sei = (log(hi) - log(lo))/(2*qnorm(.975)), method = "DL")
@@ -73,7 +92,13 @@ if (requireNamespace("spdep", quietly = TRUE)) { sp <- read.csv2("donnees_spatia
   test("Moran global : I, E, variance, z, p (spdep::moran.test)", c(mg$estimate[1], mg$estimate[2], mg$estimate[3], mg$statistic, mg$p.value), c(J$moranG$I, J$moranG$E, J$moranG$V, J$moranG$Z, J$moranG$p)) } else cat("spdep absent : tests spatiaux ignorés\n")
 it <- read.csv2("donnees_serie_interrompue.csv", dec = "."); it$t <- 0:(nrow(it) - 1); it$post <- as.integer(it$t >= 48); it$tp <- it$post * (it$t - 48); a <- 2 * pi * it$m / 12
 fi <- glm.nb(adj ~ t + post + tp + sin(a) + cos(a) + sin(2*a) + cos(2*a) + offset(log(pop)), data = it)
-test("Série interrompue : coefficients (glm.nb)", coef(fi), J$its$beta, 1e-5); test("Série interrompue : erreurs types", sqrt(diag(vcov(fi))), J$its$se, 1e-5)
+test("Série interrompue : coefficients (glm.nb)", coef(fi), J$its$beta, 1e-5);
+# Étape C3c : Ljung-Box sur les résidus de Pearson de la série interrompue (16 retards = min(24, 84 / 5)) et sur une série fixe
+C3 <- J$c3c; bx <- Box.test(residuals(fi, type = "pearson"), lag = 16, type = "Ljung-Box", fitdf = 0)
+test("Ljung-Box, résidus de la série interrompue (Box.test, 16 retards)", c(bx$statistic, bx$p.value, 16), C3$lbIts, 1e-4)
+tt <- 1:60; bv <- Box.test(sin(tt) + 0.3 * cos(3 * tt), lag = 10, type = "Ljung-Box", fitdf = 2)
+test("Ljung-Box, série fixe (Box.test, lag = 10, fitdf = 2)", c(bv$statistic, bv$p.value, bv$parameter), C3$lbVec, 1e-10)
+test("Ljung-Box : retards min(24, n / 5) pour n = 84, 300, 30", c(min(24, floor(84/5)), min(24, floor(300/5)), min(24, floor(30/5))), C3$lbLag, 1e-12); test("Série interrompue : erreurs types", sqrt(diag(vcov(fi))), J$its$se, 1e-5)
 # Version 4.4 : taille d'échantillon, adéquation des modèles, typologie, différence de différences
 z <- qnorm(.975); n0 <- z^2*.3*.7/.04^2; n1 <- n0*2/(1+(n0*2-1)/10000)
 test("Taille d'échantillon : proportion (effet de plan, population finie)", c(n0, n1, ceiling(n1/.9)), c(J$ss$prop$raw, J$ss$prop$n, J$ss$prop$final), 1e-4)
@@ -337,4 +362,9 @@ bR <- brR(od)
 test("B3b Brant global : χ², ddl, p", bR$omni, P4$brOmni, 1e-6)
 test("B3b Brant par variable (zone, âge, accueil) : χ², ddl, p", bR$vars, P4$brVars, 1e-6)
 test("B3b logits binaires successifs : pentes (glm)", bR$cut, P4$cut, 1e-6)
+# Étape C3c : score CAP (8 items notés 0/1, répondants complets), niveaux à 60 et 80 %, alpha de Cronbach
+cp <- read.csv2("donnees_cap_fictives.csv"); pc <- 100 * rowSums(cp) / ncol(cp); pc[is.na(pc)] <- -1
+test("Score CAP : % du score maximal (répondants ayant répondu à tous les items)", pc, J$cap$pct, 1e-12)
+pv <- pc[pc >= 0]; test("Score CAP : effectifs des niveaux (< 60, 60 à < 80, >= 80 %)", as.numeric(table(cut(pv, c(-Inf, 60, 80, Inf), right = FALSE))), J$cap$n, 1e-12)
+cc <- na.omit(cp); kk <- ncol(cc); test("Score CAP : alpha de Cronbach (formule de Cronbach, items 0/1)", kk/(kk - 1) * (1 - sum(apply(cc, 2, var)) / var(rowSums(cc))), J$cap$alpha, 1e-10)
 cat(sprintf("\nBilan : %d test(s) réussi(s), %d échec(s).\n", ok, ko))

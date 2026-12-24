@@ -282,6 +282,11 @@ function apc(years, vals) { const pts = years.map((y, i) => [y, vals[i]]).filter
   const X = pts.map(([y]) => [1, y - pts[0][0]]), f = glm(X, pts.map(([, v]) => Math.log(v)), 'gaussian'), b = f.beta[1], se = f.se[1], tq = tInv975(pts.length - 2);
   return { apc: 100 * (Math.exp(b) - 1), lo: 100 * (Math.exp(b - tq * se) - 1), hi: 100 * (Math.exp(b + tq * se) - 1), p: f.pval[1], y0: pts[0][0], y1: pts[pts.length - 1][0], n: pts.length }; }
 function acf(x, L) { const v = x.filter(Number.isFinite), m = mean(v), d = v.reduce((s, a) => s + (a - m) ** 2, 0); return Array.from({ length: L }, (_, k) => { let s = 0; for (let i = 0; i + k + 1 < v.length; i++) s += (v[i] - m) * (v[i + k + 1] - m); return s / d; }); }
+// Test de Ljung et Box (1978) sur des résidus, comme Box.test(type = "Ljung-Box", lag, fitdf) de R
+function ljungBox(x, lag, fitdf = 0) { const v = x.filter(Number.isFinite), n = v.length, df = lag - fitdf; if (!(lag >= 1) || df < 1 || n < lag + 3) return null; const r = acf(v, lag);
+  const Q = n * (n + 2) * r.reduce((s, rk, k) => s + rk * rk / (n - k - 1), 0); return { Q, df, lag, fitdf, n, p: chi2Sf(Q, df) }; }
+// Nombre de retards : 2 cycles saisonniers (2 × 12 mois), au plus n / 5 (Hyndman et Athanasopoulos, 2021, § 5.4)
+const lbLag = (n, m = 12) => Math.max(1, Math.min(2 * m, Math.floor(n / 5)));
 function ma2x12(x) { return x.map((_, i) => { if (i < 6 || i + 6 >= x.length) return NaN; let s = 0.5 * x[i - 6] + 0.5 * x[i + 6]; for (let k = -5; k <= 5; k++) s += x[i + k]; return s / 12; }); }
 const fmtP = p => !Number.isFinite(p) ? '–' : p < 0.001 ? (LANG === 'fr' ? '< 0,001' : '< 0.001') : fmt(p, 3);
 const sigTxt = p => p < 0.05 ? (LANG === 'fr' ? 'statistiquement significatif' : 'statistically significant') : (LANG === 'fr' ? 'non significatif' : 'not significant');
