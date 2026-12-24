@@ -175,6 +175,9 @@ function gamesHowell(groups, labels) { const k = groups.length, d = groups.map(d
 // Correction de Holm (1979), comme p.adjust(method = "holm")
 function holmAdjust(p) { const o = p.map((v, i) => i).sort((a, b) => p[a] - p[b]), m = p.length, r = new Array(m); let mx = 0;
   o.forEach((i, k) => { mx = Math.max(mx, Math.min(1, (m - k) * p[i])); r[i] = mx; }); return r; }
+// Correction de Benjamini et Hochberg (1995), taux de fausses découvertes, comme p.adjust(method = "BH")
+function bhAdjustP(p) { const m = p.length, o = p.map((v, i) => i).sort((a, b) => p[b] - p[a]), r = new Array(m); let mn = 1;
+  o.forEach((i, k) => { mn = Math.min(mn, p[i] * m / (m - k)); r[i] = Math.min(1, mn); }); return r; }
 // Comparaisons deux à deux de Dunn (1964) après un test de Kruskal-Wallis, rangs moyens avec correction des ex aequo, p ajustées par Holm
 function dunnHolm(groups, labels) { const all = groups.flat(), N = all.length, { r, ties } = ranks(all), mr = []; let k0 = 0;
   groups.forEach(g => { mr.push(r.slice(k0, k0 + g.length).reduce((s, v) => s + v, 0) / g.length); k0 += g.length; });

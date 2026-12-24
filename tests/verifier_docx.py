@@ -78,6 +78,17 @@ for f in fichiers:
     test(f'{nom} : tableaux de 8 colonnes ou plus en paysage ({sum(1 for _, nc in tbls if nc >= 8)} tableau(x), {sum(1 for _, l in sects if l)} section(s) paysage)', not bad, bad)
     lsz = [m.group(0) for m in re.finditer(r'<w:pgSz [^>]*/>', doc)]
     test(f'{nom} : sections paysage au format A4 couché (16838 × 11906)', all(('w:w="16838"' in x and 'w:h="11906"' in x) == ('landscape' in x) for x in lsz), lsz)
+    # Contenu de chaque section en paysage : au moins un tableau, aucune figure, et pas seulement des tableaux d'une ligne (page presque vide)
+    bounds = [0] + [m.end() for m in re.finditer(r'<w:sectPr\b.*?</w:sectPr>', doc, re.S)]
+    lsecs = [doc[bounds[k]:bounds[k + 1]] for k in range(len(bounds) - 1) if 'w:orient="landscape"' in doc[bounds[k]:bounds[k + 1]][-600:]]
+    rowsOf = lambda s: [len(re.findall(r'<w:tr[ >]', x)) - 1 for x in re.findall(r'<w:tbl>.*?</w:tbl>', s, re.S)]
+    test(f'{nom} : {len(lsecs)} section(s) en paysage, chacune avec un tableau et sans figure', all(rowsOf(s) and '<w:drawing>' not in s for s in lsecs))
+    if nom.startswith(('these', 'memoire', 'article')): test(f'{nom} : aucune section en paysage ne contient seulement des tableaux d\'une ligne', not [s for s in lsecs if max(rowsOf(s) or [0]) <= 1], [rowsOf(s) for s in lsecs if max(rowsOf(s) or [0]) <= 1][:3])
+    R['lsecs'] = len(lsecs)
+    if nom.startswith(('these', 'memoire', 'article')):
+        cq = [c for c in re.findall(r'<w:t[^>]*>([^<]*)</w:t>', doc) if re.search(r'Description des variables quantitatives|Description of the quantitative variables', c)]
+        c1 = len(re.findall(r'Description de (?:&#171;|«)', doc))
+        test(f'{nom} : un seul tableau descriptif pour les variables quantitatives (thèse, mémoire, article)', len(cq) >= 1 and c1 == 0, (len(cq), c1))
     imgs = [m.start() for m in re.finditer(r'<w:drawing>', doc)]
     test(f'{nom} : figures en portrait', not any(landOf(p) for p in imgs))
     if nom.startswith('memoire'):
@@ -103,6 +114,9 @@ for f in fichiers:
     if SOFFICE:
         tmp = tempfile.mkdtemp(); r = subprocess.run([SOFFICE, '--headless', '--convert-to', 'pdf', '--outdir', tmp, f], capture_output=True, timeout=300)
         pdf = os.path.join(tmp, os.path.basename(f)[:-5] + '.pdf'); b = open(pdf, 'rb').read() if os.path.exists(pdf) else b''
+        boxes = [tuple(float(v) for v in m.groups()) for m in re.finditer(rb'/MediaBox\s*\[\s*([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)\s*\]', b)]
+        lpages = sum(1 for x0, y0, x1, y1 in boxes if x1 - x0 > y1 - y0)
+        test(f'{nom} : {lpages} page(s) en paysage dans le PDF, pas plus de deux par section en paysage ({R["lsecs"]})', R['lsecs'] <= lpages <= 2 * R['lsecs'] if R['lsecs'] else lpages == 0, (lpages, R['lsecs']))
         pages = len(re.findall(rb'/Type\s*/Page[^s]', b)); test(f'{nom} : ouvert et converti en PDF par LibreOffice ({pages} pages)', r.returncode == 0 and b[:5] == b'%PDF-' and pages >= 1, r.stderr[-200:])
         shutil.rmtree(tmp, ignore_errors=True)
     else: print(f'(LibreOffice introuvable : conversion non testée pour {nom})')

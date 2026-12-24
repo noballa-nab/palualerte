@@ -35,6 +35,8 @@ const CASES = [
   { nom: 'calculateur_2x2_fr', lang: 'fr', js: `(async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); localStorage.removeItem('palu_acad'); localStorage.removeItem('palu_frame'); applyLang('fr'); await wait(300); goTab('vSante'); await wait(300); if (!$('l2Go')) renderLab(); await wait(300);
       ACAD.tool = { l2: true }; const keep = labShow; labShow = (id, rep, p) => { window.__REP = rep; keep(id, rep, p); }; lab2x2(); labShow = keep; await wait(1500); window.__BOX = $('l2Res'); })()` }];
 CASES[1].js = CASES[0].js.replace("applyLang('fr')", "applyLang('en')");
+// Format article : un seul tableau descriptif des variables quantitatives (« Tableau 1 »), sans sigles ni annexes lettrées
+CASES.push({ nom: 'article_fr', lang: 'fr', js: CASES[0].js.replace("localStorage.removeItem('palu_acad');", "localStorage.removeItem('palu_acad'); localStorage.setItem('palu_frame', JSON.stringify({ type: 'article' }));") });
 CASES[4].js = CASES[0].js.replace("localStorage.removeItem('palu_acad');", "localStorage.removeItem('palu_acad'); localStorage.setItem('palu_frame', JSON.stringify({ type: 'memoire' }));");
 CASES[3].js = CASES[0].js.replace("localStorage.removeItem('palu_acad');", "localStorage.removeItem('palu_acad'); localStorage.setItem('palu_frame', JSON.stringify({ type: 'these' })); ACAD.chap = '3'; ACAD.real = 'M. Maomou, 2026'; ACAD.sig = 'CSU = centre de santé urbain';");
 

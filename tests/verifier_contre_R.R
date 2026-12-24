@@ -168,6 +168,11 @@ test("Dunn : p ajustées par Holm (6 comparaisons)", p.adjust(pd, "holm"), B$dun
 ct <- cor.test(ce$age, ce$poids_naissance_g); test("Pearson : r, IC 95 % (z de Fisher), p", c(unname(ct$estimate), ct$conf.int, ct$p.value), B$pearson, 1e-9)
 cs <- suppressWarnings(cor.test(ce$age, ce$cout_gnf, method = "spearman", exact = FALSE)); test("Spearman : ρ et p", c(unname(cs$estimate), cs$p.value), B$spearman, 1e-9)
 test("Correction de Holm (p.adjust)", p.adjust(c(0.01, 0.04, 0.03, 0.2, 0.001), "holm"), B$holm, 1e-12)
+# Étape C3b : colonne « p ajusté » du tableau bivarié
+p12 <- c(0.01, 0.04, 0.03, 0.2, 0.001, 0.04, 0.5, 0.9, 0.0004, 0.03, 0.07, 1)
+test("Holm, 12 tests avec ex aequo (p.adjust)", p.adjust(p12, "holm"), B$holm12, 1e-12)
+test("Benjamini-Hochberg, 12 tests avec ex aequo (p.adjust)", p.adjust(p12, "BH"), B$bh12, 1e-12)
+test("Benjamini-Hochberg, un seul test (p inchangé)", p.adjust(0.03, "BH"), B$bh1, 1e-12)
 # Étape B2a : régression de Poisson à variance robuste (sandwich HC0) et unité lisible des variables continues
 suppressMessages(library(sandwich)); B2 <- J$b2a
 dm <- data.frame(y = as.integer(ce$indication_documentee == "Non"), cic = as.integer(ce$uterus_cicatriciel == "Oui"), age = ce$age, niv = factor(ce$niveau_instruction, LV))
