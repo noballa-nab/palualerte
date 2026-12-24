@@ -7,6 +7,8 @@ Chaque calcul statistique est comparé à sa référence dans R (`tests/`). Crit
 
 **Export Word (étape C1c, décembre 2026).** `tests/essai_docx.js` produit dans Chrome sans fenêtre trois fichiers .docx (rapport académique fictif « césarienne » en français et en anglais, calculateur « tableau 2 × 2 » au format académique) ; `tests/verifier_docx.py` (Python standard) contrôle pour chacun : archive et parties XML valides ; nombre de tableaux Word et d'images égal à celui du rapport affiché ; images à 300 dpi ; numéros des légendes (champs SEQ) identiques au rapport ; styles Légende et Titre ; table des matières et listes ; mise à jour des champs à l'ouverture ; notes et références conservées ; langue ; aucune requête réseau pendant l'export ; taille au plus 15 Mo ; ouverture et conversion en PDF par LibreOffice. Résultat attendu : « Word : N contrôles réussis, 0 échec ».
 
+**Contrôle de la qualité des données (étape C2, décembre 2026).** Sur un fichier fictif avec défauts volontaires (`tests/donnees_audit_fictives.csv`), les doublons (`duplicated`), les barrières extérieures de Tukey (`quantile(type = 7)`, Q1 − 3 EIQ et Q3 + 3 EIQ) et les incohérences entre variables sont comparés à R ; le repérage des codes de non-réponse, la lecture des contraintes Kobo, la période proposée d'après le cadre et les noms de fichier sont vérifiés sur 18 cas. Le carnet de décisions est vérifié dans le navigateur : empreinte SHA-256 identique à celle calculée hors du navigateur, aucune entrée contenant un identifiant, annexe reprise dans le .docx.
+
 ## 2. Validité sur données réelles (à faire)
 | Étape | Données | Critère de réussite |
 |---|---|---|
