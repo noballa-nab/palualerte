@@ -126,11 +126,55 @@ for f in fichiers:
         test(f'{nom} : pas de liste des sigles hors thèse et mémoire', not re.search(r'Liste des sigles|List of abbreviations', doc))
     if nom == 'cesarienne_en':
         test(f'{nom} : référence de Welch avec guillemets anglais', '“Student' in doc and '«' not in doc, [m for m in re.findall(r'.{30}Student.{20}', doc)][:1])
+    # ===== Étape D0 : six corrections après l'essai en ligne de l'auteur =====
+    dec = lambda s: s.replace('&lt;', '<').replace('&gt;', '>').replace('&quot;', '"').replace('&apos;', "'").replace('&amp;', '&')
+    cells = [dec(''.join(re.findall(r'<w:t[^>]*>([^<]*)</w:t>', c))).strip() for c in re.findall(r'<w:tc>(.*?)</w:tc>', doc, re.S)]
+    paras = [dec(''.join(re.findall(r'<w:t[^>]*>([^<]*)</w:t>', p))) for p in re.findall(r'<w:p[ >].*?</w:p>', doc, re.S)]
+    if nom in ('cesarienne_fr', 'cesarienne_en', 'memoire_fr'):
+        # 1) plus de 10 tests sur la même variable dépendante : colonne « p ajusté » (Holm) même hors article et thèse
+        test(f'{nom} : colonne « p ajusté » automatique au-delà de 10 tests (21 tests)', any(c in ('p ajusté', 'Adjusted p', 'adjusted p') for c in cells) and ('Holm' in doc), [c for c in cells if 'ajust' in c.lower()][:2])
+    if nom.startswith(('cesarienne', 'these', 'memoire', 'article')) and not nom.startswith('article_corrige'):
+        # 2) « Analyse statistique » découpée en sous-parties (titres de niveau 3)
+        H3 = [h for lv, h in heads if lv == 3]; want = ['Contrôle des données', 'Description des variables', 'Analyse bivariée', 'Données manquantes'] if fr else ['Data check', 'Description of the variables', 'Bivariate analysis', 'Missing data']
+        test(f'{nom} : « Analyse statistique » en sous-parties ({", ".join(want)})', all(any(re.sub(r'^[\d.]+\s*', '', h).strip() == w for h in H3) for w in want), H3[:8])
+    if nom.startswith('projet'):
+        # 3) résumé du projet guidé : effectif puis résultat de chaque hypothèse
+        ia = next((i for i, p in enumerate(paras) if p.strip() in ('Résultats pour le résumé', 'Results for the abstract')), -1); ab = paras[ia + 1] if ia >= 0 else ''
+        test(f'{nom} : « Résultats pour le résumé » avec les résultats de H1 à H4', all(f'H{k} : ' in ab for k in range(1, 5)) and 'hypothèse' in ab, ab[:120])
+        # 6a) colonne p du tableau des hypothèses remplie (« < 0,001 » n'est plus effacé)
+        hp = {}
+        for i in range(len(cells) - 4):
+            if re.fullmatch(r'H\d', cells[i]) and cells[i] not in hp: hp[cells[i]] = cells[i + 3]
+        test(f'{nom} : colonne p du tableau des hypothèses remplie pour H1 à H4', len(hp) >= 4 and all(hp.get(f'H{k}') for k in range(1, 5)), hp)
+        # 6c) annexe « Contrôle des données » juste après les Références
+        H1 = [h for lv, h in heads if lv == 1]; ir = next((i for i, h in enumerate(H1) if re.search(r'Références|References', h)), -1)
+        test(f'{nom} : annexe « Contrôle des données » juste après les Références', ir >= 0 and ir + 1 < len(H1) and re.search(r'contrôle des données|data check', H1[ir + 1], re.I), H1[ir:ir + 2])
+    if nom == 'projet_education_fr':
+        test(f'{nom} : p < 0,001 affiché pour H1, H3 et H4', all(hp.get(k) == '< 0,001' for k in ('H1', 'H3', 'H4')), hp)
+        # 6b) pas d'analyse spatiale : ni phrase ni référence de Moran ; références limitées aux auteurs cités
+        test(f'{nom} : référence Moran (1950) absente d\'une enquête sans analyse spatiale', 'Moran' not in doc)
+    if nom == 'projet_guinee_fr':
+        test(f'{nom} : référence Moran (1950) gardée quand l\'indice de Moran est calculé', 'Moran PAP' in doc and 'indice de Moran' in doc)
+    if nom == 'regle_figures_fr':
+        # 4) formes choisies à la main signalées, puis ramenées à la règle commune : plus de figure descriptive pour ces variables qualitatives
+        X = R.get('extra') or {}
+        test(f'{nom} : 2 formes choisies à la main signalées, bouton « Appliquer la même règle à tous les points »', X.get('btn') and X.get('own') == 2, X)
+        test(f'{nom} : après le bouton, même règle pour toutes les variables qualitatives (aucune figure descriptive qualitative)', X.get('after') == 0 and not any(re.match(r'Répartition selon «', c) for c in R['figCaps']), [c[:50] for c in R['figCaps'] if c.startswith('Répartition selon')])
+    if nom == 'article_fr':
+        # 5) article : figure bivariée seulement pour les associations significatives (uterus_cicatriciel, motif_declare)
+        cc = [re.sub(r'[\s\u00a0\u202f]+', ' ', c) for c in R['figCaps']]
+        bv = sorted(set((re.search(r'Oui » selon « ([^»]+?) »', c) or re.search(r': « ([^»]+?) » selon « indication_documentee »', c)).group(1) for c in cc if re.search(r'Oui » selon «|» selon « indication_documentee »', c)))
+        test(f'{nom} : figures bivariées limitées aux variables significatives', bv == ['motif_declare', 'uterus_cicatriciel'], bv)
+    # Étape D1 : annexe « Code R » en thèse et en mémoire (police à chasse fixe, lecture du fichier, tableaux rangés sous leur numéro) ; absente ailleurs par défaut
+    if nom.startswith('these') or nom.startswith('memoire'):
+        test(f'{nom} : annexe « Code R » avec le code de chaque point (Consolas, read.table, TAB[["Tableau …"]], ggplot)', 'Code R' in doc and 'w:ascii="Consolas"' in doc and 'read.table(text = lignes' in doc and 'TAB[[&quot;Tableau' in doc and 'ggplot(' in doc, re.findall(r'TAB\[\[[^\]]{0,30}', doc)[:2])
+    elif nom.startswith('cesarienne') or nom.startswith('article'):
+        test(f'{nom} : pas d\'annexe « Code R » par défaut hors thèse et mémoire', 'w:ascii="Consolas"' not in doc and 'read.table(' not in doc)
     if nom.startswith('these'):
         H1 = [h for lv, h in heads if lv == 1]
         test(f'{nom} : liste des sigles en tête du rapport', H1 and re.search(r'Liste des sigles|List of abbreviations', H1[0]), H1[:2])
         an = [h for h in H1 if re.match(r'^(Annexe|Appendix) [A-Z]\.', h)]
-        test(f'{nom} : annexes A. Traçabilité, B. Grille de rédaction, C. Carnet de décisions analytiques', [re.sub(r'\s*:.*$', '', h) for h in an] == (['Annexe A. Traçabilité', 'Annexe B. Grille de rédaction', 'Annexe C. Carnet de décisions analytiques'] if fr else ['Appendix A. Traceability', 'Appendix B. Reporting checklist', 'Appendix C. Analytical decision log']), an)
+        test(f'{nom} : annexes A. Traçabilité, B. Grille de rédaction, C. Carnet de décisions analytiques, D. Code R', [re.sub(r'\s*:.*$', '', h) for h in an] == (['Annexe A. Traçabilité', 'Annexe B. Grille de rédaction', 'Annexe C. Carnet de décisions analytiques', 'Annexe D. Code R'] if fr else ['Appendix A. Traceability', 'Appendix B. Reporting checklist', 'Appendix C. Analytical decision log', 'Appendix D. R code']), an)
         ir = next((i for i, h in enumerate(H1) if re.search(r'Références|References', h)), -1)
         test(f'{nom} : annexes regroupées à la fin, juste après les Références', ir >= 0 and H1[ir + 1:] == an, H1[ir:])
         test(f'{nom} : tableaux numérotés par chapitre (3.k) et par annexe (A.k)', R['tabNums'] and all(re.match(r'^(\d+|[A-Z])\.\d+$', n) for n in R['tabNums'].split(',')) and any(n.startswith('3.') for n in R['tabNums'].split(',')) and any(n.startswith('A.') for n in R['tabNums'].split(',')), R['tabNums'])

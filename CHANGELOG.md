@@ -15,6 +15,20 @@
 - **Documentation et essai complet (C3f)** : guide « Analyse et rapport », page Méthodes et journal des versions en français et en anglais ; essai de bout en bout dans les deux langues (`docs/VALIDATION.md`).
 - Spécifications de la version 5.0 ajoutées sans traitement : `docs/SPEC_avenant_7.md` à `docs/SPEC_avenant_11.md`.
 
+### Code R, SPSS et Stata du rapport (étape D, décembre 2026)
+- **Corrections après l'essai en ligne de l'auteur (D0)** :
+  - colonne « p ajusté » (Holm) automatique dès que plus de 10 tests portent sur la même variable dépendante, quel que soit le format (avant : article et thèse seulement) ;
+  - « Analyse statistique » découpée en sous-parties numérotées (contrôle des données, description des variables, analyse bivariée, modèle multivarié, données manquantes, présentation des résultats) ;
+  - projet guidé : « Résultats pour le résumé » donne l'effectif puis le résultat de chaque hypothèse (effet, IC 95 %, p, conclusion) ;
+  - forme tableau / figure : règle commune affichée dans la barre ; les points dont la forme a été choisie à la main (choix mémorisé dans le navigateur) sont listés, avec un bouton pour revenir à la règle commune ;
+  - format article : figure bivariée seulement pour les associations significatives (les autres en texte, figure au choix ; option « texte seul » dans le menu du point) ;
+  - Word : une cellule commençant par « < » (« < 0,001 ») n'est plus effacée (colonne p vide pour H1, H3 et H4 dans l'exemple Éducation) ;
+  - projet guidé : références types gardées seulement si leur auteur est cité ; phrase et référence de Moran retirées sans colonne de zones géographiques ; annexe « Contrôle des données » placée juste après les Références ;
+  - tests : 3 cas Word de plus (exemples Éducation et Guinée, formes choisies à la main), 17 contrôles nouveaux.
+- **Code R des points descriptifs (D1)** : chaque point qualitatif, ordonné, à choix multiple, quantitatif et chaque échelle porte son code R (lecture du fichier d'origine en texte, recodages de l'audit, ordre des modalités, IC de Wilson par `prop.test`, plan de sondage avec survey, alpha de Cronbach et IC de Feldt, figure ggplot2 `theme_classic`) ; tableaux rangés dans `TAB` sous le numéro du rapport ; annexe « Code R » (annexe D en thèse ; par défaut en thèse et en mémoire, au choix ailleurs) et bouton « Code R (.R) ».
+- **Correction d'arrondi (D1)** : pourcentages et % cumulés arrondis à partir de leur valeur exacte (69/240 = 28,75 % donne désormais 28,8 et non 28,7 ; % cumulé calculé sur les effectifs et non par somme de pourcentages).
+- **Tests (D1)** : `tests/essai_code_R.js` puis `tests/verifier_code_R.R` exécutent le code R de cinq rapports fictifs (césarienne en thèse et en anglais, Likert en mémoire, enquête pondérée à grappes et strates, projet Éducation avec échelle) et comparent 35 tableaux cellule par cellule : 61 contrôles réussis ; contrôles Word de l'annexe (annexe D en thèse, annexe en mémoire, absente en article) ; 506 contrôles Word au total après D0.
+
 ### Méthodes complémentaires
 - Taille d'échantillon et puissance : proportion, moyenne, deux proportions, deux moyennes (Student non centrale), effet de plan, population finie, non-réponse.
 - Adéquation des modèles dans le rapport du projet : surdispersion, résidus de Pearson, Hosmer-Lemeshow, AUC, événements par variable, Breusch-Pagan, distance de Cook, VIF.

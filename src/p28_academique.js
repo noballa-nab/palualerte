@@ -17,7 +17,7 @@ Object.assign(REFKEY, { shapiro: 'Shapiro SS', royston: 'Royston P', freedman: '
 
 /* ===== Réglages (mémorisés dans le navigateur) ===== */
 const ACAD_KEY = 'palu_acad';
-const ACAD = (() => { let s = {}; try { s = JSON.parse(localStorage.getItem(ACAD_KEY) || '{}'); } catch (e) { } const A = Object.assign({ mode: 'article', chap: '', t0: 1, f0: 1, font: 'tnr12', toc: '1', real: '', sig: '' }, s); delete A.src; if (!A.srcBy || typeof A.srcBy !== 'object') A.srcBy = {};
+const ACAD = (() => { let s = {}; try { s = JSON.parse(localStorage.getItem(ACAD_KEY) || '{}'); } catch (e) { } const A = Object.assign({ mode: 'article', chap: '', t0: 1, f0: 1, font: 'tnr12', toc: '1', real: '', sig: '', rcode: 'auto' }, s); delete A.src; if (!A.srcBy || typeof A.srcBy !== 'object') A.srcBy = {};
   ['pt', 'lab', 'ord', 'multi', 'titles', 'vlab', 'xls'].forEach(k => { if (!A[k] || typeof A[k] !== 'object') A[k] = {}; }); return A; })();
 const acadSave = () => { try { localStorage.setItem(ACAD_KEY, JSON.stringify(ACAD)); } catch (e) { } };
 let ACAD_GEN = 0; const ACAD_OPEN = new Set();
@@ -27,7 +27,9 @@ const aFr = () => LANG === 'fr';
 const aQ = s => aFr() ? `« ${s} »` : `"${s}"`;
 // Points de pourcentage : singulier quand la valeur affichée est inférieure à 2 en valeur absolue
 const aPts = (v, d = 1, long) => Math.abs(+(+v).toFixed(d)) < 2 ? (long ? L('point de pourcentage', 'percentage point') : L('point', 'percentage point')) : (long ? L('points de pourcentage', 'percentage points') : L('points', 'percentage points'));
-const aPc = (x, d = 1) => Number.isFinite(x) ? fmt(100 * x, d) + (aFr() ? ' %' : '%') : '–';
+// Pourcentage débarrassé du bruit de calcul (100 × 69/240 = 28,749999… → 28,75), pour que l'arrondi de la valeur vraie soit juste (28,8) et identique à R
+const aP100 = x => +(100 * x).toPrecision(12);
+const aPc = (x, d = 1) => Number.isFinite(x) ? fmt(aP100(x), d) + (aFr() ? ' %' : '%') : '–';
 const aCI = (lo, hi, d = 1, sep = '–') => Number.isFinite(lo) && Number.isFinite(hi) ? `${fmt(100 * lo, d)}${sep}${fmt(100 * hi, d)}` : '–';
 // p : deux chiffres significatifs, trois décimales au plus ; jamais « p = 0,000 »
 const aP = p => { if (!Number.isFinite(p)) return 'p = –'; if (p < 0.001) return aFr() ? 'p < 0,001' : 'p < 0.001'; const d = Math.min(3, Math.max(2, 1 - Math.floor(Math.log10(p)))), r = +p.toFixed(d); return r >= 1 ? (aFr() ? 'p > 0,99' : 'p > 0.99') : 'p = ' + fmt(r, d); };
@@ -110,7 +112,7 @@ function ptDescQual(c, o = {}) { const fr = aFr(), S = o.svy || null, raw = c.ra
   // Enquête pondérée : modalités triées par pourcentage pondéré décroissant (« Autre », « Non précisé » et les modalités regroupées restent en dernier)
   if (S) st.sort((a, b) => ((a.raw === OTH) - (b.raw === OTH)) || (aIsOther(a.raw) - aIsOther(b.raw)) || (b.p - a.p));
   const DI = acadDeffInfo(st, ids, S, N), dc = q => S ? acadDeffCells(q, N) : [], d0 = S ? ['', ''] : [];
-  const name = esc(o.nm || acadLab(c)), rows = st.map(q => [esc(q.m), fmt(q.n, 0), fmt(100 * q.p, 1), aCI(q.lo, q.hi, 1, ' – ')].concat(dc(q))).concat([[`<b>${L('Total', 'Total')}</b>`, `<b>${fmt(N, 0)}</b>`, `<b>${fmt(100, 1)}</b>`, ''].concat(d0)]);
+  const name = esc(o.nm || acadLab(c)), rows = st.map(q => [esc(q.m), fmt(q.n, 0), fmt(aP100(q.p), 1), aCI(q.lo, q.hi, 1, ' – ')].concat(dc(q))).concat([[`<b>${L('Total', 'Total')}</b>`, `<b>${fmt(N, 0)}</b>`, `<b>${fmt(100, 1)}</b>`, ''].concat(d0)]);
   const note = [acadPctNote(S), DI.note, L('Les pourcentages peuvent ne pas totaliser 100 en raison des arrondis.', 'Percentages may not total 100 because of rounding.'), acadMissNote(nMiss), keep ? L(`${Object.keys(cnt).length - keep.size} modalités peu fréquentes regroupées.`, `${Object.keys(cnt).length - keep.size} infrequent categories grouped.`) : ''].filter(Boolean).join(' ');
   const top = st.filter(q => q.raw !== OTH && !aIsOther(q.raw)).sort((a, b) => b.p - a.p), t1 = top[0], t2 = top[1]; let r1;
   if (!t1) r1 = L(`Aucune modalité informative n'a été relevée pour ${aQ(name)}.`, `No informative category was recorded for ${aQ(name)}.`);
@@ -122,6 +124,7 @@ function ptDescQual(c, o = {}) { const fr = aFr(), S = o.svy || null, raw = c.ra
     table: { caption: cap, head: [name].concat(S ? [L('n (non pondéré)', 'n (unweighted)'), L('% (pondéré)', '% (weighted)')] : ['n', '%'], [L('IC 95 %', '95% CI')], S ? [L('Effet de plan', 'Design effect'), L('n effectif', 'Effective n')] : []), rows, note },
     fig: { id, caption: cap + (S ? L(' ; pourcentages pondérés', '; weighted percentages') : ''), html: acadFigBox(id, Math.max(150, 30 * st.length + 70)), make: () => acadBarH(id, st, o.nm || acadLab(c), null, !!S) },
     ord: all.length >= 2 && all.length <= 15 ? { k: norm(c.key), levels: all, on: false } : null,
+    r: { k: 'qual', c, S, rows: st.map(q => ({ raw: q.raw, m: q.m })), keep: keep ? [...keep] : null, oth: OTH, head: [name].concat(S ? [L('n (non pondéré)', 'n (unweighted)'), L('% (pondéré)', '% (weighted)')] : ['n', '%'], [L('IC 95 %', '95% CI')], S ? [L('Effet de plan', 'Design effect'), L('n effectif', 'Effective n')] : []) },
     procs: [S ? 'freqSvy' : 'freq'].concat(DI.procs), refs: [S ? 'lumley' : 'wilson'].concat(DI.procs.length ? ['kish65'] : []) }); }
 
 // § 5.2 Ordre d'une variable ordonnée : échelle reconnue (Likert, fréquence, niveau…), type « ordinale » du projet, ou ordre choisi par l'utilisateur
@@ -142,9 +145,10 @@ function acadOrd(c) { const k = norm(c.key), ov = ACAD.ord[k]; if (ov && ov.on =
   return { levels, lab, k }; }
 function ptDescOrd(c, info, o = {}) { const fr = aFr(), S = o.svy || null, { levels, lab } = info, ids = acadIds(lab.map(v => v === null ? '' : v), S).filter(i => levels.includes(lab[i])), N = ids.length; if (!N) return null;
   const nMiss = lab.length - N, k = levels.length, st = levels.map(m => Object.assign({ m }, acadProp(ids, i => lab[i] === m, S)));
-  let cum = 0; st.forEach(q => { cum += q.p; q.cum = cum; q.m = acadVal(c, q.m); });
+  // % cumulé : effectif cumulé / n (sans pondération), pour éviter les erreurs d'arrondi d'une somme de pourcentages (78,75 % → 78,8 et non 78,7)
+  let cum = 0, cn = 0; st.forEach(q => { cn += q.n; cum = S ? cum + q.p : cn / N; q.cum = cum; q.m = acadVal(c, q.m); });
   const DI = acadDeffInfo(st, ids, S, N), dc = q => S ? acadDeffCells(q, N) : [], d0 = S ? ['', ''] : [];
-  const name = esc(acadLab(c)), rows = st.map(q => [esc(q.m), fmt(q.n, 0), fmt(100 * q.p, 1), aCI(q.lo, q.hi, 1, ' – '), fmt(100 * Math.min(q.cum, 1), 1)].concat(dc(q))).concat([[`<b>${L('Total', 'Total')}</b>`, `<b>${fmt(N, 0)}</b>`, `<b>${fmt(100, 1)}</b>`, '', ''].concat(d0)]);
+  const name = esc(acadLab(c)), rows = st.map(q => [esc(q.m), fmt(q.n, 0), fmt(aP100(q.p), 1), aCI(q.lo, q.hi, 1, ' – '), fmt(aP100(Math.min(q.cum, 1)), 1)].concat(dc(q))).concat([[`<b>${L('Total', 'Total')}</b>`, `<b>${fmt(N, 0)}</b>`, `<b>${fmt(100, 1)}</b>`, '', ''].concat(d0)]);
   const mode = st.reduce((b, q) => q.p > b.p ? q : b, st[0]), med = st.find(q => q.cum >= 0.5 - 1e-12) || st[k - 1], topL = k >= 4 ? st.slice(-2) : st.slice(-1), pTop = topL.reduce((s, q) => s + q.p, 0);
   const topTxt = topL.length === 2 ? aOr(esc(topL[0].m), esc(topL[1].m)) : aQ(esc(topL[0].m));
   // « Au total, … ont déclaré » : seulement pour une échelle de Likert (réponses déclarées) ; sinon (classes de rang, niveaux) : modalité la plus fréquente et médiane
@@ -159,7 +163,8 @@ function ptDescOrd(c, info, o = {}) { const fr = aFr(), S = o.svy || null, { lev
   return acadPoint({ id: (o.pre || 'ac') + ':' + c.key, titre: o.titre || name, level: o.level || 3, resultats: [r1, DI.txt].filter(Boolean), def: 'table',
     table: { caption: cap, head: [name].concat(S ? [L('n (non pondéré)', 'n (unweighted)'), L('% (pondéré)', '% (weighted)')] : ['n', '%'], [L('IC 95 %', '95% CI'), S ? L('% cumulé (pondéré)', 'Cumulative % (weighted)') : L('% cumulé', 'Cumulative %')], S ? [L('Effet de plan', 'Design effect'), L('n effectif', 'Effective n')] : []), rows, note },
     fig: { id, caption: cap + L(' ; modalités dans l\'ordre de l\'échelle', '; categories in scale order') + (S ? L(' ; pourcentages pondérés', '; weighted percentages') : ''), html: acadFigBox(id, Math.max(150, 30 * k + 70)), make: () => acadBarH(id, st, acadLab(c), acadSeq(k), !!S) },
-    ord: { k: info.k, levels, on: true }, procs: ['ord', S ? 'freqSvy' : 'freq'].concat(DI.procs), refs: [S ? 'lumley' : 'wilson'].concat(DI.procs.length ? ['kish65'] : []) }); }
+    ord: { k: info.k, levels, on: true }, r: { k: 'qual', c, S, cum: true, map: rcMap(c.raw, lab), rows: st.map((q, j) => ({ raw: levels[j], m: q.m })), colors: acadSeq(k), head: [name].concat(S ? [L('n (non pondéré)', 'n (unweighted)'), L('% (pondéré)', '% (weighted)')] : ['n', '%'], [L('IC 95 %', '95% CI'), S ? L('% cumulé (pondéré)', 'Cumulative % (weighted)') : L('% cumulé', 'Cumulative %')], S ? [L('Effet de plan', 'Design effect'), L('n effectif', 'Effective n')] : []) },
+    procs: ['ord', S ? 'freqSvy' : 'freq'].concat(DI.procs), refs: [S ? 'lumley' : 'wilson'].concat(DI.procs.length ? ['kish65'] : []) }); }
 
 // § 5.3 Questions à choix multiple : (a) une colonne de codes séparés par des espaces (Kobo select_multiple) ;
 // (b) des colonnes « question/option » valant 0 ou 1 ; (c) déclaration par l'utilisateur
@@ -177,8 +182,8 @@ function acadMultiGroups(cols) { const used = new Set(), byKey = {}, G = {};
     const g = { key: c.key, col: c, name: null, kind: dec === true ? 'c' : 'a', n: c.raw.length, opts, sets }; used.add(c.key); byKey[c.key] = g; });
   return { used, byKey }; }
 function ptDescMulti(g, o = {}) { const fr = aFr(), name = esc(acadMQ(g)), ids = g.sets.map((s, i) => s ? i : -1).filter(i => i >= 0), N = ids.length; if (!N) return null;
-  const st = g.opts.map(m => { const n = ids.filter(i => g.sets[i].has(m)).length, [lo, hi] = wilson(n, N); return { m: acadMOpt(g, m), n, p: n / N, lo, hi }; }).sort((a, b) => b.n - a.n || a.m.localeCompare(b.m)), C = st.reduce((s, q) => s + q.n, 0);
-  const rows = st.map(q => [esc(q.m), fmt(q.n, 0), fmt(100 * q.p, 1), aCI(q.lo, q.hi, 1, ' – ')]).concat([[`<b>${L('Total des citations', 'Total mentions')}</b>`, `<b>${fmt(C, 0)}</b>`, '', '']]);
+  const st = g.opts.map(m => { const n = ids.filter(i => g.sets[i].has(m)).length, [lo, hi] = wilson(n, N); return { m: acadMOpt(g, m), o: m, n, p: n / N, lo, hi }; }).sort((a, b) => b.n - a.n || a.m.localeCompare(b.m)), C = st.reduce((s, q) => s + q.n, 0);
+  const rows = st.map(q => [esc(q.m), fmt(q.n, 0), fmt(aP100(q.p), 1), aCI(q.lo, q.hi, 1, ' – ')]).concat([[`<b>${L('Total des citations', 'Total mentions')}</b>`, `<b>${fmt(C, 0)}</b>`, '', '']]);
   const t1 = st[0], r1 = fr ? `Pour ${aQ(name)}, les ${fmt(N, 0)} répondants ont donné ${fmt(C, 0)} réponses ; l'option la plus citée était ${aQ(esc(t1.m))} (${aPc(t1.p)} des répondants ; IC 95 % : ${aCI(t1.lo, t1.hi)})${st[1] ? `, suivie de ${aQ(esc(st[1].m))} (${aPc(st[1].p)})` : ''}.`
     : `For ${aQ(name)}, the ${fmt(N, 0)} respondents gave ${fmt(C, 0)} answers; the most cited option was ${aQ(esc(t1.m))} (${aPc(t1.p)} of respondents; 95% CI: ${aCI(t1.lo, t1.hi)})${st[1] ? `, followed by ${aQ(esc(st[1].m))} (${aPc(st[1].p)})` : ''}.`;
   const note = [L('Plusieurs réponses possibles ; le total dépasse 100 %.', 'Several answers possible; the total exceeds 100%.'), L('% des répondants à la question ; IC 95 % de Wilson.', '% of respondents to the question; Wilson 95% CI.'), acadMissNote(g.n - N), o.svy ? L('Description non pondérée.', 'Unweighted description.') : ''].filter(Boolean).join(' ');
@@ -186,7 +191,7 @@ function ptDescMulti(g, o = {}) { const fr = aFr(), name = esc(acadMQ(g)), ids =
   return acadPoint({ id: (o.pre || 'ac') + ':' + g.key, titre: o.titre || name, level: o.level || 3, resultats: [r1], def: 'table',
     table: { caption: cap, head: [L('Option', 'Option'), 'n', L('% des répondants', '% of respondents'), L('IC 95 %', '95% CI')], rows, note },
     fig: { id, caption: cap, html: acadFigBox(id, Math.max(150, 30 * st.length + 70)), make: () => acadBarH(id, st, acadMQ(g)) },
-    procs: ['multi'], refs: ['wilson'] }); }
+    r: { k: 'multi', g, rows: st.map(q => ({ o: q.o, m: q.m })), head: [L('Option', 'Option'), 'n', L('% des répondants', '% of respondents'), L('IC 95 %', '95% CI')] }, procs: ['multi'], refs: ['wilson'] }); }
 
 // § 5.4 Variable quantitative : moyenne ± ET si |asymétrie| ≤ 1, sinon médiane [EIQ] ; Shapiro-Wilk si n ≤ 5 000 ;
 // histogramme de Freedman-Diaconis, ou barres par valeur pour une variable entière à peu de valeurs (≤ 21)
@@ -213,7 +218,7 @@ function ptDescQuant(c, o = {}) { const fr = aFr(), x = c.raw.map(numv).filter(N
     table: { caption: cap, head: [L('Variable', 'Variable'), 'n', L('Moyenne (ET)', 'Mean (SD)'), L('Médiane [EIQ]', 'Median [IQR]'), L('IC 95 % de la médiane', '95% CI of the median'), L('Min–max', 'Min–max'), L('Asymétrie (G1)', 'Skewness (G1)'), L('Aplatissement (G2)', 'Kurtosis (G2)'), 'Shapiro-Wilk'],
       rows: [[name, fmt(N, 0), `${fm(d.mean)} (${fm(d.sd)})`, `${fq(d.median)} [${fq(d.q1)}–${fq(d.q3)}]`, mc ? `${fq(mc.lo)}–${fq(mc.hi)}` : '–', `${fq(d.min)}–${fq(d.max)}`, sk, kt, sw ? `W = ${fmt(sw.W, 3)}${aSemi()}${aP(sw.p)}` : '–']], note },
     fig: { id, caption: fcap, html: acadFigBox(id, 260), make: () => isInt ? acadIntBar(id, x, rawName, d.median) : acadHist(id, x, rawName, k) },
-    _q: { name, nMiss, amt, mc: !!mc, sw: !!sw }, procs: [sym ? 'meanSD' : 'medIQR', sw ? 'shapiro' : 'normGraph', isInt ? 'intBar' : 'fd'].concat(mc && (!sym || amt) ? ['medCI'] : [], sym && mn ? ['meanCI'] : []), refs: ['shapiro', 'royston', 'joanes'].concat(isInt ? [] : ['freedman'], mc && (!sym || amt) ? ['campbell'] : []) }); }
+    _q: { name, nMiss, amt, mc: !!mc, sw: !!sw }, r: { k: 'quant', c, name, dd, amt, isInt, nb: k, med: d.median, head: [L('Variable', 'Variable'), 'n', L('Moyenne (ET)', 'Mean (SD)'), L('Médiane [EIQ]', 'Median [IQR]'), L('IC 95 % de la médiane', '95% CI of the median'), L('Min–max', 'Min–max'), L('Asymétrie (G1)', 'Skewness (G1)'), L('Aplatissement (G2)', 'Kurtosis (G2)'), 'Shapiro-Wilk'] }, procs: [sym ? 'meanSD' : 'medIQR', sw ? 'shapiro' : 'normGraph', isInt ? 'intBar' : 'fd'].concat(mc && (!sym || amt) ? ['medCI'] : [], sym && mn ? ['meanCI'] : []), refs: ['shapiro', 'royston', 'joanes'].concat(isInt ? [] : ['freedman'], mc && (!sym || amt) ? ['campbell'] : []) }); }
 
 // § 5.5 Échelle de plusieurs items : alpha de Cronbach et IC 95 % de Feldt, corrélation item-reste corrigée, alpha si l'item est supprimé, score
 const acadAlphaJudge = a => a >= 0.9 ? L('très élevée (redondance possible entre items)', 'very high (items may be redundant)') : a >= 0.8 ? L('bonne', 'good') : a >= 0.7 ? L('acceptable', 'acceptable') : a >= 0.6 ? L('discutable', 'questionable') : L('insuffisante', 'poor');
@@ -232,6 +237,7 @@ function ptScale(e, D, o = {}) { const cr = e.cr; if (!cr) return null; const fr
   return acadPoint({ id: (o.pre || 'ac') + ':scale:' + e.key, titre: o.titre || L(`Échelle ${aQ(name)}`, `${aQ(name)} scale`), level: o.level || 3, resultats: [r1], prudence: prud, def: 'table',
     table: { caption: cap, head: [L('Item', 'Item'), 'n', L('Moyenne (ET)', 'Mean (SD)'), L('Corrélation item-reste corrigée', 'Corrected item-rest correlation'), L('α si l\'item est supprimé', 'α if item deleted')], rows, note },
     fig: F ? { id, caption: `${L('Réponses aux items de l\'échelle', 'Answers to the items of the scale')} ${aQ(name)} (${L('barres empilées à 100 %, divergentes', '100% stacked diverging bars')})`, html: acadFigBox(id, Math.max(180, 40 * cr.k + 90)), make: () => F.make() } : null,
+    r: { k: 'scale', items: e.cols.map((c, j) => ({ c, lab: labC[j], rev: revK.has(c.key), map: c.v ? rcMap(c.raw, c.v.map(v => Number.isFinite(v) ? String(v) : null)) : null })), head: [L('Item', 'Item'), 'n', L('Moyenne (ET)', 'Mean (SD)'), L('Corrélation item-reste corrigée', 'Corrected item-rest correlation'), L('α si l\'item est supprimé', 'α if item deleted')] },
     procs: ['scale'], refs: ['cronbach', 'feldt'] }); }
 
 // Étape C3c (avenant 6, § 3) : score CAP (items notés 0/1), % du score maximal, niveaux à seuils déclarés, alpha de Cronbach
@@ -284,7 +290,8 @@ function acadGroupQuant(pts, o) { const Q = pts.filter(p => p._q && p.table); if
     miss.length ? L(`Données manquantes (exclues) : ${miss.join(', ')}.`, `Missing data (excluded): ${miss.join(', ')}.`) : '', o.svy ? L('Description non pondérée.', 'Unweighted description.') : ''].filter(Boolean).join(' ');
   const syn = acadPoint({ id: (o.pre || 'ac') + ':quantSynth', titre: L('Variables quantitatives : synthèse descriptive', 'Quantitative variables: descriptive summary'), level: 3, def: 'table',
     resultats: [Q.length > 1 ? L(`Le tableau ci-dessous résume les ${Q.length} variables quantitatives ; chacune est décrite ensuite avec sa figure.`, `The table below summarises the ${Q.length} quantitative variables; each is then described with its figure.`) : L('Le tableau ci-dessous résume la variable quantitative, décrite ensuite avec sa figure.', 'The table below summarises the quantitative variable, then described with its figure.')],
-    table: { caption: `${L('Description des variables quantitatives', 'Description of the quantitative variables')} (${Q.length} ${Q.length > 1 ? L('variables', 'variables') : L('variable', 'variable')})`, head: Q[0].table.head, rows: Q.map(p => p.table.rows[0]), note } });
+    table: { caption: `${L('Description des variables quantitatives', 'Description of the quantitative variables')} (${Q.length} ${Q.length > 1 ? L('variables', 'variables') : L('variable', 'variable')})`, head: Q[0].table.head, rows: Q.map(p => p.table.rows[0]), note },
+    r: Q.every(p => p.r) ? { k: 'quantSynth', items: Q.map(p => p.r), head: Q[0].table.head } : null });
   const out = []; pts.forEach(p => { if (p === Q[0]) out.push(syn); out.push(Q.includes(p) ? Object.assign({}, p, { table: null, def: 'fig' }) : p); }); return out; }
 // Points recalculés une seule fois par affichage (les Méthodes et les Résultats partagent le même calcul)
 function acadLazy(fn) { let gen = -1, cache = []; return () => { if (gen !== ACAD_GEN) { gen = ACAD_GEN; try { cache = fn(); } catch (e) { console.warn(e); cache = []; } } return cache; }; }
@@ -316,17 +323,29 @@ function acadDescMethods(P, svy) { const out = [];
   if (P.has('scale')) out.push(L('La cohérence interne de chaque échelle a été mesurée par l\'alpha de Cronbach (Cronbach, 1951), avec son intervalle de confiance à 95 % (Feldt et al., 1987), la corrélation item-reste corrigée et l\'alpha obtenu en retirant chaque item ; les réponses ont été codées de 1 à k selon l\'ordre de l\'échelle et le score est la moyenne des items, après inversion des items formulés en sens contraire.', 'The internal consistency of each scale was measured by Cronbach\'s alpha (Cronbach, 1951), with its 95% confidence interval (Feldt et al., 1987), the corrected item-rest correlation and the alpha obtained when each item is removed; answers were coded 1 to k in scale order and the score is the mean of the items, after reversing reverse-worded items.'));
   out.push(acadPresRule());
   return out; }
+// Phrases descriptives : la dernière (règle de présentation des tableaux et figures) va dans « Présentation des résultats »
+const acadDescTag = A => A.map((s, i) => aMG(i === A.length - 1 ? 'pres' : 'desc', s));
 const acadTodo = t => `<span class="acTodo">[${t}]</span>`;
 // Phrase « Logiciels » (commune au rapport d'enquête et aux outils au format académique)
 function acadSoftTxt() { const fr = aFr(), yr = String(CONFIG.date || '').slice(0, 4);
   return fr ? `Les calculs ont été réalisés avec PaluAlerte ${CONFIG.version} (Maomou, ${yr} ; doi : ${CONFIG.doi}), outil libre dont les procédures statistiques sont vérifiées contre le logiciel R.` : `Computations were performed with PaluAlerte ${CONFIG.version} (Maomou, ${yr}; doi: ${CONFIG.doi}), an open tool whose statistical procedures are checked against R.`; }
-function acadMethodsSection(o) { // o : { nat, design, pop: [phrases], dict: () => tableau, analysis: () => [phrases] }
-  const fr = aFr(), soft = acadSoftTxt();
+// Étape D0 : « Analyse statistique » découpée en sous-parties ; chaque phrase porte son groupe ({ g, x }), sinon elle va dans « Description »
+const aMG = (g, x) => ({ g, x });
+const ACAD_MGROUPS = () => [['qc', L('Contrôle des données', 'Data check')], ['desc', L('Description des variables', 'Description of the variables')], ['biv', L('Analyse bivariée', 'Bivariate analysis')],
+  ['mod', L('Modèle multivarié', 'Multivariable model')], ['miss', L('Données manquantes', 'Missing data')], ['pres', L('Présentation des résultats', 'Presentation of results')]];
+function acadMethGroups(list) { const G = {}, add = (g, s) => { if (s) (G[g] = G[g] || []).push(s); };
+  list.forEach(it => { if (it && typeof it === 'object' && it.g) [].concat((typeof it.x === 'function' ? it.x() : it.x) || []).forEach(s => add(it.g, s)); else add('desc', it); }); return G; }
+// Phrases d'un texte de méthodes standard rangées d'après leur contenu (projet guidé)
+const acadMethGuess = s => /manquant|missing|imput/i.test(s) ? 'miss' : /régression|regression|modèle|model|ajusté|adjusted|multivari|Hosmer|surdispersion|overdispers|binomiale négative|negative binomial|Poisson/i.test(s) ? 'mod'
+  : /khi-deux|chi-square|Fisher|Student|Welch|Mann-Whitney|Kruskal|ANOVA|variance à un|one-way|Spearman|Pearson|corrélation|correlation|McNemar|Wilcoxon|kappa|bivari|seuil de signification|significance level|comparaisons multiples|multiple comparisons|Holm|Benjamini|Cramér|taille d'effet|effect size|hypoth/i.test(s) ? 'biv'
+  : /STROBE|RECORD|STARD|CONSORT|TREND|JARS|recommandations|guidelines|reporting/i.test(s) ? 'pres' : 'desc';
+function acadMethodsSection(o) { // o : { nat, design, pop: [phrases], dict: () => tableau, analysis: () => [phrases ou { g, x }] }
+  const fr = aFr(), soft = acadSoftTxt(); let mg = null, mgGen = -1; const MG = () => { if (mgGen !== ACAD_GEN || !mg) { mgGen = ACAD_GEN; mg = acadMethGroups(o.analysis().filter(Boolean)); } return mg; };
   const eth = acadTodo(L('À compléter par l\'auteur : avis du comité d\'éthique (nom, numéro, date), autorisations obtenues, consentement des participants, anonymisation des données.', 'To be completed by the author: ethics committee approval (name, number, date), permissions, participant consent, data anonymisation.'));
   return { title: ['memoire', 'these'].includes(o.nat || acadNat(null)) ? L('Méthodologie', 'Methodology') : L('Méthodes', 'Methods'), role: 'methods', blocks: [], _src: [
     { h: L('Type d\'étude', 'Study design') }, { p: o.design }, { h: L('Population et échantillon', 'Population and sample') }, { pf: () => o.pop.map(x => typeof x === 'function' ? x() : x).filter(Boolean).join(' ') },
     { h: L('Variables', 'Variables') }, { p: L('Pour chaque variable analysée, le dictionnaire donne le libellé, le type, les modalités ou l\'étendue, et la part de données manquantes.', 'For each variable analysed, the dictionary gives the label, type, categories or range, and the share of missing data.'), _pid: 'acDict' }, { bf: () => [{ table: o.dict(), _pid: 'acDict' }] },
-    { h: L('Analyse statistique', 'Statistical analysis') }, { pf: () => o.analysis().filter(Boolean).join(' ') }, { h: L('Logiciels', 'Software') }, { p: soft }, { h: L('Considérations éthiques', 'Ethical considerations') }, { p: eth }] }; }
+    { h: L('Analyse statistique', 'Statistical analysis') }, ...ACAD_MGROUPS().flatMap(([g, t]) => [{ hf: () => (MG()[g] || []).length ? t : '', level: 3 }, { bf: () => (MG()[g] || []).length ? [{ p: MG()[g].join(' ') }] : [] }]), { h: L('Logiciels', 'Software') }, { p: soft }, { h: L('Considérations éthiques', 'Ethical considerations') }, { p: eth }] }; }
 // Dictionnaire des variables : nom, libellé, type, modalités ou étendue, % manquants (recalculé : libellés, ordre, choix multiples)
 function acadDict(cols, typeLab, n) { const MG = acadMultiGroups(cols);
   return { caption: L('Dictionnaire des variables analysées', 'Dictionary of the variables analysed'), head: [L('Variable', 'Variable'), L('Libellé', 'Label'), L('Type', 'Type'), L('Modalités ou étendue', 'Categories or range'), L('Manquants', 'Missing')],
@@ -343,6 +362,7 @@ function acadDict(cols, typeLab, n) { const MG = acadMultiGroups(cols);
 
 /* ===== Dépliage, numérotation et règle de non-doublon ===== */
 function acadShow(pt) { const c = (ACAD.pt[pt.id] || {}).show, want = c && c !== 'auto' ? c : ACAD.mode === 'memoire' ? 'both' : pt.def;
+  if (want === 'none') return { tab: false, fig: false };
   return { tab: !!pt.table && (want === 'table' || want === 'both' || !pt.fig), fig: !!pt.fig && (want === 'fig' || want === 'both' || !pt.table) }; }
 // Titre du rapport : modifiable, mémorisé par rapport (clé tirée du titre d'origine)
 function acadTitle(rep) { if (rep._title0 === undefined) rep._title0 = rep.title; rep._tkey = norm(stripTags(rep._title0)).slice(0, 80); rep.title = (ACAD.titles[rep._tkey] || '').trim() ? esc(ACAD.titles[rep._tkey].trim()) : rep._title0; }
@@ -354,7 +374,7 @@ function acadRefresh(rep, early) { if (!rep || !rep.academic) return rep; ACAD_G
   if (rep._refBuild && rep._refBlock && !early) try { rep._refBlock.ul = rep._refBuild(); } catch (e) { console.warn(e); }
   // Format thèse : sigles en tête, annexes lettrées après les Références, numérotation des tableaux et figures par chapitre
   // Liste des sigles : thèse et mémoire (pas en article)
-  ACAD_NAT_CUR = acadNat(rep); const TH = acadIsThesis(rep), SG = acadWantsSig(rep); rep._byChap = TH; if (!early) { if (SG) acadSigSection(rep); if (TH) acadThesisLayout(rep); if (typeof depotEnsureAbs === 'function') depotEnsureAbs(rep); }
+  ACAD_NAT_CUR = acadNat(rep); const TH = acadIsThesis(rep), SG = acadWantsSig(rep); rep._byChap = TH; if (!early) { if (SG) acadSigSection(rep); if (typeof rcEnsure === 'function') rcEnsure(rep); if (TH) acadThesisLayout(rep); else acadQcAfterRefs(rep); if (typeof depotEnsureAbs === 'function') depotEnsureAbs(rep); }
   const S = rep.sections, ri = S.findIndex(s => s.role === 'results'), ch = parseInt(ACAD.chap, 10), noNum = s => s.role === 'annex' || s.role === 'front';
   rep._t0 = Math.max(1, parseInt(ACAD.t0, 10) || 1); rep._f0 = Math.max(1, parseInt(ACAD.f0, 10) || 1);
   const src = acadSrcOf(rep), srcTxt = src ? ' ' + L('Source : ', 'Source: ') + esc(src) + '.' : '', real = String(ACAD.real || '').trim();
@@ -364,7 +384,7 @@ function acadRefresh(rep, early) { if (!rep || !rep.academic) return rep; ACAD_G
     // Préfixe des numéros de tableaux et de figures en format thèse : lettre de l'annexe, sinon numéro de la partie (ou du chapitre)
     s._chap = TH ? (s.role === 'annex' ? s._letter || 'A' : s._num || (ch > 0 ? String(ch) : String(i + 1))) : undefined;
     if (!s._src) return; let k2 = 0, k3 = 0; const num = (a, b) => [s._num, a, b].filter(v => v !== '' && v !== 0 && v !== undefined).join('.'), out = [];
-    const addPoint = pt => { if (pt.level === 2) { k2++; k3 = 0; } else k3++; const own = (ACAD.pt[pt.id] || {}).title, sh = acadShow(pt);
+    const addPoint = pt => { if (pt.level === 2) { k2++; k3 = 0; } else k3++; const own = (ACAD.pt[pt.id] || {}).title, sh = acadShow(pt); (rep._rPts = rep._rPts || {})[pt.id] = pt;
       out.push({ h: own ? esc(own) : pt.titre, level: pt.level, num: pt.level === 2 ? num(k2) : num(k2, k3), pid: pt.id });
       if (pt.ord) out.push({ html: acadOrdHTML(pt) });
       // _pid et _tab : renvois « (Tableau n) » et relecture avant dépôt (étape C3e)
@@ -381,13 +401,21 @@ function acadRefresh(rep, early) { if (!rep || !rep.academic) return rep; ACAD_G
       if (b.pf) return out.push({ p: b.pf() }); if (b.tf) return out.push({ table: b.tf() }); out.push(b); });
     s.blocks = out; });
   if (rep._masked && typeof maskSmall === 'function') maskSmall(rep);
+  // Étape D1 : annexe « Code R » remplie une fois les numéros des tableaux et des figures connus
+  if (!early && typeof rcFill === 'function') try { rcFill(rep); } catch (e) { console.warn(e); }
   if (SG && !early) S.filter(s => s._k === 'sig').forEach(s => { s.blocks = acadSiglesBlocks(rep); });
   // Étape C3d : grille et analyses attendues recalculées sur le texte final du rapport
   if (!early && typeof etudeFinish === 'function') try { etudeFinish(rep); } catch (e) { console.warn(e); }
   // Étape C3e : résultats pour le résumé, puis renvois aux tableaux et aux figures (numérotation finale)
   if (!early && typeof depotFinish === 'function') try { depotFinish(rep); } catch (e) { console.warn(e); }
+  // Étape D0 : références de la liste type du projet guidé gardées seulement si leur premier auteur est cité dans le texte (Moran sans analyse spatiale : retirée) ; en dernier, car la grille (C3d) peut reconstruire la liste
+  if (!early && rep._refBlock && rep._refStd && rep._refStd.size) { const T = acadReportText(rep), au = r => (String(r).match(/^((?:von |van |de |da |le )?[^\s,]+)/) || [])[1] || '';
+    rep._refBlock.ul = rep._refBlock.ul.filter(r => !rep._refStd.has(r) || (au(r) && new RegExp('(^|[^\\p{L}])' + au(r).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\p{L}])', 'u').test(T))); }
   return rep; }
 
+// Étape D0 : hors thèse, l'annexe « Contrôle des données » vient juste après les Références (comme les annexes de la thèse)
+function acadQcAfterRefs(rep) { const S = rep.sections, Q = S.filter(s => s._k === 'qc'); if (!Q.length || !S.some(s => s._k === 'refs')) return;
+  Q.forEach(q => { S.splice(S.indexOf(q), 1); q.role = 'annex'; }); S.splice(S.findIndex(s => s._k === 'refs') + 1, 0, ...Q); }
 /* ===== Format thèse (étape C3a) ===== */
 // Le format vient de la fiche du projet guidé (rep.nat) ou, ailleurs, du type choisi dans le cadre du document
 const acadNat = rep => (rep && rep.nat) || (typeof getFrame === 'function' ? getFrame().type || '' : '');
@@ -399,8 +427,8 @@ function acadSigSection(rep) { const S = rep.sections; let s = S.find(x => x._k 
 // A. Traçabilité (avec le contrôle du fichier du projet guidé), B. Grille de rédaction, C. Carnet de décisions analytiques
 function acadThesisLayout(rep) { const S = rep.sections, of = k => S.filter(s => s._k === k);
   const tr = of('trace')[0], qc = of('qc'); if (tr && qc.length && !tr._qc) { tr._qc = true; tr.blocks = qc.flatMap(s => s.blocks).concat(tr.blocks); }
-  const ann = [tr, of('grid')[0], of('carnet')[0]].filter(Boolean).concat(tr ? [] : qc), own = new Set(['sig', 'cite', 'mask', 'refs', 'trace', 'grid', 'carnet', 'qc']);
-  const base = { trace: L('Traçabilité', 'Traceability'), carnet: L('Carnet de décisions analytiques', 'Analytical decision log'), qc: L('Contrôle des données', 'Data check') };
+  const ann = [tr, of('grid')[0], of('carnet')[0]].filter(Boolean).concat(tr ? [] : qc, of('rcode')), own = new Set(['sig', 'cite', 'mask', 'refs', 'trace', 'grid', 'carnet', 'qc', 'rcode']);
+  const base = { trace: L('Traçabilité', 'Traceability'), carnet: L('Carnet de décisions analytiques', 'Analytical decision log'), qc: L('Contrôle des données', 'Data check'), rcode: L('Code R', 'R code') };
   ann.forEach((s, j) => { if (s._t0 === undefined) s._t0 = s.title; s._letter = String.fromCharCode(65 + j); s.role = 'annex'; s.title = `${L('Annexe', 'Appendix')} ${s._letter}. ${s._k === 'grid' ? s._t0 : base[s._k]}`; });
   S.splice(0, S.length, ...of('sig').concat(S.filter(s => !own.has(s._k)), of('cite'), of('mask'), of('refs'), ann)); }
 // Sigles connus : [sigle FR, signification FR, sigle EN, signification EN] ; seuls ceux qui figurent dans le rapport sont listés
@@ -423,7 +451,7 @@ const ACAD_SIGLES = () => [['ACP', 'analyse en composantes principales', 'PCA', 
 const acadHtmlText = h => { if (typeof document === 'undefined' || !document.createElement) return stripTags(h); const d = document.createElement('div'); d.innerHTML = h;
   d.querySelectorAll('.noprint,select,input,label,details,button,script,style').forEach(e => e.remove()); return d.textContent || ''; };
 function acadReportText(rep) { const t = [], add = x => { if (x !== undefined && x !== null && x !== '') t.push(stripTags(String(x))); };
-  rep.sections.forEach(s => { if (s._k === 'sig' || s._k === 'refs') return; add(s.title);
+  rep.sections.forEach(s => { if (s._k === 'sig' || s._k === 'refs' || s._k === 'rcode') return; add(s.title);
     s.blocks.forEach(b => { add(b.h); add(b.p); if (b.html) add(acadHtmlText(b.html)); (b.ul || []).forEach(add); if (b.table) { add(b.table.caption); add(b.table.note); (b.table.head || []).forEach(add); (b.table.rows || []).forEach(r => r.forEach(add)); } if (b.fig) add(b.fig.caption); }); });
   return ' ' + t.join(' \n ') + ' '; }
 // Liste des sigles : sigles connus présents dans le texte, plus ceux que l'auteur ajoute (« SIGLE = signification » ; « SIGLE = » retire un sigle)
@@ -483,6 +511,8 @@ function acadBarHTML(rep) { const TH = acadIsThesis(rep), sel =(k, opts) => `<se
    <label>${L('Première figure', 'First figure')} <input class="acSet" data-k="f0" type="number" min="1" style="width:64px" value="${esc(ACAD.f0 || 1)}"></label>`}
    <label>${L('Réalisation (facultatif)', 'Prepared by (optional)')} <input class="acSet" data-k="real" type="text" style="width:170px" value="${esc(ACAD.real || '')}" placeholder="${L('ex. : M. Maomou, 2026', 'e.g. M. Maomou, 2026')}"></label>
    <label>${L('Source des données', 'Data source')} <input class="acSrc" type="text" style="width:220px" value="${esc(rep && rep.srcFile ? (ACAD.srcBy || {})[rep.srcFile] || '' : '')}" placeholder="${esc(rep && rep.srcFile ? acadSrcText(rep.srcFile, '') : L('ex. : registre de la maternité, 2025', 'e.g. maternity register, 2025'))}"></label>${typeof etudeFixHTML === 'function' ? etudeFixHTML(rep) : ''}<button class="b acReview" title="${L('Renvois, numérotation, chiffres, références, champs à compléter, analyses attendues', 'Callouts, numbering, figures, references, fields to complete, expected analyses')}">${L('Relecture avant dépôt', 'Pre-submission check')}</button></div>
+   ${rep && rep._rD ? `<label>${L('Annexe « Code R »', 'Appendix "R code"')} ${sel('rcode', [['auto', L('automatique (thèse et mémoire)', 'automatic (doctoral and master\'s thesis)')], ['1', L('oui', 'yes')], ['0', L('non', 'no')]])}</label><button class="b acRcode" type="button">${L('Code R (.R)', 'R code (.R)')}</button>` : ''}
+   ${acadOwnShowHTML(rep)}
    <span class="cap" style="margin:0">${L('Titre du rapport et titres des points modifiables (cliquez dessus) ; tableau ou figure au choix pour chaque point.', 'Report title and point titles are editable (click them); choose table or figure for each point.')}</span>${acadWantsSig(rep) ? acadSigHTML(rep) : ''}${acadVarsHTML(rep)}</div>`; }
 // Format thèse : sigles relevés automatiquement, et sigles ajoutés ou retirés par l'auteur
 function acadSigHTML(rep) { const n = acadSiglesList(rep).length;
@@ -490,8 +520,12 @@ function acadSigHTML(rep) { const n = acadSiglesList(rep).length;
     <textarea class="acSig" style="width:100%;min-height:60px;font-family:var(--sans)" placeholder="${L('ex. : CSU = centre de santé urbain', 'e.g. UHC = urban health centre')}">${esc(ACAD.sig || '')}</textarea>`); }
 function acadHeadHTML(b) { const tag = b.level === 3 ? 'h4' : 'h3', num = b.num ? `<span class="acNum">${b.num}</span> ` : '';
   if (!b.pid) return `<${tag} class="acH">${num}${b.h}</${tag}>`;
-  const c = (ACAD.pt[b.pid] || {}).show || 'auto', opts = [['auto', L('forme automatique', 'automatic form')], ['table', L('tableau', 'table')], ['fig', L('figure', 'figure')], ['both', L('tableau et figure', 'table and figure')]];
+  const c = (ACAD.pt[b.pid] || {}).show || 'auto', opts = [['auto', L('forme automatique', 'automatic form')], ['table', L('tableau', 'table')], ['fig', L('figure', 'figure')], ['both', L('tableau et figure', 'table and figure')], ['none', L('texte seul', 'text only')]];
   return `<${tag} class="acH">${num}<span class="acTitle" contenteditable="true" spellcheck="false" data-pid="${esc(b.pid)}" title="${L('Titre modifiable', 'Editable title')}">${b.h}</span> <select class="acShow noprint" data-pid="${esc(b.pid)}">${opts.map(([k, v]) => `<option value="${k}"${k === c ? ' selected' : ''}>${v}</option>`).join('')}</select></${tag}>`; }
+// Étape D0 : règle commune tableau / figure ; les points dont la forme a été choisie à la main (mémorisée dans le navigateur) sont signalés
+const acadOwnShow = rep => Object.keys(rep && rep._rPts || {}).filter(id => { const v = (ACAD.pt[id] || {}).show; return v && v !== 'auto'; });
+function acadOwnShowHTML(rep) { const own = acadOwnShow(rep), rule = L('Règle commune : en mode article, tableau pour les variables qualitatives, tableau et figure pour les variables quantitatives, figure bivariée pour les associations significatives (format article) ; en mode mémoire, tableau et figure pour toutes.', 'Common rule: in article mode, table for qualitative variables, table and figure for quantitative variables, bivariate figure for significant associations (article format); in thesis mode, table and figure for all.');
+  return `<span class="cap acRule" style="margin:0">${rule}${own.length ? ' ' + L(`${own.length} point(s) suivent une forme choisie à la main dans leur menu (choix mémorisé dans ce navigateur) :`, `${own.length} point(s) follow a form chosen by hand in their menu (choice remembered in this browser):`) + ` ${own.map(id => esc(stripTags((rep._rPts[id] || {}).titre || id))).join(', ')}.` : ''}</span>${own.length ? `<button class="b acShowReset" type="button">${L('Appliquer la même règle à tous les points', 'Apply the same rule to all points')}</button>` : ''}`; }
 const acadRepOf = el => { const box = el.closest('.report[data-acad]'); return box ? ACAD_REPS[box.dataset.acad] : null; };
 function acadRerender(el) { const box = el.closest('.report[data-acad]'), rep = box && ACAD_REPS[box.dataset.acad]; if (!rep) return;
   const tmp = document.createElement('div'); tmp.innerHTML = renderReportHTML(rep); box.replaceWith(tmp.firstElementChild);
@@ -510,6 +544,9 @@ if (typeof document !== 'undefined' && document.addEventListener) {
     else if (t.classList.contains('acXls') && t.files && t.files[0]) { const rep = acadRepOf(t), st = t.closest('.row').querySelector('.acXlsSt'); st.className = 'status acXlsSt'; st.textContent = L('Lecture du formulaire…', 'Reading the form…');
       acadImportXLSForm(t.files[0], (rep && rep.acadVars) || []).then(() => acadRerender(t)).catch(err => { st.className = 'status err acXlsSt'; st.textContent = err.message; }); }
     else if (t.classList.contains('acOrdOn')) { { const rp = acadRepOf(t), lv = acadOrdList(t); if (typeof carnetAdd === 'function') carnetAdd(rp && rp.srcFile, 'label', () => L(t.checked ? `Ordre des modalités de « ${carnetVarOf(rp, k)} » : ${lv.join(' < ')}` : `Ordre des modalités de « ${carnetVarOf(rp, k)} » : ordre automatique`, t.checked ? `Category order of "${carnetVarOf(rp, k)}": ${lv.join(' < ')}` : `Category order of "${carnetVarOf(rp, k)}": automatic order`)); } ACAD.ord[k] = { on: t.checked, levels: acadOrdList(t) }; ACAD_OPEN.add('ord:' + k); acadSave(); acadRerender(t); } });
+  document.addEventListener('click', e => { const t = e.target && e.target.closest && e.target.closest('.acShowReset'); if (!t) return; const r = acadRepOf(t); if (!r) return; acadOwnShow(r).forEach(id => { delete ACAD.pt[id].show; }); acadSave(); acadRerender(t); });
+  // Étape D1 : code R du rapport enregistré dans un fichier .R
+  document.addEventListener('click', e => { const t = e.target && e.target.closest && e.target.closest('.acRcode'); if (!t) return; const r = acadRepOf(t); if (r && typeof rcDownload === 'function') rcDownload(r); });
   document.addEventListener('click', e => { const t = e.target && e.target.closest && e.target.closest('.acOrdMv'); if (!t) return; e.preventDefault();
     const L0 = acadOrdList(t), i = +t.dataset.i, j = i + (+t.dataset.d); if (j < 0 || j >= L0.length) return; [L0[i], L0[j]] = [L0[j], L0[i]];
     ACAD.ord[t.dataset.k] = { on: true, levels: L0 }; ACAD_OPEN.add('ord:' + t.dataset.k); acadSave(); acadRerender(t); });
@@ -528,13 +565,14 @@ withMethods0 = function (rep, kind, extra) { if (!rep || !rep.academic) return w
   const tmp = withMethods0_std({ sections: [] }, kind, extra), stdRefs = (tmp.sections[1] && tmp.sections[1].blocks[0].ul) || [];
   // Liste recalculée à chaque affichage : des références s'ajoutent quand l'auteur active une option (Mantel-Haenszel, bootstrap…)
   rep._refBuild = () => { const keys = [...new Set((rep.refKeys || []).concat(rep.refFn ? rep.refFn() : [], ['palualerte']))], mine = keys.map(k => REFKEY[k] && REFS.find(r => r.startsWith(REFKEY[k]))).filter(Boolean).map(refLang);
+    rep._refStd = new Set(rep.refMerge ? stdRefs.filter(r => !mine.includes(r)) : []);
     return [...new Set(mine.concat(rep.refMerge ? stdRefs : []))].sort((a, b) => a.localeCompare(b)); };
   rep._refBlock = { ul: rep._refBuild() }; rep.sections.push({ title: L('Références', 'References'), _k: 'refs', blocks: [rep._refBlock] });
   rep.sections.push(traceSection(kind, rep)); acadRefresh(rep, true); return rep; };
 
 /* ===== Analyse libre (« Analyse statistique et rapport », enquête) : Méthodes et description de l'échantillon ===== */
 function acadSurvey(o) { // o : { DS, Y, yType, ev, Xs, Wc, Kc, Sc, pw, clu, stv, tests, fam, nModel, nat }
-  const fr = aFr(), { DS, Y, Xs } = o, SVY = !!(o.Wc || o.Kc || o.Sc), svy = SVY ? { w: o.pw, cl: o.clu, st: o.stv, N: o.Npop } : null, all = [Y, ...Xs];
+  const fr = aFr(), { DS, Y, Xs } = o, SVY = !!(o.Wc || o.Kc || o.Sc), svy = SVY ? { w: o.pw, cl: o.clu, st: o.stv, N: o.Npop, names: { w: o.Wc && o.Wc.name, cl: o.Kc && o.Kc.name, st: o.Sc && o.Sc.name, dhs: !!(o.Wc && /v005$/.test(o.Wc.key)) } } : null, all = [Y, ...Xs];
   const desc = acadLazy(() => acadDescPoints(all, { pre: 'es', svy, yKey: Y.key })), pts0 = desc(), IDX = typeof acadIndex === 'function' ? acadIndex(all) : null, idxPts = IDX ? acadLazy(IDX.points) : null;
   // Point 0 : contrôle de la qualité des données et diagramme de flux (fichier → analysées → variable dépendante renseignée → modèle)
   const AUD = typeof auditReport === 'function' ? auditReport({ D: DS, pre: 'es', flow: R => { const nY = Y.raw.filter(aFilled).length, st = o.mdl && o.mdl.state ? o.mdl.state() : null, nM = st && !st.cur.empty ? st.cur.n : null, steps = [{ n: R.n0, t: L('Observations dans le fichier', 'Observations in the file') }], excl = [];
@@ -565,23 +603,23 @@ function acadSurvey(o) { // o : { DS, Y, yType, ev, Xs, Wc, Kc, Sc, pw, clu, stv
   if (IDX) IDX.refs.forEach(k => refs.add(k)); if (AUD) AUD.refs.forEach(k => refs.add(k));
   const an = [], andList = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + L(' et ', ' and ') + a[a.length - 1];
   // Phrases recalculées à chaque affichage (fonctions) : elles suivent les réglages faits dans le rapport (bootstrap, modèle réduit ou complet, Mantel-Haenszel)
-  if (AUD) an.push(() => AUD.methods());
-  if (typeof carnetSection === 'function') an.push(L('Les décisions prises pendant l\'analyse (contrôle des données, choix des variables, tests et modèle) ont été consignées automatiquement, avec leur date et leur heure, dans un carnet de décisions présenté en annexe.', 'Decisions taken during the analysis (data check, choice of variables, tests and model) were recorded automatically, with date and time, in a decision log given in the appendix.'));
-  if (IDX) an.push(() => IDX.methods());
-  if (o.biv) { an.push(() => acadBivMethods(o.biv.procs)); o.biv.refs.forEach(k => refs.add(k)); }
-  else if (tl.length) an.push((fr ? `Les associations avec ${aQ(esc(Y.name))} ont été testées par ${andList(tl)}` : `Associations with ${aQ(esc(Y.name))} were tested with ${andList(tl)}`) + (/Welch|Mann|ANOVA|Kruskal/.test(T) ? L(' ; le test non paramétrique a été retenu lorsque la distribution était asymétrique (coefficient d\'asymétrie supérieur à 1 en valeur absolue).', '; the non-parametric test was used when the distribution was skewed (absolute skewness above 1).') : '.'));
-  if (o.mdl) an.push(() => o.mdl.methods());
+  if (AUD) an.push(aMG('qc', () => AUD.methods()));
+  if (typeof carnetSection === 'function') an.push(aMG('qc', L('Les décisions prises pendant l\'analyse (contrôle des données, choix des variables, tests et modèle) ont été consignées automatiquement, avec leur date et leur heure, dans un carnet de décisions présenté en annexe.', 'Decisions taken during the analysis (data check, choice of variables, tests and model) were recorded automatically, with date and time, in a decision log given in the appendix.')));
+  if (IDX) an.push(aMG('desc', () => IDX.methods()));
+  if (o.biv) { an.push(aMG('biv', () => acadBivMethods(o.biv.procs))); o.biv.refs.forEach(k => refs.add(k)); }
+  else if (tl.length) an.push(aMG('biv', (fr ? `Les associations avec ${aQ(esc(Y.name))} ont été testées par ${andList(tl)}` : `Associations with ${aQ(esc(Y.name))} were tested with ${andList(tl)}`) + (/Welch|Mann|ANOVA|Kruskal/.test(T) ? L(' ; le test non paramétrique a été retenu lorsque la distribution était asymétrique (coefficient d\'asymétrie supérieur à 1 en valeur absolue).', '; the non-parametric test was used when the distribution was skewed (absolute skewness above 1).') : '.')));
+  if (o.mdl) an.push(aMG('mod', () => o.mdl.methods()));
   else if (o.fam) { const mn = { binomial: L('régression logistique (rapports de cotes bruts et ajustés)', 'logistic regression (crude and adjusted odds ratios)'), poisson: L('régression de Poisson, ou binomiale négative en cas de surdispersion (rapports de taux bruts et ajustés)', 'Poisson regression, or negative binomial if overdispersed (crude and adjusted rate ratios)'), gaussian: L('régression linéaire (différences de moyennes brutes et ajustées)', 'linear regression (crude and adjusted mean differences)') }[o.fam];
-    an.push(L(`Les facteurs associés ont été estimés par ${mn}, avec leur intervalle de confiance à 95 %, sur les observations complètes.`, `Associated factors were estimated by ${mn}, with 95% confidence intervals, on complete observations.`));
-    if (o.fam === 'binomial' && !SVY) { an.push(L('La discrimination du modèle a été mesurée par l\'aire sous la courbe ROC et sa calibration par le test de Hosmer-Lemeshow (Hosmer et al., 2013).', 'Model discrimination was measured by the area under the ROC curve and calibration by the Hosmer-Lemeshow test (Hosmer et al., 2013).')); refs.add('hosmer'); }
-    if (SVY) { an.push(L('Les estimations ont été pondérées et leurs variances calculées par linéarisation de Taylor, comme dans le paquet R survey (Lumley, 2004).', 'Estimates were weighted and variances computed by Taylor linearisation, as in the R survey package (Lumley, 2004).')); refs.add('lumley'); } }
+    an.push(aMG('mod', L(`Les facteurs associés ont été estimés par ${mn}, avec leur intervalle de confiance à 95 %, sur les observations complètes.`, `Associated factors were estimated by ${mn}, with 95% confidence intervals, on complete observations.`)));
+    if (o.fam === 'binomial' && !SVY) { an.push(aMG('mod', L('La discrimination du modèle a été mesurée par l\'aire sous la courbe ROC et sa calibration par le test de Hosmer-Lemeshow (Hosmer et al., 2013).', 'Model discrimination was measured by the area under the ROC curve and calibration by the Hosmer-Lemeshow test (Hosmer et al., 2013).'))); refs.add('hosmer'); }
+    if (SVY) { an.push(aMG('mod', L('Les estimations ont été pondérées et leurs variances calculées par linéarisation de Taylor, comme dans le paquet R survey (Lumley, 2004).', 'Estimates were weighted and variances computed by Taylor linearisation, as in the R survey package (Lumley, 2004).'))); refs.add('lumley'); } }
   // Données appariées et concordance (p32_apparie.js) : phrases présentes seulement si des paires sont déclarées
-  const PRS = typeof acadPairs === 'function' ? acadPairs(o) : null; if (PRS) an.push(() => PRS.methods());
-  an.push(L('Les données manquantes n\'ont pas été imputées : chaque description porte sur les observations renseignées pour la variable' + (o.fam ? ', et le modèle sur les cas complets.' : '.'), 'Missing data were not imputed: each description uses the observations available for the variable' + (o.fam ? ', and the model uses complete cases.' : '.')));
-  if (tl.length || o.fam || o.biv || o.mdl) an.push(L('Le seuil de signification a été fixé à 5 % (tests bilatéraux).', 'The significance level was set at 5% (two-sided tests).'));
+  const PRS = typeof acadPairs === 'function' ? acadPairs(o) : null; if (PRS) an.push(aMG('biv', () => PRS.methods()));
+  an.push(aMG('miss', L('Les données manquantes n\'ont pas été imputées : chaque description porte sur les observations renseignées pour la variable' + (o.fam ? ', et le modèle sur les cas complets.' : '.'), 'Missing data were not imputed: each description uses the observations available for the variable' + (o.fam ? ', and the model uses complete cases.' : '.'))));
+  if (tl.length || o.fam || o.biv || o.mdl) an.push(aMG('biv', L('Le seuil de signification a été fixé à 5 % (tests bilatéraux).', 'The significance level was set at 5% (two-sided tests).')));
   // Étape C3d : recommandations selon le type d'étude déclaré (STROBE par défaut)
-  { const R = typeof etudeReportingSentence === 'function' ? etudeReportingSentence('enquete') : null; if (R) { an.push(R.p); refs.add(R.ref); } else { an.push(L('La présentation suit les recommandations STROBE pour les études observationnelles (von Elm et al., 2007).', 'Reporting follows the STROBE recommendations for observational studies (von Elm et al., 2007).')); refs.add('strobe'); } }
-  const methods = acadMethodsSection({ nat: o.nat, design, pop, dict, analysis: () => acadDescMethods(acadProcs(desc()), SVY).concat(...an.map(x => typeof x === 'function' ? x() : [x])) });
+  { const R = typeof etudeReportingSentence === 'function' ? etudeReportingSentence('enquete') : null; if (R) { an.push(aMG('pres', R.p)); refs.add(R.ref); } else { an.push(aMG('pres', L('La présentation suit les recommandations STROBE pour les études observationnelles (von Elm et al., 2007).', 'Reporting follows the STROBE recommendations for observational studies (von Elm et al., 2007).'))); refs.add('strobe'); } }
+  const methods = acadMethodsSection({ nat: o.nat, design, pop, dict, analysis: () => acadDescTag(acadDescMethods(acadProcs(desc()), SVY)).concat(...an.map(x => x && x.g ? [x] : typeof x === 'function' ? x() : [x])) });
   const intro = fr ? `L'échantillon comptait ${fmt(DS.n, 0)} observations. Pour chaque variable, la description porte sur les observations renseignées.` : `The sample included ${fmt(DS.n, 0)} observations. Each variable is described on the observations with data.`;
   const results = { title: L('Résultats', 'Results'), role: 'results', _absY: o.Y ? o.Y.key : '', blocks: [], _src: (AUD ? [{ lazy: AUD.points }] : []).concat([{ h: L('Description de l\'échantillon', 'Description of the sample') }, { p: intro }, { lazy: desc }]).concat(idxPts ? [{ lazy: idxPts }] : [], o.biv ? o.biv.src : []).concat(o.mdl ? o.mdl.src : []).concat(PRS ? PRS.src : []) };
   // Références qui dépendent des réglages faits dans le rapport (modèle, Mantel-Haenszel, bootstrap)
@@ -620,7 +658,7 @@ function acadLimits(o, SVY, noNs) { const { DS, Y } = o, out = [], QQ = s => aQ(
   // Résultats non significatifs
   const ns = R.filter(r => r.test.p >= 0.05); if (ns.length && !noNs) out.push(L(`L'absence de différence significative pour ${lst(ns.map(r => acadLab(r.c)))} ne prouve pas l'absence d'association (puissance limitée).`, `The absence of a significant difference for ${lst(ns.map(r => acadLab(r.c)))} does not prove the absence of an association (limited power).`));
   // Plus de 5 tests sur la même question : corrections de Holm ou de Benjamini-Hochberg
-  if (R.length > 5 && !(typeof acadPadjMethod === 'function' && acadPadjMethod())) out.push(L(`${R.length} tests bivariés ont porté sur la même variable dépendante : le risque de faux positifs augmente ; une correction de Holm ou de Benjamini-Hochberg peut être appliquée, et les hypothèses définies avant l'analyse doivent être privilégiées.`, `${R.length} bivariate tests addressed the same outcome: the risk of false positives increases; a Holm or Benjamini-Hochberg correction can be applied, and hypotheses set before the analysis should be favoured.`));
+  if (R.length > 5 && !(typeof acadPadjMethod === 'function' && acadPadjMethod(R.length))) out.push(L(`${R.length} tests bivariés ont porté sur la même variable dépendante : le risque de faux positifs augmente ; une correction de Holm ou de Benjamini-Hochberg peut être appliquée, et les hypothèses définies avant l'analyse doivent être privilégiées.`, `${R.length} bivariate tests addressed the same outcome: the risk of false positives increases; a Holm or Benjamini-Hochberg correction can be applied, and hypotheses set before the analysis should be favoured.`));
   return out; }
 
 /* ===== « Éléments pour la discussion » (cahier des charges § 3 et § 6) : aide non rédigée, recalculée à chaque affichage =====
@@ -667,9 +705,10 @@ function acadProjetParts(o) { // o : { M, D, nat, dictDefs }
   const dict = () => acadDict(D.cols, c => TL[c.type] || c.type, D.n);
   if (M.population) pop.push(L(`Population et critères d'inclusion : ${esc(M.population)}.`, `Population and eligibility criteria: ${esc(M.population)}.`)); if (M.sources_donnees) pop.push(L(`Sources des données et mode de mesure : ${esc(M.sources_donnees)}.`, `Data sources and measurement: ${esc(M.sources_donnees)}.`));
   // Texte habituel du projet sans sa première phrase (description) ni ses phrases sur Likert et Cronbach, remplacées par celles des points
-  const std = acadStdMethodsTxt('projet'), rest = std.replace(/^[^.]*\.\s*/, '').split(/(?<=\.)\s+(?=[A-ZÀ-Ý])/).filter(s => !/Likert|Cronbach/i.test(s)).join(' ');
+  // Étape D0 : carte et indice de Moran seulement s'il existe une colonne de zones géographiques (sinon ni phrase ni référence)
+  const spatial = !!(o.D && o.D.cols.some(c => c.type === 'zone')), std = acadStdMethodsTxt('projet'), rest = std.replace(/^[^.]*\.\s*/, '').split(/(?<=\.)\s+(?=[A-ZÀ-Ý])/).filter(s => !/Likert|Cronbach/i.test(s)).join(' ');
   if (typeof auditReport === 'function' && o.D) ['tukey77', 'strobe'].forEach(k => refs.add(k));
-  const analysis = () => (typeof auditReport === 'function' && o.D ? auditReport({ D: o.D }).methods() : []).concat(acadDescMethods(acadProcs(desc().concat(scales())), false)).concat(typeof carnetSection === 'function' ? [L('Les décisions prises pendant l\'analyse (contrôle des données, types de variables, méthode de chaque hypothèse) ont été consignées automatiquement, avec leur date et leur heure, dans un carnet de décisions présenté en annexe.', 'Decisions taken during the analysis (data check, variable types, method for each hypothesis) were recorded automatically, with date and time, in a decision log given in the appendix.')] : []).concat([rest, L('Les données manquantes n\'ont pas été imputées.', 'Missing data were not imputed.')]);
+  const analysis = () => (typeof auditReport === 'function' && o.D ? [aMG('qc', auditReport({ D: o.D }).methods())] : []).concat(acadDescTag(acadDescMethods(acadProcs(desc().concat(scales())), false))).concat(typeof carnetSection === 'function' ? [aMG('qc', L('Les décisions prises pendant l\'analyse (contrôle des données, types de variables, méthode de chaque hypothèse) ont été consignées automatiquement, avec leur date et leur heure, dans un carnet de décisions présenté en annexe.', 'Decisions taken during the analysis (data check, variable types, method for each hypothesis) were recorded automatically, with date and time, in a decision log given in the appendix.'))] : []).concat(String(rest || '').split(/(?<=\.)\s+(?=[A-ZÀ-Ý])/).filter(Boolean).filter(s => spatial || !/Moran/.test(s)).map(s => spatial ? s : s.replace(/description et carte/, 'description').replace(/description and map/, 'description')).map(s => aMG(acadMethGuess(s), s)), [aMG('miss', L('Les données manquantes n\'ont pas été imputées.', 'Missing data were not imputed.'))]);
   return { methods: acadMethodsSection({ nat: o.nat, design, pop, dict, analysis }), desc, scales, refKeys: [...refs], vars: cols }; }
 
 /* ===== Indice composite (étape B4d ; avenant n° 2, § 1.7) =====

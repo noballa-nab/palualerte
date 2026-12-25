@@ -58,7 +58,9 @@ function depotAbstract(rep) { const R = rep.sections.find(s => s.role === 'resul
   const cand = (intro ? [dpSentences(intro.p)[0]] : []).concat(...order.map(pick));
   // Sans résultat principal (variable dépendante, synthèse, modèle), on prend les premiers points ; sinon on s'en tient à eux
   const core = order.filter(b => rank(b._pid) < 3).length > 0, cand2 = core ? (intro ? [dpSentences(intro.p)[0]] : []).concat(...order.filter(b => rank(b._pid) < 3).map(pick)) : cand;
-  const out = []; let w = 0; cand2.forEach(s => { const n = dpWords(s); if (s && w + n <= DP_MAXW) { out.push(s); w += n; } });
+  // Étape D0 : projet guidé avec hypothèses : effectif, puis le résultat de chaque hypothèse (H1, H2…), avant les descriptions
+  const cand3 = rep._absHyp && rep._absHyp.length ? [rep._absN].concat(rep._absHyp).filter(Boolean) : cand2;
+  const out = []; let w = 0; cand3.forEach(s => { const n = dpWords(s); if (s && w + n <= DP_MAXW) { out.push(s); w += n; } });
   return out.length ? { txt: out.join(' '), words: w } : null; }
 function depotAbsSection(rep) { const A = depotAbstract(rep); if (!A) return null;
   return { title: L('Résultats pour le résumé', 'Results for the abstract'), role: 'front', _k: 'abs', blocks: [{ p: esc(A.txt).replace(/&amp;/g, '&'), _abs: true },
@@ -91,7 +93,7 @@ function depotRefParts(r) { const s = stripTags(r), au = (s.match(/^(.+?)\s+[A-Z
 function depotReview(rep) { const fr = LANG === 'fr', CN = capNums(rep), Q = s => L(`« ${s} »`, `"${s}"`), ok = L('✓ conforme', '✓ compliant'), chk = c => c ? ok : L('✗ à corriger', '✗ to correct');
   const exempt = s => ['grid', 'trace', 'refs', 'sig', 'abs'].includes(s._k) || s.role === 'annex';
   // Texte courant : paragraphes et listes, hors légendes, tableaux, références, grille et traçabilité
-  const body = rep.sections.filter(s => !['refs', 'grid', 'trace', 'sig', 'cite'].includes(s._k)).map(s => (s.blocks || []).map(b => stripTags(String(b.p || '') + ' ' + (b.ul || []).join(' ') + (b.html && !/noprint/.test(b.html) ? ' ' + b.html : ''))).join(' ')).join(' \n ').replace(/[\u00a0\u202f]/g, ' ');
+  const body = rep.sections.filter(s => !['refs', 'grid', 'trace', 'sig', 'cite', 'rcode'].includes(s._k)).map(s => (s.blocks || []).map(b => stripTags(String(b.p || '') + ' ' + (b.ul || []).join(' ') + (b.html && !/noprint/.test(b.html) ? ' ' + b.html : ''))).join(' ')).join(' \n ').replace(/[\u00a0\u202f]/g, ' ');
   // 1. Tableaux et figures cités dans le texte
   const items = []; let t = 0, f = 0;
   rep.sections.forEach(s => (s.blocks || []).forEach(b => { if (b.table) items.push({ k: 'T', lab: CN.T[t++].lab, cap: b.table.caption, s }); if (b.fig) items.push({ k: 'F', lab: CN.F[f++].lab, cap: b.fig.caption, s }); }));

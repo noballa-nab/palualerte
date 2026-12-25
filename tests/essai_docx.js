@@ -43,6 +43,13 @@ CASES.push({ nom: 'article_corrige_fr', lang: 'fr', js: CASES[CASES.length - 1].
 CASES.push({ nom: 'relecture_fr', lang: 'fr', js: CASES[CASES.length - 2].js.replace("window.__REP = AREP; window.__BOX = $('xOut');", "document.querySelector('#xOut .acReview').click(); await wait(1000); window.__REP = window.__DPREV; window.__BOX = document.querySelector('#xOut .dpReview');") });
 CASES.push({ nom: 'plan_fr', lang: 'fr', js: `(async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); localStorage.removeItem('palu_acad'); localStorage.removeItem('palu_frame'); applyLang('fr'); await wait(300);
       const R = depotPlanRep(JSON.parse(JSON.stringify(EX_META)), null), box = document.createElement('div'); box.innerHTML = renderReportHTML(R); document.body.appendChild(box); window.__REP = R; window.__BOX = box; })()` });
+// Étape D0 : exemples du projet guidé (résumé avec les hypothèses, colonne p, références, annexe du contrôle après les Références)
+const PROJ = ex => `(async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); localStorage.removeItem('palu_acad'); localStorage.removeItem('palu_frame'); applyLang('fr'); await wait(300); goTab('vProjet'); await wait(500);
+      $('${ex}').click(); await wait(800); $('pjRun').click(); await wait(4000); window.__REP = PRJ.rep; window.__BOX = $('projOut'); })()`;
+CASES.push({ nom: 'projet_education_fr', lang: 'fr', js: PROJ('pjEx2') }, { nom: 'projet_guinee_fr', lang: 'fr', js: PROJ('pjEx') });
+// Étape D0 : forme choisie à la main pour deux variables qualitatives, signalée dans la barre puis ramenée à la règle commune par le bouton
+CASES.push({ nom: 'regle_figures_fr', lang: 'fr', js: CASES[0].js.replace("localStorage.removeItem('palu_acad');", "localStorage.removeItem('palu_acad'); ACAD.pt = { 'es:momentintervention': { show: 'fig' }, 'es:satisfaction': { show: 'both' } };")
+  .replace("window.__REP = AREP;", "window.__X = { btn: !!document.querySelector('#xOut .acShowReset'), own: acadOwnShow(AREP).length }; document.querySelector('#xOut .acShowReset').click(); await wait(2500); window.__X.after = acadOwnShow(AREP).length; window.__REP = AREP;") });
 CASES[4].js = CASES[0].js.replace("localStorage.removeItem('palu_acad');", "localStorage.removeItem('palu_acad'); localStorage.setItem('palu_frame', JSON.stringify({ type: 'memoire' }));");
 CASES[3].js = CASES[0].js.replace("localStorage.removeItem('palu_acad');", "localStorage.removeItem('palu_acad'); localStorage.setItem('palu_frame', JSON.stringify({ type: 'these' })); ACAD.chap = '3'; ACAD.real = 'M. Maomou, 2026'; ACAD.sig = 'CSU = centre de santé urbain';");
 
@@ -60,7 +67,7 @@ CASES[3].js = CASES[0].js.replace("localStorage.removeItem('palu_acad');", "loca
     await ev(`window.CSV = ${JSON.stringify(CSV)}; window.AUDCSV = ${JSON.stringify(AUDCSV)}; ${C.js}`); const seen = await ev(`(${SEEN})(window.__BOX)`, false);
     reqs.length = 0; watch = true; const t0 = Date.now(), b64 = await ev(`(${EXPORT})(window.__REP)`); watch = false;
     const buf = Buffer.from(b64, 'base64'); fs.writeFileSync(path.join(OUT, C.nom + '.docx'), buf);
-    fs.writeFileSync(path.join(OUT, C.nom + '.json'), JSON.stringify(Object.assign({ nom: C.nom, lang: C.lang, octets: buf.length, ms: Date.now() - t0, requetes: reqs.slice(), docxCharge: await ev('typeof window.docx', false) }, seen), null, 1));
+    fs.writeFileSync(path.join(OUT, C.nom + '.json'), JSON.stringify(Object.assign({ nom: C.nom, lang: C.lang, octets: buf.length, ms: Date.now() - t0, requetes: reqs.slice(), docxCharge: await ev('typeof window.docx', false), extra: await ev('window.__X || null', false) }, seen), null, 1));
     console.log(`${C.nom} : ${seen.tabAff} tableaux, ${seen.figAff} figures, ${seen.refsAff} références affichés ; .docx de ${(buf.length / 1048576).toFixed(2)} Mo ; ${reqs.length} requête(s) réseau pendant l'export`); }
   if (errs.length) { ok = false; console.log('Erreurs JavaScript :', errs); }
 } catch (e) { ok = false; console.log('ÉCHEC :', e.message); } finally { if (ws) ws.close(); proc.kill(); setTimeout(() => { try { fs.rmSync(prof, { recursive: true, force: true }); } catch (e) { } process.exit(ok ? 0 : 1); }, 800); } })();

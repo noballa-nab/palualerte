@@ -58,7 +58,7 @@ function renderReportHTML(rep) { if (rep.academic && typeof acadRefresh === 'fun
   let h = `<div class="report"${rid ? ` data-acad="${rid}"` : ''}><h1 class="rt${rid ? ' acRepTitle" contenteditable="true" spellcheck="false" title="' + (LANG === 'fr' ? 'Titre modifiable' : 'Editable title') : ''}">${rep.title}</h1>${rep.subtitle ? '<p class="cap">' + rep.subtitle + '</p>' : ''}${rid && typeof acadBarHTML === 'function' ? acadBarHTML(rep) : ''}`;
   rep.sections.forEach((s, i) => { h += `<h2>${secNum(s, i)}${s.title}</h2>`;
     s.blocks.forEach(b => { if (b.h !== undefined) h += typeof acadHeadHTML === 'function' ? acadHeadHTML(b) : `<h3>${b.num ? b.num + ' ' : ''}${b.h}</h3>`;
-      if (b.html) h += b.html; if (b.p) h += `<p>${b.p}</p>`; if (b.ul) h += '<ul>' + b.ul.map(x => '<li>' + x + '</li>').join('') + '</ul>';
+      if (b.html) h += b.html; if (b.p) h += `<p>${b.p}</p>`; if (b.ul) h += '<ul>' + b.ul.map(x => '<li>' + x + '</li>').join('') + '</ul>'; if (b.code) h += `<pre class="acCode">${esc(b.code)}</pre>`;
       if (b.table) { const T = b.table, tx = tabTextCols(T), cl = j => tx[j] ? ' class="tx"' : ''; h += `<p class="tcap"><b>${LANG === 'fr' ? 'Tableau' : 'Table'} ${CN.T[nT++].lab}${capSep(rep)}</b> ${T.caption}</p><div class="tw"><table><thead><tr>${T.head.map((x, j) => `<th${cl(j)}>` + x + '</th>').join('')}</tr></thead><tbody>${T.rows.map(r => '<tr>' + r.map((x, j) => `<td${cl(j)}>` + x + '</td>').join('') + '</tr>').join('')}</tbody></table></div>${T.note ? '<p class="cap">' + T.note + '</p>' : ''}`; }
       if (b.fig) { const F = b.fig; if (!F.ref) h += F.html ? F.html : `<div class="chart ${F.cls || ''}"><canvas id="${F.id}"></canvas></div>`; h += `<p class="fcap"><b>Figure ${CN.F[nF++].lab}${capSep(rep)}</b> ${F.caption}</p>`; } }); });
   return h + '</div>'; }
@@ -69,7 +69,8 @@ const stripTags = s => String(s).replace(/<sup>(.*?)<\/sup>/g, '^$1').replace(/<
 const docxDecode = s => s.replace(/&nbsp;/g, '\u00a0').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16))).replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n)).replace(/&amp;/g, '&');
 function docxRuns(d, html, base = {}) { const out = []; let b = 0, it = 0, sup = 0, sub = 0;
   String(html === undefined || html === null ? '' : html).replace(/<br\s*\/?>/gi, '\n').split(/(<[^>]+>)/).forEach(tok => { if (!tok) return;
-    if (tok[0] === '<') { const m = tok.match(/^<\s*(\/?)\s*([a-z0-9]+)/i); if (!m) return; const on = m[1] ? -1 : 1, tg = m[2].toLowerCase();
+    // Une vraie balise se termine par « > » ; « < 0,001 » est du texte (sinon la valeur p disparaissait du Word)
+    if (tok[0] === '<' && tok[tok.length - 1] === '>') { const m = tok.match(/^<\s*(\/?)\s*([a-z0-9]+)/i); if (!m) return; const on = m[1] ? -1 : 1, tg = m[2].toLowerCase();
       if (tg === 'b' || tg === 'strong') b = Math.max(0, b + on); else if (tg === 'i' || tg === 'em') it = Math.max(0, it + on); else if (tg === 'sup') sup = Math.max(0, sup + on); else if (tg === 'sub') sub = Math.max(0, sub + on); return; }
     docxDecode(tok).split('\n').forEach((s, k) => { if (!s && !k) return; out.push(new d.TextRun(Object.assign({}, base, { text: s, break: k ? 1 : undefined, bold: base.bold || b > 0 || undefined, italics: base.italics || it > 0 || undefined, superScript: sup > 0 || undefined, subScript: sub > 0 || undefined }))); }); });
   return out; }
@@ -117,6 +118,8 @@ async function exportDocx(rep, fname, status) {
         if (b.h !== undefined) kids.push(new d.Paragraph({ heading: b.level === 3 ? d.HeadingLevel.HEADING_3 : d.HeadingLevel.HEADING_2, children: docxRuns(d, `${b.num ? b.num + ' ' : ''}${b.h}`) }));
         if (b.p) kids.push(para(b.p));
         if (b.ul) b.ul.forEach(x => kids.push(isRef ? new d.Paragraph({ children: docxRuns(d, x), indent: { left: 567, hanging: 567 }, spacing: { after: 80 } }) : new d.Paragraph({ children: docxRuns(d, x), bullet: { level: 0 }, spacing: { after: 60 } })));
+        // Étape D1 : code R (annexe), police à chasse fixe, une ligne de code par paragraphe, sans retrait
+        if (b.code) String(b.code).split('\n').forEach((x, k, A) => kids.push(new d.Paragraph({ children: [new d.TextRun({ text: x.replace(/\t/g, '  ') || ' ', font: 'Consolas', size: 16 })], spacing: { before: 0, after: k === A.length - 1 ? 160 : 0, line: 240, lineRule: 'auto' }, indent: { left: 0, firstLine: 0 } })));
         if (b.table) { const cn = CN.T[nT++], T = b.table, nc = T.head.length, txtLen = c => Math.min(60, Math.max(4, ...[T.head[c]].concat(T.rows.map(r => r[c])).map(x => stripTags(x === undefined ? '' : x).length)));
           // Largeur des colonnes : proportionnelle au contenu, mais au moins le mot le plus long (en-tête compris) ; reste réparti à proportion
           const word = c => Math.max(3, ...[T.head[c]].concat(T.rows.map(r => r[c])).map(x => Math.max(0, ...stripTags(x === undefined ? '' : x).split(/[\s\u00a0]+/).map(w => w.length)))), need = (cw1, tw) => Array.from({ length: nc }, (_, c) => Math.min(tw / 2, word(c) * cw1 + 160)).reduce((a, v) => a + v, 0);
