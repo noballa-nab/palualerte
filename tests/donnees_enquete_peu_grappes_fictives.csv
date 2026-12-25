@@ -1,0 +1,181 @@
+id;strate;grappe;poids;sexe;age_groupe;source_eau;moustiquaire
+P001;Haute;H1;1.644;Homme;50 ans et plus;Rivière;Non
+P002;Haute;H1;1.766;Femme;15-24 ans;Puits;Non
+P003;Haute;H1;1.624;Femme;50 ans et plus;Forage;Non
+P004;Haute;H1;1.555;Homme;50 ans et plus;Forage;Oui
+P005;Haute;H1;1.585;Femme;15-24 ans;Rivière;Non
+P006;Haute;H1;1.740;Homme;50 ans et plus;Forage;Non
+P007;Haute;H1;1.698;Homme;25-49 ans;Puits;Oui
+P008;Haute;H1;1.699;Femme;25-49 ans;Rivière;Oui
+P009;Haute;H1;1.802;Femme;25-49 ans;Puits;Non
+P010;Haute;H1;1.673;Femme;15-24 ans;Robinet;Oui
+P011;Haute;H1;1.703;Femme;15-24 ans;Forage;Non
+P012;Haute;H1;1.538;Homme;25-49 ans;Rivière;Non
+P013;Haute;H1;1.751;Homme;25-49 ans;Puits;Non
+P014;Haute;H1;1.547;Homme;15-24 ans;Puits;Oui
+P015;Haute;H1;1.686;Femme;25-49 ans;Forage;Oui
+P016;Haute;H1;1.723;Homme;50 ans et plus;Puits;Non
+P017;Haute;H1;1.769;Homme;25-49 ans;Forage;Non
+P018;Haute;H1;1.818;Femme;25-49 ans;Puits;Non
+P019;Haute;H1;1.555;Homme;25-49 ans;Forage;Non
+P020;Haute;H1;1.816;Homme;50 ans et plus;Rivière;Non
+P021;Haute;H1;1.641;Homme;15-24 ans;Rivière;Non
+P022;Haute;H1;1.703;Homme;25-49 ans;Forage;Non
+P023;Haute;H1;1.828;Femme;15-24 ans;Forage;Non
+P024;Haute;H1;1.649;Femme;25-49 ans;Robinet;Oui
+P025;Haute;H1;1.706;Femme;25-49 ans;Puits;Oui
+P026;Haute;H1;1.542;Homme;15-24 ans;Forage;Non
+P027;Haute;H1;1.632;Femme;15-24 ans;Puits;Non
+P028;Haute;H1;1.739;Homme;25-49 ans;Forage;Non
+P029;Haute;H1;1.619;Femme;25-49 ans;Puits;Oui
+P030;Haute;H1;1.556;Homme;25-49 ans;Robinet;Oui
+P031;Haute;H2;2.090;Femme;15-24 ans;Puits;Non
+P032;Haute;H2;2.087;Femme;50 ans et plus;Forage;Oui
+P033;Haute;H2;1.875;Homme;25-49 ans;Puits;Oui
+P034;Haute;H2;1.746;Femme;15-24 ans;Puits;Oui
+P035;Haute;H2;1.788;Femme;50 ans et plus;Forage;Oui
+P036;Haute;H2;1.759;Femme;25-49 ans;Robinet;Non
+P037;Haute;H2;1.807;Femme;15-24 ans;Robinet;Non
+P038;Haute;H2;1.770;Femme;15-24 ans;Puits;Oui
+P039;Haute;H2;1.935;Homme;15-24 ans;Robinet;Oui
+P040;Haute;H2;1.743;Homme;25-49 ans;Forage;Non
+P041;Haute;H2;1.804;Homme;25-49 ans;Puits;Oui
+P042;Haute;H2;1.896;Homme;15-24 ans;Forage;Oui
+P043;Haute;H2;1.952;Femme;25-49 ans;Forage;Oui
+P044;Haute;H2;1.915;Femme;50 ans et plus;Forage;Non
+P045;Haute;H2;2.051;Femme;15-24 ans;Forage;Oui
+P046;Haute;H2;1.903;Femme;25-49 ans;Puits;Oui
+P047;Haute;H2;1.953;Homme;15-24 ans;Robinet;Non
+P048;Haute;H2;1.944;Homme;25-49 ans;Forage;Oui
+P049;Haute;H2;2.055;Femme;15-24 ans;Robinet;Oui
+P050;Haute;H2;1.937;Homme;50 ans et plus;Forage;Non
+P051;Haute;H2;1.886;Homme;25-49 ans;Forage;Non
+P052;Haute;H2;1.835;Homme;25-49 ans;Forage;Non
+P053;Haute;H2;2.042;Femme;25-49 ans;Puits;Oui
+P054;Haute;H2;1.895;Homme;15-24 ans;Forage;Oui
+P055;Haute;H2;1.831;Homme;15-24 ans;Rivière;Oui
+P056;Haute;H2;1.923;Femme;15-24 ans;Puits;Non
+P057;Haute;H2;1.740;Femme;15-24 ans;Puits;Oui
+P058;Haute;H2;1.756;Femme;15-24 ans;Puits;Oui
+P059;Haute;H2;1.989;Homme;15-24 ans;Robinet;Non
+P060;Haute;H2;1.825;Femme;25-49 ans;Puits;Oui
+P061;Moyenne;M1;1.900;Femme;25-49 ans;Robinet;Oui
+P062;Moyenne;M1;2.202;Femme;50 ans et plus;Puits;Non
+P063;Moyenne;M1;2.008;Homme;50 ans et plus;Robinet;Oui
+P064;Moyenne;M1;1.981;Homme;25-49 ans;Rivière;Oui
+P065;Moyenne;M1;2.275;Homme;15-24 ans;Robinet;Non
+P066;Moyenne;M1;2.181;Homme;25-49 ans;Forage;Oui
+P067;Moyenne;M1;2.197;Homme;25-49 ans;Robinet;Non
+P068;Moyenne;M1;2.001;Homme;50 ans et plus;Forage;Non
+P069;Moyenne;M1;2.106;Femme;15-24 ans;Puits;Oui
+P070;Moyenne;M1;2.293;Homme;15-24 ans;Forage;Oui
+P071;Moyenne;M1;2.078;Femme;15-24 ans;Robinet;Oui
+P072;Moyenne;M1;2.280;Femme;25-49 ans;Forage;Oui
+P073;Moyenne;M1;2.280;Femme;50 ans et plus;Robinet;Oui
+P074;Moyenne;M1;2.308;Femme;15-24 ans;Forage;Non
+P075;Moyenne;M1;2.268;Homme;25-49 ans;Forage;Oui
+P076;Moyenne;M1;1.892;Homme;50 ans et plus;Forage;Non
+P077;Moyenne;M1;2.243;Femme;25-49 ans;Forage;Oui
+P078;Moyenne;M1;2.258;Femme;15-24 ans;Robinet;Oui
+P079;Moyenne;M1;2.042;Homme;25-49 ans;Rivière;Non
+P080;Moyenne;M1;2.306;Homme;25-49 ans;Puits;Non
+P081;Moyenne;M1;2.120;Femme;15-24 ans;Puits;Oui
+P082;Moyenne;M1;2.051;Homme;25-49 ans;Puits;Oui
+P083;Moyenne;M1;2.180;Homme;50 ans et plus;Rivière;Oui
+P084;Moyenne;M1;1.977;Femme;25-49 ans;Robinet;Oui
+P085;Moyenne;M1;2.018;Femme;25-49 ans;Forage;Non
+P086;Moyenne;M1;2.058;Homme;25-49 ans;Forage;Non
+P087;Moyenne;M1;2.044;Homme;15-24 ans;Forage;Oui
+P088;Moyenne;M1;1.903;Femme;15-24 ans;Puits;Non
+P089;Moyenne;M1;2.014;Homme;15-24 ans;Puits;Oui
+P090;Moyenne;M1;2.018;Femme;25-49 ans;Puits;Non
+P091;Moyenne;M2;2.101;Homme;50 ans et plus;Puits;Oui
+P092;Moyenne;M2;2.380;Femme;50 ans et plus;Robinet;Oui
+P093;Moyenne;M2;2.357;Femme;25-49 ans;Forage;Oui
+P094;Moyenne;M2;2.376;Homme;25-49 ans;Puits;Non
+P095;Moyenne;M2;2.172;Homme;15-24 ans;Forage;Oui
+P096;Moyenne;M2;2.412;Femme;15-24 ans;Robinet;Non
+P097;Moyenne;M2;2.446;Femme;25-49 ans;Puits;Oui
+P098;Moyenne;M2;2.236;Femme;25-49 ans;Robinet;Non
+P099;Moyenne;M2;2.474;Homme;25-49 ans;Puits;Oui
+P100;Moyenne;M2;2.266;Femme;50 ans et plus;Forage;Non
+P101;Moyenne;M2;2.407;Homme;25-49 ans;Puits;Oui
+P102;Moyenne;M2;2.410;Homme;50 ans et plus;Rivière;Non
+P103;Moyenne;M2;2.295;Homme;25-49 ans;Robinet;Oui
+P104;Moyenne;M2;2.297;Homme;25-49 ans;Forage;Non
+P105;Moyenne;M2;2.278;Homme;50 ans et plus;Puits;Oui
+P106;Moyenne;M2;2.404;Femme;25-49 ans;Puits;Oui
+P107;Moyenne;M2;2.075;Femme;15-24 ans;Puits;Non
+P108;Moyenne;M2;2.502;Femme;25-49 ans;Forage;Non
+P109;Moyenne;M2;2.472;Homme;50 ans et plus;Rivière;Non
+P110;Moyenne;M2;2.450;Homme;25-49 ans;Robinet;Oui
+P111;Moyenne;M2;2.446;Homme;25-49 ans;Rivière;Non
+P112;Moyenne;M2;2.408;Homme;15-24 ans;Robinet;Oui
+P113;Moyenne;M2;2.361;Femme;15-24 ans;Puits;Non
+P114;Moyenne;M2;2.240;Homme;50 ans et plus;Forage;Oui
+P115;Moyenne;M2;2.260;Femme;15-24 ans;Forage;Non
+P116;Moyenne;M2;2.437;Femme;25-49 ans;Forage;Non
+P117;Moyenne;M2;2.307;Femme;50 ans et plus;Robinet;Oui
+P118;Moyenne;M2;2.311;Homme;15-24 ans;Robinet;Oui
+P119;Moyenne;M2;2.241;Homme;25-49 ans;Rivière;Non
+P120;Moyenne;M2;2.479;Femme;50 ans et plus;Rivière;Oui
+P121;Basse;B1;2.645;Homme;15-24 ans;Puits;Oui
+P122;Basse;B1;2.253;Homme;25-49 ans;Rivière;Non
+P123;Basse;B1;2.504;Femme;25-49 ans;Puits;Oui
+P124;Basse;B1;2.582;Femme;15-24 ans;Robinet;Non
+P125;Basse;B1;2.260;Femme;15-24 ans;Puits;Non
+P126;Basse;B1;2.718;Homme;15-24 ans;Forage;Oui
+P127;Basse;B1;2.680;Homme;25-49 ans;Puits;Oui
+P128;Basse;B1;2.743;Femme;25-49 ans;Forage;Oui
+P129;Basse;B1;2.569;Femme;15-24 ans;Rivière;Oui
+P130;Basse;B1;2.550;Femme;15-24 ans;Puits;Non
+P131;Basse;B1;2.546;Homme;25-49 ans;Robinet;Oui
+P132;Basse;B1;2.545;Femme;25-49 ans;Puits;Non
+P133;Basse;B1;2.421;Femme;25-49 ans;Forage;Oui
+P134;Basse;B1;2.496;Femme;15-24 ans;Forage;Oui
+P135;Basse;B1;2.452;Homme;25-49 ans;Rivière;Oui
+P136;Basse;B1;2.573;Homme;15-24 ans;Forage;Oui
+P137;Basse;B1;2.612;Homme;15-24 ans;Robinet;Oui
+P138;Basse;B1;2.464;Homme;50 ans et plus;Forage;Non
+P139;Basse;B1;2.382;Femme;50 ans et plus;Puits;Oui
+P140;Basse;B1;2.668;Homme;15-24 ans;Puits;Non
+P141;Basse;B1;2.574;Homme;25-49 ans;Puits;Non
+P142;Basse;B1;2.265;Femme;25-49 ans;Rivière;Oui
+P143;Basse;B1;2.388;Homme;15-24 ans;Forage;Oui
+P144;Basse;B1;2.318;Femme;15-24 ans;Rivière;Non
+P145;Basse;B1;2.747;Homme;25-49 ans;Robinet;Oui
+P146;Basse;B1;2.715;Homme;15-24 ans;Robinet;Non
+P147;Basse;B1;2.679;Femme;15-24 ans;Rivière;Non
+P148;Basse;B1;2.504;Femme;15-24 ans;Puits;Oui
+P149;Basse;B1;2.691;Homme;15-24 ans;Forage;Oui
+P150;Basse;B1;2.375;Homme;15-24 ans;Rivière;Oui
+P151;Basse;B2;2.554;Homme;25-49 ans;Forage;Non
+P152;Basse;B2;2.649;Homme;25-49 ans;Rivière;Oui
+P153;Basse;B2;2.856;Homme;15-24 ans;Rivière;Non
+P154;Basse;B2;2.663;Homme;25-49 ans;Puits;Non
+P155;Basse;B2;2.506;Homme;25-49 ans;Robinet;Oui
+P156;Basse;B2;2.522;Femme;15-24 ans;Rivière;Oui
+P157;Basse;B2;2.531;Homme;50 ans et plus;Puits;Oui
+P158;Basse;B2;2.687;Homme;50 ans et plus;Puits;Oui
+P159;Basse;B2;2.713;Homme;25-49 ans;Forage;Oui
+P160;Basse;B2;2.521;Femme;25-49 ans;Robinet;Oui
+P161;Basse;B2;2.487;Homme;15-24 ans;Forage;Non
+P162;Basse;B2;2.833;Homme;50 ans et plus;Puits;Oui
+P163;Basse;B2;2.563;Femme;15-24 ans;Rivière;Oui
+P164;Basse;B2;2.769;Femme;25-49 ans;Robinet;Oui
+P165;Basse;B2;2.457;Homme;15-24 ans;Rivière;Non
+P166;Basse;B2;2.874;Homme;50 ans et plus;Forage;Non
+P167;Basse;B2;2.808;Homme;15-24 ans;Rivière;Non
+P168;Basse;B2;2.966;Femme;15-24 ans;Robinet;Oui
+P169;Basse;B2;2.765;Homme;25-49 ans;Puits;Oui
+P170;Basse;B2;2.715;Femme;50 ans et plus;Rivière;Oui
+P171;Basse;B2;2.724;Femme;25-49 ans;Forage;Oui
+P172;Basse;B2;2.550;Homme;25-49 ans;Rivière;Oui
+P173;Basse;B2;2.945;Homme;25-49 ans;Forage;Non
+P174;Basse;B2;2.458;Femme;25-49 ans;Forage;Non
+P175;Basse;B2;2.550;Femme;50 ans et plus;Robinet;Non
+P176;Basse;B2;2.762;Homme;15-24 ans;Forage;Oui
+P177;Basse;B2;2.876;Homme;15-24 ans;Forage;Oui
+P178;Basse;B2;2.666;Homme;25-49 ans;Robinet;Non
+P179;Basse;B2;2.840;Femme;25-49 ans;Forage;Oui
+P180;Basse;B2;2.970;Homme;25-49 ans;Robinet;Oui

@@ -27,6 +27,7 @@ for (cas in list.dirs(racine, recursive = FALSE)) {
     else if (!same) { cat("  attendu :\n"); print(A); cat("  obtenu :\n"); print(unname(M)) }
     note(same, sprintf("%s : %s identique au rapport (%d lignes)", nom, lab, nrow(A)))
   }
+  for (tx in att$textes) note(isTRUE(tx$ok), sprintf("%s : « %s » présent dans le rapport", nom, tx$s))
   nf <- 0; for (f in names(env$FIG)) { g <- tryCatch({ ggplot_build(env$FIG[[f]]); TRUE }, error = function(e) FALSE); if (!g) note(FALSE, sprintf("%s : %s non construite", nom, f)) else nf <- nf + 1 }
   note(nf == length(env$FIG) && nf > 0, sprintf("%s : %d figure(s) ggplot2 construite(s)", nom, nf))
 }

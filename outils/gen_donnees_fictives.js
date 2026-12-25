@@ -102,3 +102,14 @@ const kw = [];
 ['Centre A', 'Centre B', 'Centre C'].forEach((c, k) => { for (let j = 0; j < 32; j++) kw.push([`K${String(kw.length + 1).padStart(3, '0')}`, c, rnd() < 0.5 ? 'Femme' : 'Homme', Math.round(Math.exp(0.6 + 0.45 * k + 0.9 * nrm()))]); });
 fs.writeFileSync(path.join(ROOT, 'tests', 'donnees_kruskal_fictives.csv'), ['id;centre;sexe;delai_consultation_j'].concat(kw.map(r => r.join(';'))).join('\n') + '\n');
 console.log(`donnees_kruskal_fictives.csv : ${kw.length} lignes (tests/)`);
+
+/* Petite enquête fictive : 3 strates de 2 grappes (3 degrés de liberté pour le plan). Le croisement avec la source d'eau (4 modalités, 4 paramètres)
+   et le modèle multivarié n'ont plus aucun degré de liberté : valeur p « non calculable », comme dans R */
+s = 20261227;
+const pg = [];
+['Haute', 'Moyenne', 'Basse'].forEach((st, h) => { for (let g = 1; g <= 2; g++) { const eff = 0.4 * nrm(), wg = 1.5 + h * 0.4 + 0.2 * g;
+  for (let j = 0; j < 30; j++) { const sexe = rnd() < 0.5 ? 'Femme' : 'Homme', ag = pick(['15-24 ans', '25-49 ans', '50 ans et plus'], [35, 45, 20]), eau = pick(['Forage', 'Puits', 'Rivière', 'Robinet'], [35, 30, 15, 20]);
+    const lp = -0.1 + (sexe === 'Femme' ? 0.4 : 0) + (eau === 'Robinet' ? 0.5 : eau === 'Rivière' ? -0.4 : 0) + eff;
+    pg.push([`P${String(pg.length + 1).padStart(3, '0')}`, st, `${st.slice(0, 1)}${g}`, (wg * (0.9 + 0.2 * rnd())).toFixed(3), sexe, ag, eau, rnd() < 1 / (1 + Math.exp(-lp)) ? 'Oui' : 'Non']); } } });
+fs.writeFileSync(path.join(ROOT, 'tests', 'donnees_enquete_peu_grappes_fictives.csv'), ['id;strate;grappe;poids;sexe;age_groupe;source_eau;moustiquaire'].concat(pg.map(r => r.join(';'))).join('\n') + '\n');
+console.log(`donnees_enquete_peu_grappes_fictives.csv : ${pg.length} lignes (tests/)`);

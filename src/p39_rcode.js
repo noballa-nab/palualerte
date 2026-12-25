@@ -19,7 +19,8 @@ const rcMapCode = (m, v = 'x') => m ? `${v} <- unname(c(${[...m].map(([a, b]) =>
 // Données d'un rapport : nom du fichier, séparateur, format, recodages de l'audit
 function rcData(rep) { const D = rep && rep._rD; if (!D) return null; const name = D.name || rep.srcFile || 'donnees.csv', A = D._aud || {}, S = typeof audOf === 'function' ? audOf(D) : {};
   const idk = A.dropped && A.dropped.length && typeof audIdKey === 'function' ? audIdKey(D, S) : null, idc = idk && typeof audCol === 'function' ? audCol(D, idk) : null;
-  return { name, delim: D.delim || ';', xlsx: /\.xlsx?$|\.ods$/i.test(name), json: !!D.json, recoded: Object.entries(A.recoded || {}).map(([k, r]) => ({ c: D.cols.find(c => c.key === k), codes: r.codes })).filter(r => r.c), id: A.dropped && A.dropped.length && idc ? idc : null }; }
+  const ov = rep._rcOv || {};  // paquet ZIP (étape D3) : nom du fichier mis dans le paquet
+  return { name: ov.name || name, delim: D.delim || ';', xlsx: ov.xlsx === false ? false : /\.xlsx?$|\.ods$/i.test(name), json: !!D.json, recoded: Object.entries(A.recoded || {}).map(([k, r]) => ({ c: D.cols.find(c => c.key === k), codes: r.codes })).filter(r => r.c), id: A.dropped && A.dropped.length && idc ? idc : null }; }
 
 // En-tête commun : paquets, lecture du fichier, fonctions de mise en forme (mêmes arrondis et mêmes séparateurs que le rapport)
 function rcPreamble(rep, R, pk) { const fr = aFr(), Dd = rcData(rep), sep = Dd ? (Dd.delim === '\t' ? '\\t' : Dd.delim) : ';', pks = ['ggplot2'].concat(pk || []), out = [];
@@ -60,7 +61,7 @@ function rcSvyCode(S) { if (!S || !S.names) return ''; const n = S.names, ids = 
 const rcSym = s => '`' + String(s).replace(/`/g, '') + '`';
 
 // Tableau en R : data.frame de textes, mêmes cellules que le rapport, rangé dans TAB
-const rcTabStore = (v, lab) => lab ? `TAB[[${rQ(lab)}]] <- ${v}\nprint(${v}, row.names = FALSE, right = FALSE)\n` : `print(${v}, row.names = FALSE, right = FALSE)\n`;
+const rcTabStore = (v, lab) => lab ? `TAB[[${rQ(lab)}]] <- ${v}\ncat("\\n", ${rQ(lab)}, "\\n", sep = "")\nprint(${v}, row.names = FALSE, right = FALSE)\n` : `print(${v}, row.names = FALSE, right = FALSE)\n`;
 const rcFigStore = (v, lab) => lab ? `FIG[[${rQ(lab)}]] <- ${v}\nprint(${v})\n` : `print(${v})\n`;
 const rcAx = () => rQ(L('Effectif', 'Count'));
 
@@ -159,15 +160,15 @@ function rcScale(r, T, F) { const out = [];
 /* ===== Étape D2 : analyse bivariée (tableau de synthèse et un point par variable) =====
    Le code R refait chaque croisement avec les mêmes règles de choix des tests que PaluAlerte (effectifs attendus, asymétrie, Shapiro-Wilk). */
 const RC_BIV = () => `# Analyse bivariée : fonctions communes (mêmes règles de choix des tests que le rapport)
-A_TXT <- ${rQ(L('à', 'to'))}; NONEST <- ${rQ(L('non estimable', 'not estimable'))}; REF1 <- ${rQ(L('1 (réf.)', '1 (ref.)'))}; PV <- ${rQ(aSemi())}
+A_TXT <- ${rQ(L('à', 'to'))}; NONEST <- ${rQ(L('non estimable', 'not estimable'))}; DFLOW <- ${rQ(DFLOW_TXT())}; CI_NC <- ${rQ(DFLOW_CI())}; REF1 <- ${rQ(L('1 (réf.)', '1 (ref.)'))}; PV <- ${rQ(aSemi())}
 IC_TXT <- ${rQ(L('IC 95 % : ', '95% CI: '))}; MED_TXT <- ${rQ(L('médiane [EIQ]', 'median [IQR]'))}; MOY_TXT <- ${rQ(L('moyenne ± ET', 'mean ± SD'))}
 LETTRE <- c(chi2 = "a", fisher = "b", ffh = "c", wald = "d", t = "e", mw = "f", anova = "g", welchA = "h", kw = "i", pearson = "j", spearman = "k")
 CONV <- glm.control(epsilon = 1e-14, maxit = 100)  # ${L('convergence poussée, comme PaluAlerte', 'tight convergence, as in PaluAlerte')}
 lettre <- function(t) if (t %in% names(LETTRE)) LETTRE[[t]] else ""
 ic_b <- function(lo, hi, d = 2) if (isTRUE(lo < 0 || hi < 0)) paste(fr_signe(lo, d), A_TXT, fr_signe(hi, d)) else paste0(fr_signe(lo, d), "\\u2013", fr_signe(hi, d))
-or_txt <- function(or, lo, hi) if (is.finite(or)) paste0(fr_signe(or, 2), " (", ic_b(lo, hi), ")") else NONEST
+or_txt <- function(or, lo, hi) if (!is.finite(or)) NONEST else if (!is.finite(lo) || !is.finite(hi)) paste0(fr_signe(or, 2), " (", CI_NC, ")") else paste0(fr_signe(or, 2), " (", ic_b(lo, hi), ")")  # ${L('IC non calculable : aucun degré de liberté (plan de sondage)', 'CI not computable: no degrees of freedom (survey design)')}
 p_cel <- function(p) sub("^p = ", "", sub("^p ([<>]) ", "\\\\1 ", p_txt(p)))
-p_col <- function(p, t) if (nzchar(lettre(t))) paste0(p_cel(p), " ^", lettre(t)) else p_cel(p)  # ^a : ${L('lettre du test, en exposant dans le rapport', 'test letter, superscript in the report')}
+p_col <- function(p, t) { cel <- if (t == "wald" && !is.finite(p)) DFLOW else p_cel(p); if (nzchar(lettre(t))) paste0(cel, " ^", lettre(t)) else cel }  # ^a : ${L('lettre du test, en exposant dans le rapport', 'test letter, superscript in the report')}
 cen <- function(v, np, dk) { if (!length(v)) return("\\u2013"); if (np) { q <- quantile(v, c(0.25, 0.5, 0.75), type = 7); paste0(fr_signe(q[[2]], dk), " [", fr_signe(q[[1]], dk), "\\u2013", fr_signe(q[[3]], dk), "]") }
   else paste0(fr_signe(mean(v), dk), " \\u00b1 ", fr_signe(sd(v), dk)) }
 # Asymétrie G1 corrigée (Joanes et Gill, 1998) ; échelle ordinale : 3 à 7 valeurs entières distinctes
@@ -287,14 +288,15 @@ const RC_MOD = () => `# Modèle multivarié : fonctions communes
 CONV <- glm.control(epsilon = 1e-14, maxit = 100)
 p3 <- function(p) if (!is.finite(p)) "\\u2013" else if (p < 0.001) paste0("< ", fr(0.001, 3)) else fr(p, 3)
 effet <- function(b, se, q, u, lin) if (lin) c(u * b, u * (b - q * se), u * (b + q * se)) else exp(c(u * b, u * (b - q * se), u * (b + q * se)))
-cell_e <- function(e, ne) if (ne || !all(is.finite(e))) ${rQ(L('non estimable', 'not estimable'))} else paste0(fr_signe(e[1], 2), " (", ic_b(e[2], e[3]), ")")
+cell_e <- function(e, ne, dl = FALSE) if (ne || !is.finite(e[1]) || (!dl && !all(is.finite(e)))) NONEST else if (dl) paste0(fr_signe(e[1], 2), " (", CI_NC, ")") else paste0(fr_signe(e[1], 2), " (", ic_b(e[2], e[3]), ")")
+p_m <- function(p, ne, dl) if (ne) "\\u2013" else if (dl) DFLOW else p3(p)  # ${L('aucun degré de liberté : valeur p non calculable', 'no degrees of freedom: p value not computable')}
 # Ajustement d'un modèle : coefficients (sans la constante), erreurs types, valeurs p et quantile de l'IC à 95 %
 modele <- function(form, D, fam, robuste = "", P = NULL) {
   if (!is.null(P)) { fit <- svyglm(form, plan_de(P$ok, P$D), family = switch(fam, binomial = quasibinomial(), poisson = quasipoisson(), gaussian())); V <- vcov(fit); df <- fit$df.residual; q <- qt(0.975, df) }
   else { fit <- if (fam == "nb") MASS::glm.nb(form, data = D) else glm(form, family = fam, data = D, control = CONV)
     V <- if (robuste == "") vcov(fit) else sandwich::vcovHC(fit, type = robuste); df <- if (fam == "gaussian") nrow(D) - length(coef(fit)) else Inf; q <- if (is.finite(df)) qt(0.975, df) else qnorm(0.975) }
   b <- coef(fit); se <- sqrt(diag(V)); z <- b / se; p <- if (is.finite(df)) 2 * pt(-abs(z), df) else 2 * pnorm(-abs(z))
-  list(fit = fit, b = b[-1], se = se[-1], p = p[-1], q = q) }
+  list(fit = fit, b = b[-1], se = se[-1], p = p[-1], q = q, dl = !is.null(P) && !isTRUE(df >= 1)) }
 `;
 // Colonnes du modèle : variable qualitative (modalité de référence en premier, au plus 12 modalités) ou continue
 function rcModel(r, T, F) { const M = r.M, m = r.m, o = r.o, out = [], lin = m.fam === 'gaussian' && !m.robust, fam = m.nb ? 'nb' : m.fam, rob = m.robust ? 'HC0' : m.hc3 ? 'HC3' : '';
@@ -316,11 +318,13 @@ function rcModel(r, T, F) { const M = r.M, m = r.m, o = r.o, out = [], lin = m.f
     '  if (!is.null(v$lib)) lig[[length(lig) + 1]] <- c(v$lib[1], RV, "", RV, "")',
     '  et <- if (is.null(v$lib)) v$ut else v$lib[-1]; uu <- if (is.null(v$lib)) v$u else 1',
     '  for (j in seq_along(et)) { k <- k + 1; ne <- k %in% NE; ea <- effet(aj$b[k], aj$se[k], aj$q, uu, LIN)',
-    '    lig[[length(lig) + 1]] <- c(et[j], cell_e(effet(cr$b[j], cr$se[j], cr$q, uu, LIN), ne), if (ne) "\\u2013" else p3(cr$p[j]), cell_e(ea, ne), if (ne) "\\u2013" else p3(aj$p[k]))',
+    '    lig[[length(lig) + 1]] <- c(et[j], cell_e(effet(cr$b[j], cr$se[j], cr$q, uu, LIN), ne, cr$dl), p_m(cr$p[j], ne, cr$dl), cell_e(ea, ne, aj$dl), p_m(aj$p[k], ne, aj$dl))',
     '    if (!ne && all(is.finite(ea))) FO <- rbind(FO, data.frame(t = paste0(v$lab, " : ", et[j]), e = ea[1], lo = ea[2], hi = ea[3])) } }',
     `t1 <- as.data.frame(do.call(rbind, lig), stringsAsFactors = FALSE); names(t1) <- ${rVec(r.head.map(rTxt))}`, rcTabStore('t1', T).trim());
   if (F && !lin) out.push(`fig <- ggplot(FO, aes(e, factor(t, levels = rev(t)))) + geom_vline(xintercept = 1, colour = "grey45") + geom_errorbarh(aes(xmin = lo, xmax = hi), height = 0.2, colour = "${COL.main}") + geom_point(shape = 15, size = 2.5, colour = "${COL.main}") +`,
     `  scale_x_log10() + labs(x = ${rQ(rTxt(r.xl))}, y = NULL) + theme_rapport`, rcFigStore('fig', F).trim());
+  // Aucun intervalle calculable (séparation, ou aucun degré de liberté avec le plan de sondage) : pas de figure à tracer
+  if (F && !lin) { const i = out.findIndex(s => s.startsWith('fig <- ggplot(FO,')); out[i] = `if (is.null(FO)) cat(${rQ(L('Aucun intervalle de confiance calculable : pas de figure.', 'No computable confidence interval: no figure.'))}, "\\n") else {\n` + out[i]; out[out.length - 1] += '\n}'; }
   return out.join('\n') + '\n'; }
 
 /* ===== Étape D2 : régression logistique ordinale (MASS::polr) et test de Brant recalculé à partir des régressions binaires successives ===== */
@@ -463,6 +467,45 @@ function rcFill(rep) { const sec = rep.sections.find(s => s._k === 'rcode'); if 
   const nD2 = P.filter(p => !rcPoint(p.pt, null, null)).length;
   if (nD2) blocks.push({ p: `<i>${L(`${nD2} point(s) du rapport sans code propre (contrôle des données) : les décisions de l'audit sont reprises dans la lecture des données, au début du code.`, `${nD2} point(s) of the report without their own code (data check): the audit decisions are applied when reading the data, at the start of the code.`)}</i>` });
   sec.blocks = blocks; }
+/* ===== Étape D3 : analyse_complete.R et dossier sortie_R/ (analyse libre et projet guidé) =====
+   Le script complet reprend le code du rapport (mêmes tableaux, mêmes numéros), puis écrit dans sortie_R/ : sortie_console.txt (sink),
+   tableaux/*.csv (un fichier par tableau de TAB) et figures/*.png (300 dpi, une par figure de FIG). */
+// Fichier de données mis dans le paquet : le texte lu par PaluAlerte, sous son nom s'il s'agit d'un texte délimité (ou d'un JSON),
+// sinon (classeur Excel converti, données collées) sous un nom en .csv lu comme texte délimité
+function rcPackData(rep) { const D = rep && rep._rD; if (!D || typeof D.text !== 'string' || !D.text) return null; const nm = String(D.name || 'donnees'), safe = s => s.replace(/[\\/:*?"<>|]/g, '_');
+  const keep = /\.(csv|txt|tsv)$/i.test(nm) || (D.json && /\.json$/i.test(nm)), name = keep ? safe(nm) : (norm(nm.replace(/\.[a-z0-9]+$/i, '')).slice(0, 40) || 'donnees') + '.csv';
+  return { name, text: D.text, ov: { name, xlsx: false } }; }
+function rcComplete(rep) { const pk = rcPackData(rep); rep._rcOv = pk ? pk.ov : null; let body; try { body = rcScript(rep); } finally { rep._rcOv = null; }
+  const sep = aFr() ? ';' : ',';
+  const head = [`# analyse_complete.R : ${L('refait tout le rapport, puis écrit les résultats dans le dossier sortie_R/', 'redoes the whole report, then writes the results to the sortie_R/ folder')}`,
+    `# ${L('Utilisation : gardez ce script dans le dossier du fichier de données, puis lancez « Rscript analyse_complete.R » (ou ouvrez-le dans RStudio et cliquez sur « Source »).', 'Use: keep this script in the folder of the data file, then run "Rscript analyse_complete.R" (or open it in RStudio and click "Source").')}`,
+    `# ${L('Résultats : sortie_R/sortie_console.txt (tableaux dans l\'ordre et sous les numéros du rapport), sortie_R/tableaux/*.csv, sortie_R/figures/*.png (300 dpi).', 'Results: sortie_R/sortie_console.txt (tables in the order and under the numbers of the report), sortie_R/tableaux/*.csv, sortie_R/figures/*.png (300 dpi).')}`,
+    `# ${L('Dossier de travail : celui du script', 'Working folder: the script folder')}`,
+    'local({ f <- sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE)); if (length(f)) setwd(dirname(normalizePath(f[1]))) })',
+    'if (interactive() && requireNamespace("rstudioapi", quietly = TRUE)) try(setwd(dirname(rstudioapi::getSourceEditorContext()$path)), silent = TRUE)',
+    `if (!interactive()) grDevices::pdf(NULL)  # ${L('pas de fichier Rplots.pdf : les figures sont écrites dans sortie_R/figures', 'no Rplots.pdf file: figures are written to sortie_R/figures')}`,
+    'SORTIE <- "sortie_R"; for (d in file.path(SORTIE, c("tableaux", "figures"))) dir.create(d, recursive = TRUE, showWarnings = FALSE)',
+    'sink(file.path(SORTIE, "sortie_console.txt"), split = TRUE)', ''];
+  const tail = ['', `# ---- ${L('Écriture des résultats dans sortie_R/', 'Writing the results to sortie_R/')} ----`,
+    `nom_fichier <- function(lab) gsub("^_+|_+$", "", gsub("[^A-Za-z0-9]+", "_", lab))  # ${L('« Tableau 2.3 » donne Tableau_2_3', '"Table 2.3" gives Table_2_3')}`,
+    `for (lab in names(TAB)) write.table(TAB[[lab]], file.path(SORTIE, "tableaux", paste0(nom_fichier(lab), ".csv")), sep = "${sep}", row.names = FALSE, fileEncoding = "UTF-8", qmethod = "double")`,
+    'for (lab in names(FIG)) ggsave(file.path(SORTIE, "figures", paste0(nom_fichier(lab), ".png")), FIG[[lab]], width = 16, height = 11, units = "cm", dpi = 300)',
+    `cat("\\n", ${rQ(L('Tableaux écrits : ', 'Tables written: '))}, length(TAB), "${aSemi()}", ${rQ(L('figures écrites : ', 'figures written: '))}, length(FIG), "\\n", sep = "")`,
+    'print(sessionInfo())', 'sink()'];
+  return head.join('\n') + '\n' + body + tail.join('\n') + '\n'; }
+// Texte du LISEZMOI commun aux deux paquets
+function rcReadme(dataName, extra) { const d = new Date().toISOString().slice(0, 10);
+  return L(`Paquet de reproductibilité produit par PaluAlerte ${CONFIG.version} (doi : ${CONFIG.doi}) le ${d}.\n\nContenu :\n- ${dataName} : fichier de données lu par PaluAlerte ;\n- analyse_complete.R : script R qui refait tout le rapport (mêmes tableaux, mêmes numéros) ;\n${extra ? extra.fr : ''}- SHA256SUMS.txt : empreintes pour vérifier que les fichiers n'ont pas été modifiés (commande : sha256sum -c SHA256SUMS.txt).\n\nUtilisation : décompressez le paquet, puis lancez « Rscript analyse_complete.R » dans ce dossier (R 4.1 ou plus récent ; les paquets manquants sont installés au premier lancement). Le script crée le dossier sortie_R/ : sortie_console.txt (tableaux dans l'ordre du rapport), tableaux/*.csv et figures/*.png (300 dpi).\n\nAvant de déposer ce paquet (Zenodo, annexe du mémoire), vérifiez qu'il ne contient aucune donnée individuelle identifiante et que vous avez le droit de partager les données.\n`,
+    `Reproducibility package produced by PaluAlerte ${CONFIG.version} (doi: ${CONFIG.doi}) on ${d}.\n\nContents:\n- ${dataName}: data file read by PaluAlerte;\n- analyse_complete.R: R script that redoes the whole report (same tables, same numbers);\n${extra ? extra.en : ''}- SHA256SUMS.txt: checksums (sha256sum -c SHA256SUMS.txt).\n\nUse: unzip the package, then run "Rscript analyse_complete.R" in this folder (R 4.1 or later; missing packages are installed on first run). The script creates the sortie_R/ folder: sortie_console.txt (tables in the order of the report), tableaux/*.csv and figures/*.png (300 dpi).\n\nBefore depositing it, check that it holds no identifying individual data and that you may share the data.\n`); }
+// Paquet ZIP de l'analyse libre : script complet, fichier de données, carnet de décisions, LISEZMOI et empreintes SHA-256
+async function rcPackage(rep) { const pk = rcPackData(rep); if (!pk) throw new Error(L('fichier de données introuvable : rechargez-le, puis relancez l\'analyse', 'data file not found: reload it, then rerun the analysis'));
+  await loadLib('jszip'); const files = { 'analyse_complete.R': rcComplete(rep) }; files[pk.name] = pk.text;
+  if (typeof carnetText === 'function' && rep._rD.name) { try { files['carnet_decisions.txt'] = carnetText(rep._rD.name); } catch (e) { } }
+  const sums = []; for (const [k, v] of Object.entries(files)) sums.push(`${await sha256(v)}  ${k}`);
+  files['LISEZMOI.txt'] = rcReadme(pk.name, files['carnet_decisions.txt'] ? { fr: '- carnet_decisions.txt : carnet des décisions analytiques ;\n', en: '- carnet_decisions.txt: log of analytic decisions;\n' } : null);
+  files['SHA256SUMS.txt'] = sums.join('\n') + '\n'; const z = new JSZip(); Object.entries(files).forEach(([k, v]) => z.file(k, v));
+  saveBlob('analyse_complete_' + norm(rcTxtName(rep)).slice(0, 30) + '.zip', await z.generateAsync({ type: 'blob' })); }
+
 function rcDownload(rep) { const blob = new Blob([rcScript(rep)], { type: 'text/plain;charset=utf-8' }), f = 'analyse_' + norm(rcTxtName(rep)).slice(0, 40) + '.R';
   if (typeof saveBlob === 'function') saveBlob(f, blob); else { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = f; document.body.appendChild(a); a.click(); a.remove(); } }
 const rcTxtName = rep => rTxt(rep.title).replace(/^(Rapport d'analyse|Analysis report)\s*:\s*/, '') || 'rapport';

@@ -381,4 +381,12 @@ local({ dm <- read.csv("donnees_enquete_domaines_fictives.csv", sep = ";", na.st
   test("Domaine : svyglm sur les observations complètes", c(coef(m1), SE(m1), summary(m1)$coef[, 4], m1$df.residual), unlist(JD$glmSexe[c("beta", "se", "p", "df")]))
   m2 <- svyglm(y ~ I(age_groupe == "50 ans et plus"), subset(DM, !is.na(y) & !is.na(sexe) & milieu == "Urbain"), family = quasibinomial())
   test("Domaine : svyglm dans le milieu urbain (strate absente)", c(coef(m2), SE(m2), summary(m2)$coef[, 4], m2$df.residual), unlist(JD$glmUrbain[c("beta", "se", "p", "df")])) })
+# Étape D3 : 3 strates de 2 grappes ; avec 4 paramètres, svyglm n'a plus de degré de liberté (df.residual = 0) et ne donne pas de valeur p
+local({ dp <- read.csv("donnees_enquete_peu_grappes_fictives.csv", sep = ";", encoding = "UTF-8"); dp$y <- as.numeric(dp$moustiquaire == "Oui"); dp$source_eau <- factor(dp$source_eau, c("Forage", "Puits", "Rivière", "Robinet"))
+  op <- options(survey.lonely.psu = "certainty"); on.exit(options(op)); JN <- J$ddlNul
+  DP <- svydesign(ids = ~grappe, strata = ~strate, weights = ~poids, data = dp, nest = TRUE)
+  m0 <- svyglm(y ~ source_eau, DP, family = quasibinomial()); m1 <- svyglm(y ~ sexe, DP, family = quasibinomial())
+  test("Aucun degré de liberté : coefficients et erreurs types", c(coef(m0), SE(m0)), c(JN$beta, JN$se))
+  test("Aucun degré de liberté : R sans valeur p, PaluAlerte « non calculable »", c(m0$df.residual == 0, all(is.na(summary(m0)$coef[, 4]))), c(JN$dfLow, JN$pNaN), 0.5)
+  test("Même plan, 2 paramètres : 2 degrés de liberté et valeurs p", c(coef(m1), SE(m1), summary(m1)$coef[, 4], m1$df.residual, 0), c(JN$sexe$beta, JN$sexe$se, JN$sexe$p, JN$sexe$df, JN$sexe$dfLow)) })
 cat(sprintf("\nBilan : %d test(s) réussi(s), %d échec(s).\n", ok, ko))

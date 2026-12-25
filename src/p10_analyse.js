@@ -38,7 +38,8 @@ function loadDataset(text, name, origin) { const { head, rows } = readTable(text
   const names = text.replace(/\r/g, '').split('\n').find(l => l.trim() && !l.trim().startsWith('#')); const delim = [';', '\t', ','].map(d => [d, names.replace(/"[^"]*"/g, '').split(d).length]).sort((a, b) => b[1] - a[1])[0][0];
   const lab = names.split(delim).map(s => s.replace(/^"|"$/g, '').trim());
   const cols = head.map((h, j) => { const raw = rows.map(r => r[j]); return { key: h, name: lab[j] || h, raw, type: detectType(h, raw) }; });
-  DS = { name, origin, cols, n: rows.length, delim }; if (typeof carnetOpen === 'function') carnetOpen(name, text, rows.length, cols.length); if (typeof auditApply === 'function') auditApply(DS); if (typeof idxApplyAll === 'function') idxApplyAll(); renderVarPanel(); }
+  // text : fichier lu, mis dans le paquet « Analyse complète R » (étape D3)
+  DS = { name, origin, cols, n: rows.length, delim, text }; if (typeof carnetOpen === 'function') carnetOpen(name, text, rows.length, cols.length); if (typeof auditApply === 'function') auditApply(DS); if (typeof idxApplyAll === 'function') idxApplyAll(); renderVarPanel(); }
 function suggestDesign() { const c = DS.cols, t = k => c.filter(x => x.type === k);
   const per = t('date')[0] || t('year')[0]; if (per) { const u = new Set(per.raw.filter(v => !isMiss(v))); if (u.size >= 0.8 * DS.n && c.some(x => ['num', 'count'].includes(x.type))) return 'serie'; }
   if (t('zone').length && c.some(x => /pop/.test(x.key))) return 'zone'; return 'enquete'; }
@@ -160,13 +161,14 @@ function anaSurvey() { const fr = LANG === 'fr', Y = col($('xY').value), ev = $(
   const names = ds => [].concat(...ds.map(d => d.cat ? d.lv.map(l => ({ d, l })) : [{ d, l: null }]));
   const b4 = []; const fam = yType === 'bin' ? 'binomial' : yType === 'count' ? 'poisson' : 'gaussian';
   if (design.length && idx.length > 10) {
-    const y = idx.map(i => yv[i]), X = idx.map(i => mkX(design, i)), full = fitG(X, y, idx, fam), nm = names(design), eff = (b, s, q = 1.96) => fam === 'gaussian' ? [b, b - q * s, b + q * s] : [Math.exp(b), Math.exp(b - q * s), Math.exp(b + q * s)], qOf = f => SVY && f.dfD ? tInv975(f.dfD) : 1.96;
+    const y = idx.map(i => yv[i]), X = idx.map(i => mkX(design, i)), full = fitG(X, y, idx, fam), nm = names(design), eff = (b, s, q = 1.96) => fam === 'gaussian' ? [b, b - q * s, b + q * s] : [Math.exp(b), Math.exp(b - q * s), Math.exp(b + q * s)], qOf = f => f.dfLow ? NaN : SVY && f.dfD ? tInv975(f.dfD) : 1.96;
     let nbAlt = null; if (!SVY && fam === 'poisson' && full.dispersion > 1.5) { const f2 = nbFit(X, y, new Array(y.length).fill(0)); nbAlt = { beta: f2.beta, se: f2.V.map((r, i) => Math.sqrt(r[i])), theta: f2.theta }; }
-    const fb = nbAlt || full, crude = design.map(d => { const Xc = idx.map(i => mkX([d], i)); const f = fitG(Xc, y, idx, fam); return names([d]).map((q, k) => ({ q, b: f.beta[k + 1], s: f.se[k + 1], p: f.pval[k + 1], qq: qOf(f) })); }).flat();
+    const fb = nbAlt || full, crude = design.map(d => { const Xc = idx.map(i => mkX([d], i)); const f = fitG(Xc, y, idx, fam); return names([d]).map((q, k) => ({ q, b: f.beta[k + 1], s: f.se[k + 1], p: f.pval[k + 1], qq: qOf(f), dl: !!f.dfLow })); }).flat();
     const effLab = fam === 'binomial' ? 'OR' : fam === 'poisson' ? 'IRR' : 'β', rowsM = [], forest = [];
     design.forEach(d => { rowsM.push([`<b>${esc(VL(d.c))}</b>`, '', '', '', '']); if (d.cat) { rowsM.push(['&nbsp;&nbsp;' + esc(LV(d.c, d.ref)) + L(' (réf.)', ' (ref.)'), '1', '', '1', '']); forest.push({ label: VL(d.c) + ' : ' + LV(d.c, d.ref), ref: true }); }
       names([d]).forEach(q => { const k = nm.findIndex(z => z.d === d && z.l === q.l) + 1, cr = crude.find(z => z.q.d === d && z.q.l === q.l), a = eff(fb.beta[k], fb.se[k], qOf(full)), c0 = eff(cr.b, cr.s, cr.qq), pa = SVY ? fb.pval[k] : 2 * (1 - normCdf(Math.abs(fb.beta[k] / fb.se[k])));
-        rowsM.push(['&nbsp;&nbsp;' + (q.l === null ? L('par unité', 'per unit') : esc(LV(d.c, q.l))), `${fmt(c0[0], 2)} (${ciTxt(c0[1], c0[2])})`, fmtP(cr.p), `${fmt(a[0], 2)} (${ciTxt(a[1], a[2])})`, fmtP(fam === 'gaussian' ? full.pval[k] : pa)]);
+        const ic = (e, dl) => dl ? DFLOW_CI() : ciTxt(e[1], e[2]), pT = (p, dl) => dl ? DFLOW_TXT() : fmtP(p);  // aucun degré de liberté (plan de sondage) : « non calculable »
+        rowsM.push(['&nbsp;&nbsp;' + (q.l === null ? L('par unité', 'per unit') : esc(LV(d.c, q.l))), `${fmt(c0[0], 2)} (${ic(c0, cr.dl)})`, pT(cr.p, cr.dl), `${fmt(a[0], 2)} (${ic(a, full.dfLow)})`, pT(fam === 'gaussian' ? full.pval[k] : pa, full.dfLow)]);
         forest.push({ label: VL(d.c) + ' : ' + (q.l === null ? L('par unité', 'per unit') : LV(d.c, q.l)), est: a[0], lo: a[1], hi: a[2], p: pa, name: d.c.name, lev: q.l, c: d.c, ref0: d.ref, pg: fam === 'gaussian' ? full.pval[k] : pa }); }); });
     const events = fam === 'binomial' ? y.filter(v => v === 1).length : NaN, epv = events / (nm.length || 1), A = fam === 'binomial' ? auc(full.mu, y.map(v => v === 1)) : NaN, HL = fam === 'binomial' && !SVY ? hosmerLemeshow(y, full.mu) : null;
     const r2 = fam === 'gaussian' ? 1 - full.dev / y.reduce((s, v) => s + (v - mean(y)) ** 2, 0) : NaN;

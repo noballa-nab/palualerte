@@ -71,7 +71,7 @@ function acadBivStats(o) { // o : { Y, yv, yType ('bin' | 'num'), ev, Xs, S: { w
   const { yv, S } = o, bin = o.yType === 'bin', idx = yv.map((_, i) => i).filter(i => Number.isFinite(yv[i]) && (!S || ((!S.w || Number.isFinite(S.w[i])) && (!S.cl || S.cl[i]))));
   const W = i => S && S.w ? S.w[i] : 1, sub = (a, ids) => ids.map(i => a[i]), design = ids => S ? [S.w ? sub(S.w, ids) : ids.map(() => 1), S.cl ? sub(S.cl, ids) : null, S.st ? sub(S.st, ids) : null] : [null, null, null];
   const fit = (X, y, ids, fam) => { const [w, cl, st] = design(ids); return S ? glm(X, y, fam, null, w, cl, st, svyPadOf(S, ids)) : glm(X, y, fam); };  // estimation sur domaine : plan complet gardé
-  const qOf = f => f.design && f.dfD ? tInv975(f.dfD) : 1.959963984540054, procs = new Set(), refs = new Set(), res = [];
+  const qOf = f => f.dfLow ? NaN : f.design && f.dfD ? tInv975(f.dfD) : 1.959963984540054, procs = new Set(), refs = new Set(), res = [];
   const yAll = sub(yv, idx), ySk = bin ? NaN : describe(yAll).skew, ySkew = !bin && Math.abs(ySk) > 1, yOrd = !bin && bOrdinal(yAll);
   // Avenant n° 1, § 2.1 : test non paramétrique si |asymétrie| > 1, ou si un groupe compte moins de 15 observations et s'écarte de la loi normale (Shapiro-Wilk p < 0,05)
   const npDec = (gs, labs, sk) => { refs.add('shapiro'); if (Math.abs(sk) > 1) return { np: true, why: 'skew', sk };
@@ -93,7 +93,7 @@ function acadBivStats(o) { // o : { Y, yv, yType ('bin' | 'num'), ev, Xs, S: { w
         procs.add('or');
         // Deux modalités : différence de proportions (modalité exposée moins référence) et IC 95 % de Newcombe
         if (!S && lv.length === 2) { r.diff = newcombeDiff(r.rows[1].ev, r.rows[1].n, r.rows[0].ev, r.rows[0].n); procs.add('diffP'); refs.add('newcombe'); }
-        if (S) { const w = waldTest(f, lv.slice(1).map((_, k) => k + 1)); r.test = { name: 'wald', stat: w.stat, df: w.df1 || w.df, df2: w.df2, p: w.p }; procs.add('svy'); refs.add('lumley'); }
+        if (S) { const w = waldTest(f, lv.slice(1).map((_, k) => k + 1)); r.test = { name: 'wald', stat: w.stat, df: w.df1 || w.df, df2: w.df2, p: w.p, dfLow: !!f.dfLow }; procs.add('svy'); refs.add('lumley'); }
         else { const ct = chi2Test(tab), cv = cramerV(tab), ei = expectedInfo(tab); r.eff = { name: 'V', v: cv.V, lo: cv.lo, hi: cv.hi }; procs.add('V'); refs.add('cramer'); refs.add('smithson');
           r.why = { k: lv.length === 2 ? '2x2' : 'rxc', min: ei.min, lt5: ei.lt5, cells: ei.cells };
           // 2 × 2 : Fisher si un effectif attendu < 5 ; tableau plus grand : Fisher-Freeman-Halton si plus de 20 % des effectifs attendus < 5
@@ -103,7 +103,7 @@ function acadBivStats(o) { // o : { Y, yv, yType ('bin' | 'num'), ev, Xs, S: { w
       else { const gs = lv.map(l => ids2.filter(i => at(i) === l).map(i => yv[i])); r.groups = lv.map((l, k) => ({ l, v: gs[k], d: describe(gs[k]) }));
         if (gs.some(g => g.length < 2)) return res.push(Object.assign(r, { np: ySkew, test: { name: 'none', p: NaN } }));
         const dn = npDec(gs, lv, ySk); r.np = dn.np; r.why = Object.assign({ k: lv.length === 2 ? 'g2' : 'g3' }, dn);
-        if (S) { const f = fit(ids2.map(i => [1].concat(lv.slice(1).map(l => at(i) === l ? 1 : 0))), ids2.map(i => yv[i]), ids2, 'gaussian'), w = waldTest(f, lv.slice(1).map((_, k) => k + 1)); r.test = { name: 'wald', stat: w.stat, df: w.df1 || w.df, df2: w.df2, p: w.p }; procs.add('svy'); refs.add('lumley'); }
+        if (S) { const f = fit(ids2.map(i => [1].concat(lv.slice(1).map(l => at(i) === l ? 1 : 0))), ids2.map(i => yv[i]), ids2, 'gaussian'), w = waldTest(f, lv.slice(1).map((_, k) => k + 1)); r.test = { name: 'wald', stat: w.stat, df: w.df1 || w.df, df2: w.df2, p: w.p, dfLow: !!f.dfLow }; procs.add('svy'); refs.add('lumley'); }
         else if (lv.length === 2 && !r.np) { const t = welchT(gs[1], gs[0]), d = cohenD(gs[1], gs[0]); r.test = { name: 't', stat: t.stat, df: t.df, p: t.p }; r.eff = { name: 'd', v: d.d, lo: d.lo, hi: d.hi }; procs.add('t'); refs.add('welch'); refs.add('cohen'); refs.add('hedges'); }
         else if (lv.length === 2) { const m = mwR(gs[1], gs[0]); r.test = { name: 'mw', stat: m.stat, p: m.p }; r.eff = { name: 'r', v: m.r }; procs.add('mw'); refs.add('mw'); refs.add('tomczak'); }
         else if (!r.np) { const a = welchAnova(gs); // ANOVA de Welch par défaut (ne suppose pas l'égalité des variances)
@@ -115,13 +115,13 @@ function acadBivStats(o) { // o : { Y, yv, yType ('bin' | 'num'), ev, Xs, S: { w
     else { const ids = idx.filter(i => Number.isFinite(numv(c.raw[i]))), x = ids.map(i => numv(c.raw[i])); if (ids.length < 5) return; const xSk = describe(x).skew, xSkew = Math.abs(xSk) > 1, r = { c, kind: 'num', n: ids.length, np: xSkew, x, dk: bDec(x) };
       if (bin) { const g1 = ids.filter(i => yv[i] === 1).map(i => numv(c.raw[i])), g0 = ids.filter(i => yv[i] === 0).map(i => numv(c.raw[i])); r.g1 = describe(g1); r.g0 = describe(g0); r.all = describe(x); r.v1 = g1; r.v0 = g0;
         const f = fit(ids.map(i => [1, numv(c.raw[i])]), ids.map(i => yv[i]), ids, 'binomial'), q = qOf(f); r.b = f.beta[1]; r.sb = f.se[1]; r.q = q; procs.add('or');
-        if (S) { r.test = { name: 'wald', p: f.pval[1] }; procs.add('svy'); refs.add('lumley'); }
+        if (S) { r.test = { name: 'wald', p: f.pval[1], dfLow: !!f.dfLow }; procs.add('svy'); refs.add('lumley'); }
         else if (g1.length < 2 || g0.length < 2) r.test = { name: 'none', p: NaN };
         else { const dn = npDec([g1, g0], [o.evLab(), o.nonLab()], xSk); r.np = dn.np; r.why = Object.assign({ k: 'g2', grp: true }, dn);
           if (!dn.np) { const t = welchT(g1, g0), d = cohenD(g1, g0); r.test = { name: 't', stat: t.stat, df: t.df, p: t.p }; r.eff = { name: 'd', v: d.d, lo: d.lo, hi: d.hi }; procs.add('t'); refs.add('welch'); refs.add('cohen'); refs.add('hedges'); }
           else { const m = mwR(g1, g0); r.test = { name: 'mw', stat: m.stat, p: m.p }; r.eff = { name: 'r', v: m.r }; procs.add('mw'); refs.add('mw'); refs.add('tomczak'); } } }
       else { const y = ids.map(i => yv[i]), xOrd = bOrdinal(x); r.y = y; r.why = { k: 'cor', xSk, ySk, xOrd, yOrd };
-        if (S) { const f = fit(ids.map(i => [1, numv(c.raw[i])]), y, ids, 'gaussian'); r.test = { name: 'wald', p: f.pval[1] }; procs.add('svy'); refs.add('lumley'); }
+        if (S) { const f = fit(ids.map(i => [1, numv(c.raw[i])]), y, ids, 'gaussian'); r.test = { name: 'wald', p: f.pval[1], dfLow: !!f.dfLow }; procs.add('svy'); refs.add('lumley'); }
         // Pearson ; Spearman si une distribution est asymétrique ou si l'une des variables est une échelle ordinale (avenant n° 1, § 2.1)
         else if (!xSkew && !ySkew && !xOrd && !yOrd) { const pc = pearsonCI(x, y); r.test = { name: 'pearson', stat: pc.t, df: pc.df, p: pc.p }; r.eff = { name: 'rP', v: pc.r, lo: pc.lo, hi: pc.hi }; procs.add('pearson'); }
         else { const s = spearmanRho(x, y); r.test = { name: 'spearman', p: s.p }; r.eff = { name: 'rho', v: s.rho }; procs.add('spearman'); refs.add('spearman'); }
@@ -140,7 +140,7 @@ function bStatTxt(t) { const fr = aFr(), sc = aSemi();
     case 'chi2': return `χ²(${t.df}) = ${bF(t.stat, 1)}${sc}${aP(t.p)}`;
     case 'fisher': return `${L('test exact de Fisher', 'Fisher\'s exact test')}${sc}${aP(t.p)}`;
     case 'ffh': return `${L('test exact de Fisher-Freeman-Halton', 'Fisher-Freeman-Halton exact test')}${sc}${aP(t.p)}`;
-    case 'wald': return `${L('test de Wald (plan de sondage)', 'Wald test (survey design)')}${sc}${aP(t.p)}`;
+    case 'wald': return t.dfLow ? `${L('test de Wald (plan de sondage)', 'Wald test (survey design)')}${aFr() ? ' : ' : ': '}${DFLOW_TXT()}` : `${L('test de Wald (plan de sondage)', 'Wald test (survey design)')}${sc}${aP(t.p)}`;
     case 't': return `t(${bF(t.df, 1)}) = ${bF(t.stat, 2)}${sc}${aP(t.p)}`;
     case 'mw': return `U = ${bF(t.stat, 0)}${sc}${aP(t.p)}`;
     case 'anova': case 'welchA': return `${t.name === 'welchA' ? L('F de Welch', 'Welch\'s F') : 'F'}(${t.df}${fr ? ' ; ' : ', '}${bF(t.df2, t.name === 'welchA' ? 1 : 0)}) = ${bF(t.stat, 2)}${sc}${aP(t.p)}`;
@@ -158,7 +158,7 @@ const bDir = (r, o) => { const e = r.eff; if (!e || e.name !== 'd' || !Number.is
   if (Number.isFinite(A) && Number.isFinite(B) && bF(A, dk) === bF(B, dk)) return '';
   if (r.kind === 'cat') { const g = e.v >= 0 ? r.groups[1] : r.groups[0], x = `${bQ(acadLab(r.c))} = ${bQ(bVal(r.c, g.l))}`; return L(`valeurs plus élevées en cas de ${x}`, `higher values when ${x}`); }
   const g = bQ(`${o.yLab()} = ${e.v >= 0 ? o.evLab() : o.nonLab()}`); return L(`valeurs plus élevées dans le groupe ${g}`, `higher values in the ${g} group`); };
-const bOR = (or, lo, hi) => Number.isFinite(or) ? `${bF(or, 2)} (${bCI(lo, hi)})` : L('non estimable', 'not estimable');
+const bOR = (or, lo, hi) => !Number.isFinite(or) ? L('non estimable', 'not estimable') : Number.isFinite(lo) && Number.isFinite(hi) ? `${bF(or, 2)} (${bCI(lo, hi)})` : `${bF(or, 2)} (${DFLOW_CI()})`;
 const bCen = (d, np, dk) => np ? `${bF(d.median, dk)} [${bF(d.q1, dk)}–${bF(d.q3, dk)}]` : `${bF(d.mean, dk)} ± ${bF(d.sd, dk)}`;
 const bCenWord = (np, a, b, dk, da, db) => np ? L(`médiane ${bF(da.median, dk)} contre ${bF(db.median, dk)}`, `median ${bF(da.median, dk)} vs ${bF(db.median, dk)}`) : L(`moyenne ${bF(da.mean, dk)} contre ${bF(db.mean, dk)}`, `mean ${bF(da.mean, dk)} vs ${bF(db.mean, dk)}`);
 // Figure : proportion de l'événement par modalité, avec son IC 95 %
@@ -169,6 +169,7 @@ function acadScatter(id, x, y, xl, yl) { mkChart(id, { type: 'scatter', data: { 
 
 // Prudence automatique (cahier des charges § 6) pour un croisement : mêmes règles que la section « Éléments pour la discussion »
 function bPrud(r, B) { const out = [], t = r.test;
+  if (t && t.dfLow) out.push(L('Test de Wald non calculable : les observations de ce croisement comptent trop peu de grappes pour le nombre de paramètres (aucun degré de liberté après le plan de sondage) ; l\'association ne peut pas être testée avec ce plan.', 'Wald test not computable: the observations of this crossing have too few clusters for the number of parameters (no degrees of freedom left after the survey design); the association cannot be tested with this design.'));
   if (['fisher', 'ffh'].includes(t.name) || (r.rows || []).some(q => q.n < 30) || (r.groups || []).some(g => g.d.n < 30) || (r.kind === 'num' && B.bin && Math.min(r.g1.n, r.g0.n) < 30))
     out.push(L('Effectifs faibles (moins de 30 observations dans un groupe, ou effectif attendu inférieur à 5) : estimation imprécise.', 'Small numbers (fewer than 30 observations in a group, or an expected count below 5): imprecise estimate.'));
   if ((r.rows || []).some(q => q.hi - q.lo > 0.30 || (!q.ref && q.orHi / q.orLo > 10))) out.push(L('Intervalle de confiance très large (amplitude de plus de 30 points de pourcentage, ou borne supérieure de l\'OR plus de 10 fois la borne inférieure) : estimation peu précise.', 'Very wide confidence interval (more than 30 percentage points, or an OR upper bound more than 10 times the lower bound): imprecise estimate.'));
@@ -178,15 +179,15 @@ function acadBivPoints(B, o) { const fr = aFr(), bin = B.bin, Y = o.Y, yLab = o.
   const done = B.res.filter(r => !r.skip && r.test), sig = done.filter(r => r.test.p < 0.05);
   const pm = bPadj(done), pmN = bPadjName(pm), nAdj = done.filter(r => r.pAdj !== undefined).length, sigA = sig.filter(r => r.pAdj < 0.05), lost = sig.filter(r => !(r.pAdj < 0.05));
   // 1. Tableau de synthèse ; colonne « p ajusté » juste après la colonne p, remplie sur la ligne du test
-  const rows = [], pc = bin ? 4 : 3, pCell = x => aP(x).replace(/^p [=<>] ?/, m => m.includes('<') ? '< ' : m.includes('>') ? '> ' : '');
+  const rows = [], pc = bin ? 4 : 3, pCell = x => aP(x).replace(/^p [=<>] ?/, m => m.includes('<') ? '< ' : m.includes('>') ? '> ' : ''), bPc = r => r.test && r.test.dfLow ? DFLOW_TXT() : pCell(r.test.p);
   const put = (row, r) => rows.push(pm ? row.slice(0, pc + 1).concat([r && r.pAdj !== undefined ? pCell(r.pAdj) : ''], row.slice(pc + 1)) : row);
   done.forEach(r => { const xl = esc(acadLab(r.c)), sup = r.test.name ? ` <sup>${{ chi2: 'a', fisher: 'b', ffh: 'c', wald: 'd', t: 'e', mw: 'f', anova: 'g', welchA: 'h', kw: 'i', pearson: 'j', spearman: 'k' }[r.test.name] || ''}</sup>` : '';
     // Étape D2 : variable dépendante quantitative, p dans la colonne p et taille d'effet dans la sienne (avant : p décalé sous « Taille d'effet », taille d'effet perdue)
-    if (r.kind === 'cat') { put(bin ? [`<b>${xl}</b>`, '', '', '', pCell(r.test.p) + sup, ''] : [`<b>${xl}</b>`, '', '', pCell(r.test.p) + sup, r.eff ? bEffTxt(r.eff, false, bDir(r, o)) : ''], r);
+    if (r.kind === 'cat') { put(bin ? [`<b>${xl}</b>`, '', '', '', bPc(r) + sup, ''] : [`<b>${xl}</b>`, '', '', bPc(r) + sup, r.eff ? bEffTxt(r.eff, false, bDir(r, o)) : ''], r);
       if (bin) r.rows.forEach(q => put(['&nbsp;&nbsp;' + esc(bVal(r.c, q.l)), fmt(q.n, 0), `${fmt(q.ev, 0)} (${bF(aP100(q.p), 1)})`, `${fmt(q.non, 0)} (${bF(aP100(1 - q.p), 1)})`, '', q.ref ? L('1 (réf.)', '1 (ref.)') : bOR(q.or, q.orLo, q.orHi)]));
       else r.groups.forEach(g => put(['&nbsp;&nbsp;' + esc(bVal(r.c, g.l)), fmt(g.d.n, 0), bCen(g.d, B.ySkew, o.yDk), '', ''])); }
-    else if (bin) put([`<b>${xl}</b>, ${r.np ? L('médiane [EIQ]', 'median [IQR]') : L('moyenne ± ET', 'mean ± SD')}`, fmt(r.n, 0), bCen(r.g1, r.np, r.dk), bCen(r.g0, r.np, r.dk), pCell(r.test.p) + sup, bORu(r).txt], r);
-    else put([`<b>${xl}</b>`, fmt(r.n, 0), (r.eff ? bEffTxt(r.eff, r.eff.name === 'rP') : '–') + (r.kendall ? `${sc}τ<sub>b</sub> = ${bF(r.kendall.tau, 2)}` : ''), pCell(r.test.p) + sup, ''].slice(0, 5), r); });
+    else if (bin) put([`<b>${xl}</b>, ${r.np ? L('médiane [EIQ]', 'median [IQR]') : L('moyenne ± ET', 'mean ± SD')}`, fmt(r.n, 0), bCen(r.g1, r.np, r.dk), bCen(r.g0, r.np, r.dk), bPc(r) + sup, bORu(r).txt], r);
+    else put([`<b>${xl}</b>`, fmt(r.n, 0), (r.eff ? bEffTxt(r.eff, r.eff.name === 'rP') : '–') + (r.kendall ? `${sc}τ<sub>b</sub> = ${bF(r.kendall.tau, 2)}` : ''), bPc(r) + sup, ''].slice(0, 5), r); });
   const used = [...new Set(done.map(r => r.test.name))], TN = { chi2: L('a khi-deux de Pearson', 'a Pearson\'s chi-square'), fisher: L('b test exact de Fisher', 'b Fisher\'s exact test'), ffh: L(`c test exact de Fisher-Freeman-Halton, valeur p estimée par ${fmt(FFH_B, 0)} simulations (graine ${FFH_SEED})`, `c Fisher-Freeman-Halton exact test, p value estimated by ${fmt(FFH_B, 0)} simulations (seed ${FFH_SEED})`), wald: L('d test de Wald (plan de sondage)', 'd Wald test (survey design)'), t: L('e test t de Welch', 'e Welch\'s t test'), mw: L('f test de Mann-Whitney', 'f Mann-Whitney test'), anova: L('g ANOVA à un facteur', 'g one-way ANOVA'), welchA: L('h ANOVA de Welch', 'h Welch\'s ANOVA'), kw: L('i test de Kruskal-Wallis', 'i Kruskal-Wallis test'), pearson: L('j corrélation de Pearson', 'j Pearson correlation'), spearman: L('k corrélation de Spearman', 'k Spearman correlation') };
   const tests = used.filter(k => TN[k]).map(k => `<sup>${TN[k][0]}</sup> ${TN[k].slice(2)}`).join(sc);
   const head0 = bin ? [L('Caractéristique', 'Characteristic'), 'n', `${esc(ev)}<br>n (%)`, `${esc(yLab)} = ${esc(nonLab)}<br>n (%)`, 'p', L('OR brut (IC 95 %)', 'Crude OR (95% CI)')]

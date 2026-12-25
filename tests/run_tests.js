@@ -204,4 +204,9 @@ const I = A.ineq([40, 33, 27, 20, 12].map((v, k) => ({ Value: v, CharacteristicO
   R.domaine = { urbain: prop(sel(i => Number.isFinite(y[i]) && L0[i][4] === 'Urbain')), rural: prop(sel(i => Number.isFinite(y[i]) && L0[i][4] === 'Rural')),
     femme: [dq.p, dq.se, dq.lo, dq.hi, dq.deff], glmSexe: fitD(ys, i => [1, L0[i][5] === 'Homme' ? 1 : 0]),
     glmUrbain: fitD(yu, i => [1, L0[i][6] === AG[1] ? 1 : 0]) }; }
+// Étape D3 : modèle pondéré sans degré de liberté (3 strates de 2 grappes, 4 paramètres) : coefficients et erreurs types, mais ni valeur p ni IC, comme R
+{ const L1 = fs.readFileSync(D('donnees_enquete_peu_grappes_fictives.csv'), 'utf8').trim().split(/\r?\n/).slice(1).map(l => l.split(';')), EAU = ['Puits', 'Rivière', 'Robinet'];
+  const f = ctx.glm(L1.map(r => [1].concat(EAU.map(e => r[6] === e ? 1 : 0))), L1.map(r => r[7] === 'Oui' ? 1 : 0), 'binomial', null, L1.map(r => +r[3]), L1.map(r => r[2]), L1.map(r => r[1]));
+  const g = ctx.glm(L1.map(r => [1, r[4] === 'Homme' ? 1 : 0]), L1.map(r => r[7] === 'Oui' ? 1 : 0), 'binomial', null, L1.map(r => +r[3]), L1.map(r => r[2]), L1.map(r => r[1]));
+  R.ddlNul = { beta: f.beta, se: f.se, dfLow: f.dfLow ? 1 : 0, pNaN: f.pval.every(p => Number.isNaN(p)) ? 1 : 0, sexe: { beta: g.beta, se: g.se, p: g.pval, df: g.dfD, dfLow: g.dfLow ? 1 : 0 } }; }
 fs.writeFileSync(D('resultats_js.json'), JSON.stringify(R, null, 1)); console.log('Calculs JavaScript terminés : resultats_js.json. Lancez maintenant : Rscript verifier_contre_R.R');

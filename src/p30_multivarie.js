@@ -29,11 +29,11 @@ function acadModelFit(o, vars, only) { // o : { yv, fam, S } ; only : ensemble d
   if (!design.length || idx.length <= terms.length + 2) return { design, idx, terms, y, empty: true };
   const sub = a => a ? idx.map(i => a[i]) : null, w = S ? (S.w ? sub(S.w) : idx.map(() => 1)) : null, cl = S ? sub(S.cl) : null, st = S ? sub(S.st) : null;
   const pad = S ? svyPadOf(S, idx) : null, fitF = (X, fam, robust) => S ? glm(X, y, fam, null, w, cl, st, pad) : robust === 'hc3' ? glmHC3(X, y) : robust ? glmHC0(X, y, fam) : glm(X, y, fam);
-  const X = idx.map(i => mkX(design, i)), qOf = f => f.design && f.dfD ? tInv975(f.dfD) : o.fam === 'gaussian' ? tInv975(f.n - f.p) : 1.959963984540054;
+  const X = idx.map(i => mkX(design, i)), qOf = f => f.dfLow ? NaN : f.design && f.dfD ? tInv975(f.dfD) : o.fam === 'gaussian' ? tInv975(f.n - f.p) : 1.959963984540054;
   const est = (fam, robust) => { let f = fitF(X, fam, robust), nb = null;
       // Étape D2 : theta par maximum de vraisemblance (nbML, comme MASS::glm.nb) ; avant : méthode des moments (nbFit), erreurs types différentes de R
       if (!S && fam === 'poisson' && !robust && f.dispersion > 1.5 && (typeof nbML === 'function' || typeof nbFit === 'function')) { const z0 = new Array(y.length).fill(0), g = typeof nbML === 'function' ? nbML(X, y, z0) : nbFit(X, y, z0); nb = g.theta; f = Object.assign({}, f, { beta: g.beta, se: g.se || g.V.map((r, i) => Math.sqrt(r[i])) }); f.pval = f.beta.map((b, i) => 2 * (1 - normCdf(Math.abs(b / f.se[i])))); }
-      const crude = terms.map(tm => { const f1 = fitF(idx.map(i => mkX([tm.d], i)), fam, robust), k = design.find(d => d === tm.d).cat ? tm.d.lv.indexOf(tm.l) + 1 : 1; return { b: f1.beta[k], se: f1.se[k], p: f1.pval[k], q: qOf(f1) }; });
+      const crude = terms.map(tm => { const f1 = fitF(idx.map(i => mkX([tm.d], i)), fam, robust), k = design.find(d => d === tm.d).cat ? tm.d.lv.indexOf(tm.l) + 1 : 1; return { b: f1.beta[k], se: f1.se[k], dfLow: !!f1.dfLow, p: f1.pval[k], q: qOf(f1) }; });
       return { fit: f, crude, q: qOf(f), nb, fam, robust: robust === true, hc3: robust === 'hc3' }; };
   const fam = o.fam, main = est(fam, false);
   // Séparation : modalité sans événement ou sans non-événement (régression logistique), variable continue qui sépare les deux groupes
@@ -102,7 +102,8 @@ function acadModel(o) { // o : { Y, yv, fam, ev, Xs, S, biv (statistiques bivari
   const effName = m => m.robust ? L('RP', 'PR') : m.fam === 'binomial' ? 'OR' : m.fam === 'poisson' ? L('RT', 'RR') : 'β';
   const unitOf = (M, d) => d.cat ? 1 : acadUnit(d.c, M.idx.map(i => numv(d.c.raw[i])));
   const tr = (m, b, se, q, u) => m.fam === 'gaussian' && !m.robust ? [u * b, u * (b - q * se), u * (b + q * se)] : [Math.exp(u * b), Math.exp(u * (b - q * se)), Math.exp(u * (b + q * se))];
-  const cell = (e, ne) => ne || !e.every(Number.isFinite) ? L('non estimable', 'not estimable') : `${bF(e[0], 2)} (${bCI(e[1], e[2])})`;
+  const cell = (e, ne, dl) => ne || !Number.isFinite(e[0]) || (!dl && !e.every(Number.isFinite)) ? L('non estimable', 'not estimable') : dl ? `${bF(e[0], 2)} (${DFLOW_CI()})` : `${bF(e[0], 2)} (${bCI(e[1], e[2])})`;
+  const pOf = (p, dl) => dl ? DFLOW_TXT() : fmtP(p);
   const QQ = s => aQ(esc(s)), lvLab = (c, l) => bVal(c, l);
   const termLab = (M, tm) => tm.l === null ? acadUnitTxt(unitOf(M, tm.d)) : lvLab(tm.d.c, tm.l);
   // Tableau d'un estimateur (OR, RP, RT ou β) et lignes du forest plot
@@ -110,14 +111,15 @@ function acadModel(o) { // o : { Y, yv, fam, ev, Xs, S, biv (statistiques bivari
     M.design.forEach(d => { rows.push([`<b>${esc(acadLab(d.c))}</b>`, '', '', '', '']); forest.push({ head: true, label: acadLab(d.c) });
       if (d.cat) { const rv = (m.fam === 'gaussian' && !m.robust ? '0' : '1') + L(' (réf.)', ' (ref.)'); rows.push(['&nbsp;&nbsp;' + esc(lvLab(d.c, d.ref)), rv, '', rv, '']); forest.push({ label: lvLab(d.c, d.ref), ref: true }); }
       M.terms.forEach((tm, k) => { if (tm.d !== d) return; const u = unitOf(M, d), ne = !m.robust && M.sep.has(k), cr = m.crude[k], a = tr(m, m.fit.beta[k + 1], m.fit.se[k + 1], m.q, u), c0 = tr(m, cr.b, cr.se, cr.q, u);
-        rows.push(['&nbsp;&nbsp;' + esc(termLab(M, tm)), cell(c0, ne), ne ? '–' : fmtP(cr.p), cell(a, ne), ne ? '–' : fmtP(m.fit.pval[k + 1])]);
-        forest.push({ label: termLab(M, tm), est: a[0], lo: a[1], hi: a[2], ne, p: m.fit.pval[k + 1], tm, k }); }); });
+        rows.push(['&nbsp;&nbsp;' + esc(termLab(M, tm)), cell(c0, ne, cr.dfLow), ne ? '–' : pOf(cr.p, cr.dfLow), cell(a, ne, m.fit.dfLow), ne ? '–' : pOf(m.fit.pval[k + 1], m.fit.dfLow)]);
+        forest.push({ label: termLab(M, tm), est: a[0], lo: a[1], hi: a[2], ne: ne || !!m.fit.dfLow, p: m.fit.pval[k + 1], tm, k }); }); });
     return { rows, forest }; };
   const modelName = m => m.robust ? L('régression de Poisson à variance robuste', 'Poisson regression with robust variance') : m.fam === 'binomial' ? L('régression logistique', 'logistic regression') : m.fam === 'poisson' ? (m.nb ? L('régression binomiale négative', 'negative binomial regression') : L('régression de Poisson', 'Poisson regression')) : L('régression linéaire', 'linear regression');
   const nParF = k => `${k} paramètre${k > 1 ? 's' : ''}`, nParE = k => `${k} parameter${k > 1 ? 's' : ''}`;
   const evQ = () => QQ(`${o.yLab()} = ${o.evLab()}`);
   // Phrases au style article
   const sentences = (M, m, forest) => { const fr = aFr(), sc = aSemi(), out = [], lab = effLab(m, true), sig = forest.filter(f => !f.head && !f.ref && !f.ne && f.p < 0.05), ns = forest.filter(f => !f.head && !f.ref && !f.ne && !(f.p < 0.05));
+    if (m.fit.dfLow) out.push(L(`Les tests et les intervalles de confiance du modèle ajusté ne sont pas calculables : les ${fmt(M.n, 0)} observations comptent trop peu de grappes pour estimer ${m.fit.p} paramètres (aucun degré de liberté ne reste après le plan de sondage). Il faut réduire le nombre de variables du modèle ou présenter les seules estimations ponctuelles, sans conclure sur leur signification.`, `The tests and confidence intervals of the adjusted model cannot be computed: the ${fmt(M.n, 0)} observations have too few clusters to estimate ${m.fit.p} parameters (no degrees of freedom are left after the survey design). The number of variables in the model must be reduced, or only point estimates presented, without conclusions about their significance.`));
     const who = f => f.tm.l === null ? L(`chaque augmentation ${unitOf(M, f.tm.d) === 1 ? 'd\'une unité' : `de ${fmt(unitOf(M, f.tm.d), acadUnitDec(unitOf(M, f.tm.d)))}`} de ${QQ(acadLab(f.tm.d.c))}`, `each ${unitOf(M, f.tm.d) === 1 ? 'one-unit' : fmt(unitOf(M, f.tm.d), acadUnitDec(unitOf(M, f.tm.d)))} increase in ${QQ(acadLab(f.tm.d.c))}`)
       : L(`la modalité ${QQ(lvLab(f.tm.d.c, f.tm.l))} de ${QQ(acadLab(f.tm.d.c))}`, `the ${QQ(lvLab(f.tm.d.c, f.tm.l))} category of ${QQ(acadLab(f.tm.d.c))}`);
     const vs = f => f.tm.l === null ? '' : L(` (par rapport à ${QQ(lvLab(f.tm.d.c, f.tm.d.ref))})`, ` (compared with ${QQ(lvLab(f.tm.d.c, f.tm.d.ref))})`), num = f => `${lab} = ${bF(f.est, 2)}${sc}${L('IC 95 % : ', '95% CI: ')}${bCI(f.lo, f.hi)}${sc}${aP(f.p)}`;
@@ -165,7 +167,8 @@ function acadModel(o) { // o : { Y, yv, fam, ev, Xs, S, biv (statistiques bivari
       M.ic && !m.robust ? L(`AIC : ${bF(M.ic.aic, 1)}${sc}BIC : ${bF(M.ic.bic, 1)}.`, `AIC: ${bF(M.ic.aic, 1)}; BIC: ${bF(M.ic.bic, 1)}.`) : '',
       crudeNote(M, en), units.length ? L('Variables continues, effet exprimé ', 'Continuous variables, effect expressed ') + units.join(sc) + '.' : '',
       M.sep.size ? L('« Non estimable » : séparation (voir ci-dessous).', '"Not estimable": separation (see below).') : '',
-      o.S ? L(`Modèle pondéré, erreurs types par linéarisation, tests t à ${fmt(m.fit.dfD, 0)} degrés de liberté.`, `Weighted model, linearisation standard errors, t tests with ${fmt(m.fit.dfD, 0)} degrees of freedom.`) : '',
+      o.S ? (m.fit.dfLow ? L('Modèle pondéré, erreurs types par linéarisation ; « non calculable » : aucun degré de liberté pour les tests, car les observations comptent trop peu de grappes pour le nombre de paramètres (grappes moins strates inférieur au nombre de paramètres moins 1) ; valeurs p et IC non calculables, comme dans R.', 'Weighted model, linearisation standard errors; "not computable": no degrees of freedom left for the tests, because the observations have too few clusters for the number of parameters (clusters minus strata smaller than the number of parameters minus 1); p values and CIs not computable, as in R.')
+        : L(`Modèle pondéré, erreurs types par linéarisation, tests t à ${fmt(m.fit.dfD, 0)} degrés de liberté.`, `Weighted model, linearisation standard errors, t tests with ${fmt(m.fit.dfD, 0)} degrees of freedom.`)) : '',
       st.need && st.cur === st.reduced ? L(`Variables écartées par la sélection (p bivarié ≥ 0,20) : ${st.dropped.map(c => `${QQ(acadLab(c))} (${aP(bivP[c.key])})`).join(', ')}.`, `Variables removed by the selection (bivariate p ≥ 0.20): ${st.dropped.map(c => `${QQ(acadLab(c))} (${aP(bivP[c.key])})`).join(', ')}.`) : ''].filter(Boolean).join(' ');
     const yL = o.fam === 'binomial' ? evQ() : QQ(o.yLab()), cap = (o.fam === 'binomial' ? L(`Facteurs associés à ${yL}`, `Factors associated with ${yL}`) : L(`Déterminants de ${yL}`, `Determinants of ${yL}`)) + ` : ${nm} (n = ${fmt(M.n, 0)})`;
     const fid = 'acForest', xl = m.robust ? L('Rapport de prévalence ajusté (échelle log)', 'Adjusted prevalence ratio (log scale)') : m.fam === 'binomial' ? L('Rapport de cotes ajusté (échelle log)', 'Adjusted odds ratio (log scale)') : L('Rapport de taux ajusté (échelle log)', 'Adjusted rate ratio (log scale)');

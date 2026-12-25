@@ -101,6 +101,9 @@ function cramerV(tab, conf = 0.95) { const ct = chi2Test(tab), N = tab.flat().re
 function rngSeed(seed) { let s = seed >>> 0; return () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 // Test exact de Fisher-Freeman-Halton (tableau r × c) estimé par simulation à marges fixes (Freeman et Halton, 1951),
 // comme fisher.test(simulate.p.value = TRUE) : p = (1 + nombre de tableaux au moins aussi improbables) / (B + 1)
+// Texte affiché à la place d'une valeur p (et d'un IC) quand un modèle pondéré n'a plus de degré de liberté
+const DFLOW_TXT = () => L('non calculable (trop peu de grappes pour le nombre de paramètres)', 'not computable (too few clusters for the number of parameters)');
+const DFLOW_CI = () => L('IC non calculable', 'CI not computable');
 // Nombre de répétitions et graine des simulations du test de Fisher-Freeman-Halton : écrits dans le rapport et dans la traçabilité
 const FFH_B = 20000, FFH_SEED = 2026;
 function fisherMC(tab, B = FFH_B, seed = FFH_SEED) { const R = tab.length, C = tab[0].length, rows = [], cols = [];
@@ -257,17 +260,20 @@ function glm(X, y, family = 'binomial', off = null, pw = null, cl = null, st = n
   mu = family === 'binomial' ? eta.map(e => 1 / (1 + Math.exp(-e))) : family === 'poisson' ? eta.map(e => Math.exp(Math.min(e, 30))) : eta;
   let w = family === 'binomial' ? mu.map(m => m * (1 - m)) : family === 'poisson' ? mu : new Array(n).fill(1); if (pw) w = w.map((v, i) => v * pw[i]);
   const A = Array.from({ length: p }, () => new Array(p).fill(0)); for (let i = 0; i < n; i++) for (let a = 0; a < p; a++) for (let c = 0; c < p; c++) A[a][c] += X[i][a] * w[i] * X[i][c];
-  let V = invert(A), ll, dev, sigma2 = 1, design = false, dfD = NaN;
+  let V = invert(A), ll, dev, sigma2 = 1, design = false, dfD = NaN, dfLow = false;
   if (pw || cl || st) { // variance « sandwich » (linéarisation) pour un plan de sondage : poids, grappes, strates
     design = true; const B = V, u = []; for (let i = 0; i < n; i++) { const r = (pw ? pw[i] : 1) * (y[i] - mu[i]); u.push(X[i].map(x => x * r)); }
-    const Mt = svyMeat(u, cl, st, p, pad); V = sandwich(B, Mt.M); dfD = Math.max(Mt.C - Mt.H + 1 - p, 1); }
+    const Mt = svyMeat(u, cl, st, p, pad); V = sandwich(B, Mt.M);
+    // Degrés de liberté du plan (grappes − strates + 1 − paramètres), comme svyglm ; s'il n'en reste aucun (trop peu de grappes pour le nombre
+    // de paramètres), valeurs p et IC non calculables, comme dans R (df.residual = 0 : valeur p NaN)
+    const dr = Mt.C - Mt.H + 1 - p; dfLow = dr < 1; dfD = dfLow ? NaN : dr; }
   if (family === 'binomial') { ll = y.reduce((s, v, i) => s + (v ? Math.log(Math.max(mu[i], 1e-300)) : Math.log(Math.max(1 - mu[i], 1e-300))), 0); dev = -2 * ll; }
   else if (family === 'poisson') { ll = y.reduce((s, v, i) => s + v * Math.log(Math.max(mu[i], 1e-300)) - mu[i] - lgamma(v + 1), 0); dev = 2 * y.reduce((s, v, i) => s + (v > 0 ? v * Math.log(v / mu[i]) : 0) - (v - mu[i]), 0); }
   else { const rss = y.reduce((s, v, i) => s + (v - mu[i]) ** 2, 0); sigma2 = rss / (n - p); if (!design) V = V.map(r => r.map(v => v * sigma2)); ll = -n / 2 * (Math.log(2 * Math.PI * rss / n) + 1); dev = rss; }
   const se = V.map((r, i) => Math.sqrt(r[i]));
   const pearson = family === 'poisson' ? y.reduce((s, v, i) => s + (v - mu[i]) ** 2 / mu[i], 0) / (n - p) : NaN;
   return { beta, se, V, mu, ll, dev, aic: -2 * ll + 2 * (p + (family === 'gaussian' ? 1 : 0)), bic: -2 * ll + Math.log(n) * (p + (family === 'gaussian' ? 1 : 0)), n, p, conv, sigma2, dispersion: pearson,
-    design, dfD, z: beta.map((b, i) => b / se[i]), pval: beta.map((b, i) => design ? tSf2(b / se[i], dfD) : family === 'gaussian' ? tSf2(b / se[i], n - p) : 2 * (1 - normCdf(Math.abs(b / se[i])))) };
+    design, dfD, dfLow, z: beta.map((b, i) => b / se[i]), pval: beta.map((b, i) => design ? (dfLow ? NaN : tSf2(b / se[i], dfD)) : family === 'gaussian' ? tSf2(b / se[i], n - p) : 2 * (1 - normCdf(Math.abs(b / se[i])))) };
 }
 function hosmerLemeshow(y, p, g = 10) { const idx = p.map((v, i) => i).sort((a, b) => p[a] - p[b]), n = y.length; let x2 = 0, used = 0;
   for (let k = 0; k < g; k++) { const s = idx.slice(Math.floor(k * n / g), Math.floor((k + 1) * n / g)); if (!s.length) continue; used++; const o = s.reduce((q, i) => q + y[i], 0), e = s.reduce((q, i) => q + p[i], 0), nk = s.length; x2 += (o - e) ** 2 / (e * (1 - e / nk) || 1e-9); }
