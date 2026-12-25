@@ -94,7 +94,8 @@ function zipNoDirs(u) { const dv = new DataView(u.buffer, u.byteOffset, u.byteLe
     p += cdLen; }
   const cdSize = cds.reduce((a, c) => a + c.length, 0), res = new Uint8Array(out + cdSize + 22); let q = 0; parts.concat(cds).forEach(x => { res.set(x, q); q += x.length; });
   const ed = new DataView(res.buffer, q); ed.setUint32(0, 0x06054b50, true); ed.setUint16(8, cds.length, true); ed.setUint16(10, cds.length, true); ed.setUint32(12, cdSize, true); ed.setUint32(16, out, true); return res; }
-async function exportDocx(rep, fname, status) {
+// opts.blob : renvoie le document (Blob) sans le télécharger, pour le joindre à un paquet ZIP
+async function exportDocx(rep, fname, status, opts) {
   const say = m => { if (status) { status.className = 'status'; status.textContent = m; } }; if (rep.academic && typeof acadRefresh === 'function') acadRefresh(rep);
   say(LANG === 'fr' ? 'Préparation du document Word…' : 'Preparing the Word document…'); await loadLib('docx');
   const fr = LANG === 'fr', A = typeof ACAD === 'object' ? ACAD : {}, P = DOCX_PRESETS[A.font] || DOCX_PRESETS.tnr12, withToc = !!rep.academic && A.toc !== '0';
@@ -151,7 +152,7 @@ async function exportDocx(rep, fname, status) {
     const raw = new Uint8Array(await (await d.Packer.toBlob(doc)).arrayBuffer()); return new Blob([zipNoDirs(raw)], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }); };
   let blob = await build(false), jpg = false; const LIM = 15 * 1048576;
   if (blob.size > LIM) { say(fr ? 'Document de plus de 15 Mo : compression des figures…' : 'Document over 15 MB: compressing figures…'); blob = await build(true); jpg = true; }
-  rep._docxSize = blob.size; saveBlob(fname + '.docx', blob); const mo = fmt(blob.size / 1048576, 1);
+  rep._docxSize = blob.size; if (opts && opts.blob) return blob; saveBlob(fname + '.docx', blob); const mo = fmt(blob.size / 1048576, 1);
   say(fr ? `Document Word téléchargé (${mo} Mo${jpg ? ', figures compressées en JPEG 300 dpi' : ''}).` : `Word document downloaded (${mo} MB${jpg ? ', figures compressed as JPEG 300 dpi' : ''}).`); }
 async function exportFigsZip(rep, fname, status) { const say = m => { if (status) { status.className = 'status'; status.textContent = m; } };
   if (rep.academic && typeof acadRefresh === 'function') acadRefresh(rep); await loadLib('jszip'); const z = new JSZip(), CN = capNums(rep), fn = c => c.lab.split('.').map(x => /^\d+$/.test(x) ? x.padStart(2, '0') : x).join('-'); let nf = 0, nt = 0;

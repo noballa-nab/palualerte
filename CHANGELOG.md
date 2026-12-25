@@ -50,6 +50,8 @@
 
 - **Après l'essai en ligne de D3** : forest plots du code R tracés avec `geom_errorbar(orientation = "y")` au lieu de `geom_errorbarh`, dépréciée dans ggplot2 4.0 (message d'avis sous R 4.6.2) ; nouveaux contrôles : aucun avis de dépréciation pendant l'exécution des scripts d'essai, ni dans R (`verifier_code_R.R`) ni par Rscript (`verifier_sortie_R.R`, toutes les dépréciations rendues visibles par `lifecycle_verbosity = "warning"`).
 
+- **Paquet « Analyse complète R » complet** : le ZIP contient aussi le rapport au format Word (`rapport.docx`) et, pour le projet guidé, le plan d'analyse (`plan_analyse.docx`) s'il a été exporté : PaluAlerte garde dans le projet une copie du plan au moment de son export et le refait avec sa date d'origine ; LISEZMOI réécrit (à quoi sert chaque fichier, puis mode d'emploi en quatre étapes) ; empreintes SHA-256 de tous les fichiers, LISEZMOI et documents Word compris ; le contrôle `verifier_sortie_R.R` décompresse le ZIP produit par le bouton lui-même, vérifie les fichiers, les empreintes, le LISEZMOI et les documents Word, puis lance le script depuis le paquet décompressé.
+
 ### Méthodes complémentaires
 - Taille d'échantillon et puissance : proportion, moyenne, deux proportions, deux moyennes (Student non centrale), effet de plan, population finie, non-réponse.
 - Adéquation des modèles dans le rapport du projet : surdispersion, résidus de Pearson, Hosmer-Lemeshow, AUC, événements par variable, Breusch-Pagan, distance de Cook, VIF.

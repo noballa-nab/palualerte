@@ -5,7 +5,7 @@
    4) Relecture avant dépôt : renvois, numérotation, chiffres des phrases et des tableaux, références, champs à compléter,
       analyses attendues absentes ; rapport de contrôle exportable (Word, PDF). */
 
-const dpDate = () => new Date().toLocaleDateString(LANG === 'fr' ? 'fr-FR' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+const dpDate = iso => (iso ? new Date(iso + 'T12:00:00') : new Date()).toLocaleDateString(LANG === 'fr' ? 'fr-FR' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 const dpWords = s => (stripTags(String(s || '')).match(/\S+/g) || []).filter(w => /[\wÀ-ÿ]/.test(w)).length;
 // Phrases d'un paragraphe (la virgule décimale française et le point décimal anglais ne coupent pas)
 const dpSentences = s => stripTags(String(s || '')).replace(/\s+/g, ' ').trim().split(/(?<=[.!?])\s+(?=[A-ZÀ-Ý«"(])/).map(x => x.trim()).filter(Boolean);
@@ -14,15 +14,20 @@ const dpNums = s => (stripTags(String(s || '')).replace(/[\u00a0\u202f]/g, ' ').
   .filter(x => !/^\d+\.\d+\.\d+$/.test(x)).map(x => String(parseFloat(x)));
 
 /* ===== 1) Plan d'analyse (projet guidé) ===== */
+// Copie du plan au moment de son export (date, version, projet, données déjà chargées ou non), gardée dans le projet :
+// le paquet ZIP refait ensuite le même plan, avec sa date d'origine, et non un plan daté du jour
+function depotPlanSnap(meta, data) { const m = Object.assign({}, meta || {}); delete m.plan;
+  return { date: new Date().toISOString().slice(0, 10), ver: CONFIG.version, meta: JSON.parse(JSON.stringify(m)), data: data ? { name: data.name, n: data.n } : null }; }
+const depotPlanOf = s => depotPlanRep(s.meta, s.data, s);
 const DP_OBJ = () => ({ decrire: L('Effectifs et pourcentages avec IC 95 % (méthode de Wilson) ; moyenne et écart-type, ou médiane et intervalle interquartile selon la distribution ; carte si les données sont par zone.', 'Counts and percentages with 95% CI (Wilson method); mean and standard deviation, or median and interquartile range depending on the distribution; map if data are by area.'),
   comparer: L('Comparaison des groupes : khi-deux de Pearson ou test exact de Fisher pour les variables qualitatives ; t de Welch ou Mann-Whitney, ANOVA de Welch ou Kruskal-Wallis pour les variables quantitatives, choisis selon la nature et la distribution des variables.', 'Group comparison: Pearson chi-square or Fisher exact test for categorical variables; Welch t or Mann-Whitney, Welch ANOVA or Kruskal-Wallis for quantitative variables, chosen according to the type and distribution of the variables.'),
   associer: L('Analyse bivariée, puis modèle multivarié choisi selon la variable dépendante (régression logistique, de Poisson ou binomiale négative) ; effets ajustés avec IC 95 %.', 'Bivariate analysis, then a multivariable model chosen according to the outcome (logistic, Poisson or negative binomial regression); adjusted effects with 95% CI.'),
   evolution: L('Tendance (test de Mann-Kendall, pente de Sen) et saisonnalité ; série temporelle interrompue si une intervention est datée ; autocorrélation des résidus (Ljung-Box).', 'Trend (Mann-Kendall test, Sen slope) and seasonality; interrupted time series if an intervention is dated; residual autocorrelation (Ljung-Box).') });
 const dpObjKind = o => { const t = norm(o); return /compar/.test(t) ? 'comparer' : /associ|relation|lien|facteur|influence|effet|determin/.test(t) ? 'associer' : /evolu|tendance|temps|annee|mois|saiso|trend/.test(t) ? 'evolution' : 'decrire'; };
-function depotPlanRep(M, data) { M = M || {}; const fr = LANG === 'fr', E = typeof ETUDES === 'function' ? ETUDES() : {}, F = typeof getFrame === 'function' ? getFrame() : {};
+function depotPlanRep(M, data, fix) { M = M || {}; const fr = LANG === 'fr', E = typeof ETUDES === 'function' ? ETUDES() : {}, F = typeof getFrame === 'function' ? getFrame() : {};
   const e = (F.etude && E[F.etude]) ? F.etude : (typeof etudeGuess === 'function' ? etudeGuess(M.type_etude) : ''), grid = e ? E[e].grid : '', GF = { STARD: 'STARD 2015', CONSORT: 'CONSORT 2025' };
   const NAT = typeof NATURES === 'function' ? NATURES() : {}, v = x => x ? esc(x) : acadTodo(L('à compléter', 'to be completed'));
-  const st = [L(`Plan établi le ${dpDate()} avec PaluAlerte ${CONFIG.version}.`, `Plan drawn up on ${dpDate()} with PaluAlerte ${CONFIG.version}.`),
+  const st = [L(`Plan établi le ${dpDate(fix && fix.date)} avec PaluAlerte ${(fix && fix.ver) || CONFIG.version}.`, `Plan drawn up on ${dpDate(fix && fix.date)} with PaluAlerte ${(fix && fix.ver) || CONFIG.version}.`),
     data ? L(`Données déjà chargées dans PaluAlerte au moment de l'export : fichier « ${esc(data.name)} » (${fmt(data.n, 0)} lignes). Ce plan n'a donc pas été établi avant tout accès aux données dans l'outil ; le signaler dans le rapport.`, `Data already loaded in PaluAlerte at the time of export: file "${esc(data.name)}" (${fmt(data.n, 0)} rows). This plan was therefore not drawn up before any access to the data in the tool; report this.`)
       : L('Aucune donnée n\'était chargée dans PaluAlerte au moment de l\'export : plan établi avant l\'analyse des données.', 'No data were loaded in PaluAlerte at the time of export: plan drawn up before data analysis.'),
     L('Toute modification ultérieure (variable, test, modèle, sous-groupe) est un écart au plan : la signaler et la justifier dans le rapport.', 'Any later change (variable, test, model, subgroup) is a deviation from the plan: report and justify it.')];
@@ -33,9 +38,9 @@ function depotPlanRep(M, data) { M = M || {}; const fr = LANG === 'fr', E = type
     L('Données manquantes : décrites pour chaque variable, non imputées ; modèle sur les cas complets.', 'Missing data: described for each variable, not imputed; model on complete cases.'),
     L('Comparaisons multiples : valeurs p ajustées par la méthode de Holm en article et en thèse.', 'Multiple comparisons: p-values adjusted by the Holm method in an article and a doctoral thesis.'),
     L('Modèle : au moins 10 événements par paramètre ; variables choisies d\'après les hypothèses et la littérature, pas d\'après les valeurs p.', 'Model: at least 10 events per parameter; variables chosen from the hypotheses and the literature, not from p-values.'),
-    L(`Logiciel : PaluAlerte ${CONFIG.version} (calculs vérifiés contre R).`, `Software: PaluAlerte ${CONFIG.version} (calculations checked against R).`)];
+    L(`Logiciel : PaluAlerte ${(fix && fix.ver) || CONFIG.version} (calculs vérifiés contre R).`, `Software: PaluAlerte ${(fix && fix.ver) || CONFIG.version} (calculations checked against R).`)];
   const refK = { STROBE: 'strobe', STARD: 'stard', CONSORT: 'consort25', TREND: 'trend', RECORD: 'record' }[grid], ref = refK && REFKEY[refK] ? REFS.find(r => r.startsWith(REFKEY[refK])) : '';
-  return { title: L('Plan d\'analyse : ', 'Analysis plan: ') + (M.titre ? esc(M.titre) : L('projet sans titre', 'untitled project')), subtitle: [M.auteurs ? esc(M.auteurs) : '', `PaluAlerte ${CONFIG.version}`, dpDate()].filter(Boolean).join(' · '), sections: [
+  return { title: L('Plan d\'analyse : ', 'Analysis plan: ') + (M.titre ? esc(M.titre) : L('projet sans titre', 'untitled project')), subtitle: [M.auteurs ? esc(M.auteurs) : '', `PaluAlerte ${(fix && fix.ver) || CONFIG.version}`, dpDate(fix && fix.date)].filter(Boolean).join(' · '), sections: [
     { title: L('Statut du plan', 'Status of the plan'), blocks: [{ ul: st }] },
     { title: L('Le projet', 'The project'), blocks: [{ p: `<b>${L('Nature du document', 'Document type')}${L(' : ', ': ')}</b>${v(NAT[M.nature])}` }, { p: `<b>${L('Problématique', 'Research problem')}${L(' : ', ': ')}</b>${v(M.problematique)}` }, { p: `<b>${L('Question de recherche', 'Research question')}${L(' : ', ': ')}</b>${v(M.question)}` }, { p: `<b>${L('Objectif général', 'General objective')}${L(' : ', ': ')}</b>${v(M.objectif_general)}` }] },
     { title: L('Type d\'étude et cadre', 'Study design and setting'), blocks: [{ table: { caption: L('Cadre de l\'étude', 'Study setting'), head: [L('Élément', 'Item'), L('Contenu', 'Content')], rows: [

@@ -551,7 +551,7 @@ if (typeof document !== 'undefined' && document.addEventListener) {
   document.addEventListener('click', e => { const t = e.target && e.target.closest && e.target.closest('.acShowReset'); if (!t) return; const r = acadRepOf(t); if (!r) return; acadOwnShow(r).forEach(id => { delete ACAD.pt[id].show; }); acadSave(); acadRerender(t); });
   // Étape D1 : code R du rapport enregistré dans un fichier .R
   document.addEventListener('click', async e => { const t = e.target && e.target.closest && e.target.closest('.acRpack'); if (!t) return; const r = acadRepOf(t), st = t.parentElement.querySelector('.acRpackSt');
-    try { if (st) { st.className = 'status acRpackSt'; st.textContent = L('Préparation du paquet…', 'Preparing the package…'); } await rcPackage(r); if (st) st.textContent = L('Paquet téléchargé : analyse_complete.R, données, LISEZMOI et empreintes SHA-256.', 'Package downloaded: analyse_complete.R, data, README and SHA-256 checksums.'); }
+    try { if (st) { st.className = 'status acRpackSt'; st.textContent = L('Préparation du paquet…', 'Preparing the package…'); } const names = await rcPackage(r); if (st) st.textContent = rcPackMsg(names); }
     catch (er) { if (st) { st.className = 'status err acRpackSt'; st.textContent = er.message; } } });
   document.addEventListener('click', e => { const t = e.target && e.target.closest && e.target.closest('.acRcode'); if (!t) return; const r = acadRepOf(t); if (r && typeof rcDownload === 'function') rcDownload(r); });
   document.addEventListener('click', e => { const t = e.target && e.target.closest && e.target.closest('.acOrdMv'); if (!t) return; e.preventDefault();

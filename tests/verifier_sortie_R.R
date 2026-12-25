@@ -5,8 +5,11 @@
 #  - chaque tableau du rapport a son fichier tableaux/*.csv, avec exactement les mêmes cellules que le tableau affiché ;
 #  - sortie_console.txt contient les tableaux dans l'ordre et sous les numéros du rapport ;
 #  - chaque figure est un PNG de 300 dpi.
+# Quand l'essai a produit le paquet ZIP lui-même (bouton « Analyse complète R (ZIP) » ou « Reproduire dans R »), le script est lancé
+# depuis ce ZIP décompressé, après contrôle de son contenu : rapport Word, plan d'analyse (projet guidé), script et données identiques
+# à ceux du rapport, empreintes SHA-256 exactes, LISEZMOI qui décrit chaque fichier.
 # Résultat attendu : « Sortie R : N contrôles réussis, 0 échec ».
-suppressPackageStartupMessages(library(jsonlite))
+suppressPackageStartupMessages({ library(jsonlite); library(digest) })
 local({ f <- sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE)); if (length(f)) setwd(dirname(normalizePath(f[1]))) })
 racine <- normalizePath("sortie_code_R"); ok <- 0; ko <- 0; ncas <- 0
 note <- function(res, msg) { if (isTRUE(res)) { ok <<- ok + 1; cat("RÉUSSI :", msg, "\n") } else { ko <<- ko + 1; cat("ÉCHEC  :", msg, "\n") } }
@@ -22,6 +25,24 @@ DEPREC <- "deprecat|d.pr.ci|obsol|was translated to|defunct|superseded"
 for (cas in list.dirs(racine, recursive = FALSE)) {
   dc <- file.path(cas, "complet"); if (!file.exists(file.path(dc, "analyse_complete.R"))) next
   nom <- basename(cas); ncas <- ncas + 1; att <- fromJSON(file.path(cas, "attendu.json"), simplifyVector = FALSE)
+  zp <- file.path(cas, "paquet.zip")
+  if (file.exists(zp)) {
+    dz <- file.path(cas, "paquet"); unlink(dz, recursive = TRUE); dir.create(dz); noms <- basename(unzip(zp, exdir = dz))
+    projet <- "projet.json" %in% noms
+    att_f <- c("rapport.docx", if (projet) c("plan_analyse.docx", "dictionnaire.csv", "projet.json"), "analyse_complete.R", list.files(dc)[list.files(dc) != "analyse_complete.R" & !grepl("^rscript_|^sortie_R$", list.files(dc))], "LISEZMOI.txt", "SHA256SUMS.txt")
+    note(all(att_f %in% noms), sprintf("%s : paquet ZIP complet (%s)%s", nom, paste(noms, collapse = ", "), if (all(att_f %in% noms)) "" else paste0(" ; manque ", paste(setdiff(att_f, noms), collapse = ", "))))
+    for (f in intersect(list.files(dc)[!grepl("^rscript_|^sortie_R$", list.files(dc))], noms)) note(identical(unname(tools::md5sum(file.path(dc, f))), unname(tools::md5sum(file.path(dz, f)))), sprintf("%s : %s du ZIP identique à celui du rapport", nom, f))
+    sm <- read.table(file.path(dz, "SHA256SUMS.txt"), colClasses = "character", col.names = c("h", "f"))
+    okh <- all(vapply(seq_len(nrow(sm)), function(i) identical(digest(file = file.path(dz, sm$f[i]), algo = "sha256"), sm$h[i]), TRUE))
+    note(okh && setequal(sm$f, setdiff(noms, "SHA256SUMS.txt")), sprintf("%s : SHA256SUMS.txt exact pour les %d autres fichiers", nom, nrow(sm)))
+    lz <- readLines(file.path(dz, "LISEZMOI.txt"), encoding = "UTF-8", warn = FALSE)
+    note(all(vapply(noms, function(f) any(startsWith(lz, paste0("- ", f, if (grepl("_en$", nom)) ":" else " :"))), TRUE)), sprintf("%s : LISEZMOI.txt explique chacun des %d fichiers", nom, length(noms)))
+    wtxt <- function(f) { x <- unzip(f, "word/document.xml", exdir = tempfile()); gsub("\\s+", " ", gsub("<[^>]+>", "", paste(readLines(x, encoding = "UTF-8", warn = FALSE), collapse = " "))) }
+    rt <- wtxt(file.path(dz, "rapport.docx")); labs <- names(att$tabs)
+    note(all(vapply(labs, function(l) grepl(l, rt, fixed = TRUE), TRUE)), sprintf("%s : rapport.docx contient les %d tableaux comparés", nom, length(labs)))
+    if (projet) { pt <- wtxt(file.path(dz, "plan_analyse.docx")); note(grepl("Plan établi le", pt, fixed = TRUE) && grepl("Statut du plan", pt, fixed = TRUE), sprintf("%s : plan_analyse.docx daté (« Plan établi le … »)", nom)) }
+    dc <- dz
+  }
   unlink(file.path(dc, "sortie_R"), recursive = TRUE)
   st <- system2(RSCRIPT, shQuote(normalizePath(file.path(dc, "analyse_complete.R"))), stdout = file.path(dc, "rscript_sortie.txt"), stderr = file.path(dc, "rscript_erreurs.txt"))
   note(st == 0, sprintf("%s : Rscript analyse_complete.R terminé sans erreur%s", nom, if (st == 0) "" else paste0(" (", paste(tail(readLines(file.path(dc, "rscript_erreurs.txt"), warn = FALSE), 3), collapse = " | "), ")")))

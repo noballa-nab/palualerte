@@ -50,7 +50,10 @@ const CASES = [
   { nom: 'enquete_ponderee_fr', file: 'donnees_enquete.csv', js: SURVEY('donnees_enquete.csv', F('donnees_enquete.csv'), 'y', '1', { xs: ['g', 'x'], w: 'w', cl: 'cl', st: 'st', both: true }) },
   // Projet guidé : exemple « éducation » (échelle de plusieurs items, alpha de Cronbach)
   { complet: true, nom: 'projet_education_fr', file: null, js: `(async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); localStorage.removeItem('palu_acad'); ACAD.rcode = '1'; applyLang('fr'); await wait(300); goTab('vProjet'); await wait(500);
-      $('pjEx2').click(); await wait(800); $('pjRun').click(); await wait(4000); window.__REP = PRJ.rep; window.__DATA = { name: PRJ.data.name, text: PRJ.data.text }; })()` }];
+      $('pjEx2').click(); await wait(800);
+      // Plan d'analyse exporté (téléchargement neutralisé) : le paquet ZIP doit le refaire avec sa date d'origine
+      { const sb = window.saveBlob; window.saveBlob = () => { }; $('pjPlan').click(); for (let k = 0; k < 60 && !(PRJ.meta && PRJ.meta.plan); k++) await wait(250); await wait(3000); window.saveBlob = sb; }
+      $('pjRun').click(); await wait(4000); window.__PRJCASE = true; window.__REP = PRJ.rep; window.__DATA = { name: PRJ.data.name, text: PRJ.data.text }; })()` }];
 
 // Dans la page : tableaux des points qui ont un code R (numéro, cellules sans balises), code R complet
 const GRAB = () => { const approx = [], rep = window.__REP, CN = capNums(rep), clean = s => stripTags(String(s === undefined || s === null ? '' : s)).replace(/&quot;/g, '"').replace(/&#39;/g, "'").trim(); let t = 0; const tabs = {};
@@ -79,7 +82,13 @@ const GRAB = () => { const approx = [], rep = window.__REP, CN = capNums(rep), c
     if (C.file) fs.copyFileSync(path.join(__dirname, C.file), path.join(dir, C.file)); else if (G.data) fs.writeFileSync(path.join(dir, G.data.name), G.data.text);
     fs.writeFileSync(path.join(dir, 'analyse.R'), G.code);
     // Étape D3 : paquet « Analyse complète R » (script et fichier de données), exécuté par Rscript dans verifier_sortie_R.R
-    const dc = path.join(dir, 'complet'); fs.rmSync(dc, { recursive: true, force: true });
+    const dc = path.join(dir, 'complet'); fs.rmSync(dc, { recursive: true, force: true }); fs.rmSync(path.join(dir, 'paquet.zip'), { force: true });
+    // Paquet ZIP produit par le bouton lui-même (analyse libre : « Analyse complète R (ZIP) » ; projet : « Reproduire dans R »), téléchargement intercepté
+    if (C.complet) { const Z = await ev(`(async () => { let B = null; const sb = window.saveBlob; window.saveBlob = (n, b) => { B = { n, b }; };
+        try { if (window.__PRJCASE) await reproPackage(); else await rcPackage(window.__REP); } catch (e) { return { err: e.message }; } finally { window.saveBlob = sb; }
+        if (!B) return { err: (document.getElementById('pjReproSt') || {}).textContent || 'aucun fichier' }; const u = new Uint8Array(await B.b.arrayBuffer()); let s = '';
+        for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return { n: B.n, b64: btoa(s) }; })()`);
+      if (!Z || Z.err) { ok = false; console.log(`${C.nom} : paquet ZIP ABSENT (${Z && Z.err})`); } else { fs.writeFileSync(path.join(dir, 'paquet.zip'), Buffer.from(Z.b64, 'base64')); console.log(`${C.nom} : paquet ZIP ${Z.n} (${Math.round(Z.b64.length * 0.75 / 1024)} ko)`); } }
     if (C.complet) { if (!G.pack) { ok = false; console.log(`${C.nom} : fichier de données du paquet ABSENT`); } else { fs.mkdirSync(dc, { recursive: true }); fs.writeFileSync(path.join(dc, 'analyse_complete.R'), G.complet); fs.writeFileSync(path.join(dc, G.pack.name), G.pack.text); } } fs.writeFileSync(path.join(dir, 'attendu.json'), JSON.stringify({ tabs: G.tabs, approx: G.approx, annexe: G.annexe, titre: G.titre, textes }, null, 1));
     console.log(`${C.nom} : ${Object.keys(G.tabs).length} tableau(x) à comparer ; annexe « ${G.titre} » ${G.annexe ? 'remplie' : 'ABSENTE'}`); if (!G.annexe || !Object.keys(G.tabs).length) ok = false; }
   if (errs.length) { ok = false; console.log('Erreurs JavaScript :', errs.slice(0, 5)); } else console.log('Aucune erreur JavaScript.');
