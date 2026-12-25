@@ -1,5 +1,6 @@
 // PaluAlerte 4.1 : Worker Cloudflare
-// 1) sert l'application (page unique) ;
+// 1) sert l'application : page principale (avec Chart.js), puis bibliothèques différées sur /lib/ (docx, JSZip, SheetJS, PptxGenJS),
+//    copies intactes des paquets npm, téléchargées en arrière-plan par le service hors ligne (étape E1b) ;
 // 2) relaie, avec un cache de 24 heures, des sources ouvertes de données réelles :
 //    NASA POWER (climat par satellite), Our World in Data (estimations OMS du paludisme),
 //    API de l'EDS / DHS Program (enquêtes démographiques et de santé), Banque mondiale.
@@ -8,6 +9,8 @@
 // Conception : Moriba Maomou, Université de Labé. Code sous licence MIT.
 
 const HTML = __HTML__;
+// Bibliothèques différées : adresse /lib/<nom>-<version>.js → texte exact du fichier du paquet npm (empreinte SHA-256 dans THIRD_PARTY.md)
+const LIBFILES = __LIBS__;
 
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, OPTIONS' };
 const okNum = (v, lo, hi) => { const x = Number(v); return Number.isFinite(x) && x >= lo && x <= hi; };
@@ -99,11 +102,15 @@ async function dataSpace(request, url, env) {
   return J({ erreur: 'opération inconnue' }, 404);
 }
 
-// Mode hors ligne : réseau d'abord, copie locale si le réseau manque (la page, qui contient toutes les bibliothèques, et les données publiques en lecture)
-const SW_JS = `const C = 'palualerte-v2';
-self.addEventListener('install', e => self.skipWaiting());
+// Mode hors ligne : réseau d'abord pour la page et les données publiques en lecture (copie locale si le réseau manque) ;
+// bibliothèques différées (/lib/) : copie locale d'abord, téléchargées en arrière-plan dès l'installation, puis à chaque ouverture s'il en manque
+const SW_JS = `const C = 'palualerte-v3', LIBS = ${JSON.stringify(Object.keys(LIBFILES))};
+const precache = () => caches.open(C).then(c => Promise.all(LIBS.map(p => c.match(p).then(m => m || fetch(p).then(r => { if (r.ok) return c.put(p, r); }).catch(() => { })))));
+self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(precache()); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n !== C).map(n => caches.delete(n)))).then(() => self.clients.claim())));
+self.addEventListener('message', e => { if (e.data === 'libs') e.waitUntil(precache()); });
 self.addEventListener('fetch', e => { const r = e.request; if (r.method !== 'GET') return; const u = new URL(r.url);
+  if (u.origin === location.origin && LIBS.includes(u.pathname)) { e.respondWith(caches.match(u.pathname).then(m => m || fetch(r).then(res => { if (res.ok) { const cp = res.clone(); caches.open(C).then(c => c.put(u.pathname, cp)); } return res; }))); return; }
   const ok = r.mode === 'navigate' || (u.origin === location.origin && u.pathname.startsWith('/api/'));
   if (!ok) return;
   e.respondWith(fetch(r).then(res => { if (res.ok) { const cp = res.clone(); caches.open(C).then(c => c.put(r, cp)); } return res; }).catch(() => caches.match(r).then(m => m || caches.match('/'))));
@@ -141,6 +148,7 @@ export default {
       const h = new Headers(r.headers); for (const k in CORS) h.set(k, CORS[k]);
       return new Response(r.body, { status: r.status, headers: h });
     }
+    if (LIBFILES[url.pathname]) return new Response(LIBFILES[url.pathname], { headers: { 'content-type': 'application/javascript; charset=utf-8', 'cache-control': 'public, max-age=31536000, immutable' } });
     if (url.pathname === '/sw.js') return new Response(SW_JS, { headers: { 'content-type': 'application/javascript; charset=utf-8', 'cache-control': 'no-cache' } });
     return new Response(HTML, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' } });
   }

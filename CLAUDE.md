@@ -16,14 +16,15 @@ L'auteur n'est pas développeur de métier : expliquez chaque étape simplement,
 
 ## Architecture
 - Application **en un seul fichier HTML** emballé dans un Worker Cloudflare. Les sources sont dans `src/` ; l'ordre d'assemblage est la ligne `cat p2_i18n.js …` de `build.sh` (lue aussi par `build.js`). Un module ajouté doit y être inséré, en général juste avant `p7_pages.js`.
-- `src/worker_src.js` : relais Cloudflare (routes `/api/…`, `/sw.js` pour le mode hors ligne) ; le texte `__HTML__` est remplacé par la page.
+- `src/worker_src.js` : relais Cloudflare (routes `/api/…`, `/lib/…`, `/sw.js` pour le mode hors ligne) ; `__HTML__` est remplacé par la page découpée et `__LIBS__` par les bibliothèques différées (`build_web.js`).
+- Deux formes produites par l'assemblage : `dist/index.html`, **fichier unique** avec toutes les bibliothèques (clé USB, joint aux versions GitHub et Zenodo ; c'est lui qu'ouvrent les tests) ; `dist/web.html`, **version découpée** servie par le Worker (Chart.js dans la page ; docx, JSZip, SheetJS, PptxGenJS sur `/lib/`, téléchargées en arrière-plan, empreinte SHA-256 vérifiée par `loadLib` dans `src/p8_fig.js`).
 - Liaison KV `DATA` (séries publiées, versions archivées `dsh:nom:date`, évaluations).
 - Modules principaux : `p3_stats.js`, `p3b_stats2.js` (statistiques de base : `glm`, tests, `describe`, `normCdf`, `tSf2`…), `p4_district.js` (district, `parseDistrict`), `p18_routine.js` (surveillance 2024), `p19_v44.js` (fiches, contrôle qualité, cadre et grilles de rédaction), `p20_projet.js` (projet d'analyse guidé, `nbML`), `p21_bc.js` (Stata, SPSS, fusion, PowerPoint), `p22`–`p27` (disciplines, graphiques, calculateurs, foyers locaux, série interrompue, DHIS2, bulletin, typologie, différence de différences), `p7_pages.js` (méthodes, références, journal des versions, initialisation).
 - `src/p20_projet.js` est **généré** à partir de `outils/p20_projet.src.js` et des exemples de `outils/exemples/` : modifier le fichier `.src.js`, puis lancer `python outils/gen_p20.py`.
 - Les rapports suivent l'objet `{ title, subtitle, sections: [{ title, blocks: [{p}|{ul}|{table}|{fig}|{html}] }] }`, affiché par `renderReportHTML` et exporté par `exportBar` (Word, PDF, figures).
 
 ## Commandes
-- Construire : `node build.js` (ou `sh build.sh` avec Git Bash) → `dist/index.html` et `dist/worker.js`.
+- Construire : `node build.js` (ou `sh build.sh` avec Git Bash) → `dist/index.html` (fichier unique), `dist/web.html` et `dist/worker.js`.
 - Vérifier la syntaxe : `node --check dist/worker.js`.
 - Tests contre R : `cd tests`, puis `node run_tests.js`, puis `Rscript verifier_contre_R.R` (paquets R : MASS, survey, lme4, epiR, pROC, metafor, spdep, car, lmtest, jsonlite). Résultat attendu : tous « RÉUSSI ».
 - Contrôle de l'export Word : `cd tests`, puis `node essai_docx.js`, puis `python verifier_docx.py` (LibreOffice utilisé s'il est installé). Résultat attendu : « Word : N contrôles réussis, 0 échec ».

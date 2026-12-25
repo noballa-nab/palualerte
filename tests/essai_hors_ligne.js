@@ -1,24 +1,31 @@
-// PaluAlerte : bibliothèques intégrées et mode hors ligne (étape E1), dans Chrome sans fenêtre.
-// 1. La page est servie en local par le Worker lui-même (dist/worker.js, sans Cloudflare) ; Chrome refuse toute adresse autre que localhost
-//    (--host-resolver-rules), et chaque requête est notée : au chargement, puis pendant les exports ZIP (JSZip), PowerPoint (PptxGenJS),
-//    Word (docx) et la lecture d'un fichier Excel (SheetJS). Attendu : aucune requête hors de la page, aucune requête pendant les exports.
-// 2. Mode hors ligne : une fois le service hors ligne actif, le serveur est arrêté et Chrome passe hors ligne ; la page est rechargée
-//    depuis la copie locale, puis les mêmes exports sont refaits.
+// PaluAlerte : bibliothèques, version découpée et mode hors ligne (étapes E1 et E1b), dans Chrome sans fenêtre.
+// A. Version servie par le Worker (dist/worker.js appelé en local, sans Cloudflare ; Chrome refuse toute adresse autre que localhost) :
+//    page principale (Chart.js compris), puis docx, JSZip, SheetJS et PptxGenJS téléchargés en arrière-plan par le service hors ligne.
+//    Contrôles : aucune requête hors de la page ; export lancé avant la fin du téléchargement (avis affiché, export réussi) ; exports ZIP,
+//    PowerPoint, Word et lecture d'un fichier Excel ; fichier altéré refusé (empreinte SHA-256) ; serveur arrêté et réseau coupé : page
+//    rechargée depuis la copie locale et mêmes exports ; bibliothèque absente hors ligne : message clair.
+// B. Fichier unique (dist/index.html, clé USB) ouvert sans serveur : aucune requête, mêmes exports.
 // Usage (dans tests/) : node essai_hors_ligne.js [chemin de chrome.exe]  →  « Hors ligne : N contrôles réussis, 0 échec »
-const { spawn } = require('child_process'), fs = require('fs'), path = require('path'), os = require('os'), http = require('http'), { pathToFileURL } = require('url');
+const { spawn } = require('child_process'), fs = require('fs'), path = require('path'), os = require('os'), http = require('http'), zlib = require('zlib'), { pathToFileURL } = require('url');
 const CHROME = process.argv[2] || ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome', '/usr/bin/chromium'].find(p => fs.existsSync(p));
 if (!CHROME) { console.log('Chrome introuvable'); process.exit(1); }
 const PORT = 9466, WEB = 8797, ORIG = `http://localhost:${WEB}`, sleep = ms => new Promise(r => setTimeout(r, ms));
+const SINGLE = 'file:///' + path.resolve(__dirname, '../dist/index.html').replace(/\\/g, '/');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'palu_hl_')), prof = path.join(tmp, 'profil'), DL = path.join(tmp, 'telechargements'); fs.mkdirSync(DL);
 let ok = 0, ko = 0; const note = (c, m) => { if (c) ok++; else ko++; console.log((c ? 'RÉUSSI : ' : 'ÉCHEC  : ') + m); };
+const ko_ = n => (n / 1024).toFixed(0) + ' Ko';
 
 (async () => {
-  // Worker en module ES (copie .mjs), appelé comme le ferait Cloudflare ; les routes /api/ ne sont pas relayées (aucun appel aux sources de données)
+  // Worker en module ES (copie .mjs), appelé comme le ferait Cloudflare ; les routes /api/ ne sont pas relayées (aucun appel aux sources de données).
+  // Réglage des bibliothèques : normal, lent (réponse retardée de 6 s : téléchargement en arrière-plan inachevé) ou altéré (un octet changé)
   const mjs = path.join(tmp, 'worker.mjs'); fs.copyFileSync(path.resolve(__dirname, '../dist/worker.js'), mjs); const worker = (await import(pathToFileURL(mjs).href)).default;
-  const served = []; const server = http.createServer(async (req, res) => { served.push(req.url);
+  const served = []; let libMode = 'normal';
+  const server = http.createServer(async (req, res) => { served.push({ u: req.url, t: Date.now() });
     if (req.url.startsWith('/api/')) { res.writeHead(503, { 'content-type': 'application/json' }); res.end('{"erreur":"essai local"}'); return; }
+    if (req.url.startsWith('/lib/') && libMode === 'lent') await sleep(6000);
     const r = await worker.fetch(new Request(ORIG + req.url, { method: req.method }), {}, { waitUntil() { } }); const h = {}; r.headers.forEach((v, k) => { h[k] = v; });
-    res.writeHead(r.status, h); res.end(Buffer.from(await r.arrayBuffer())); });
+    let b = Buffer.from(await r.arrayBuffer()); if (req.url.startsWith('/lib/jszip') && libMode === 'altéré') { b = Buffer.from(b); b[100] ^= 1; }
+    res.writeHead(r.status, h); res.end(b); });
   await new Promise(r => server.listen(WEB, r));
   const proc = spawn(CHROME, ['--headless=new', '--disable-gpu', '--no-first-run', '--window-size=1200,1600', `--remote-debugging-port=${PORT}`, `--user-data-dir=${prof}`,
     '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE localhost', 'about:blank'], { stdio: 'ignore' });
@@ -34,46 +41,77 @@ let ok = 0, ko = 0; const note = (c, m) => { if (c) ok++; else ko++; console.log
     await send('Runtime.enable', {}); await send('Network.enable', {}); await send('Page.enable', {}); await send('Page.setDownloadBehavior', { behavior: 'allow', downloadPath: DL });
     const ready = async () => { for (let k = 0; k < 240; k++) { await sleep(250); try { if (await ev("document.readyState === 'complete' && typeof ACAD === 'object' && typeof loadLib === 'function'")) return true; } catch (e) { } } return false; };
     const page = u => (u.startsWith(ORIG) ? u.slice(ORIG.length) : u);
-    const outside = L => L.filter(u => !u.startsWith(ORIG + '/') && !/^(data|blob):/.test(u));
+    const outside = (L, base) => L.filter(u => !u.startsWith(base) && !/^(data|blob):/.test(u));
+    const libsServed = () => served.filter(s => s.u.startsWith('/lib/'));
+    const cached = () => ev("(async () => { const L = Object.values(window.LIB_NET || {}); let n = 0; for (const b of L) if (await caches.match(b.p)) n++; return n; })()");
     // Fichier téléchargé : attendu, archive ZIP (signature « PK »)
     const dl = async (re, ms = 60000) => { for (let k = 0; k < ms / 250; k++) { const f = fs.readdirSync(DL).find(n => re.test(n) && !n.endsWith('.crdownload')); if (f) { await sleep(300); const b = fs.readFileSync(path.join(DL, f)); fs.rmSync(path.join(DL, f)); return b; } await sleep(250); } return null; };
-    const exports = async (tag) => { reqs.length = 0; const s0 = served.length;
+    const PRJRUN = "const wait = ms => new Promise(r => setTimeout(r, ms)); if (!(PRJ && PRJ.res)) { goTab('vProjet'); await wait(500); $('pjEx2').click(); await wait(800); $('pjRun').click(); for (let k = 0; k < 80 && !(PRJ.res && PRJ.rep); k++) await wait(250); await wait(1500); }";
+    const exports = async (tag, base) => { reqs.length = 0; const s0 = served.length;
       await ev("rcZip([{ n: 'essai.txt', d: 'PaluAlerte' }], 'essai_e1.zip')"); const z = await dl(/^essai_e1\.zip$/);
       note(z && z.slice(0, 2).toString() === 'PK', `${tag} : export ZIP (JSZip ${await ev('JSZip.version')}) : archive produite`);
       const x = await ev(`(async () => { await loadLib('xlsx'); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['district', 'cas'], ['Labé', 128]]), 'f');
         const arr = XLSX.write(wb, { type: 'array', bookType: 'xlsx' }); return await readAnyFile(new File([arr], 'essai.xlsx')); })()`);
       note(/district;cas\s+Labé;128/.test(x), `${tag} : lecture d'un fichier Excel (SheetJS ${await ev('XLSX.version')}) : ${JSON.stringify(x.trim())}`);
-      await ev(`(async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); if (!(PRJ && PRJ.res)) { goTab('vProjet'); await wait(500); $('pjEx2').click(); await wait(800); $('pjRun').click(); for (let k = 0; k < 80 && !(PRJ.res && PRJ.rep); k++) await wait(250); await wait(1500); }
-        await exportPptx('slides'); })()`); const p = await dl(/^communication_.*\.pptx$/);
-      note(p && p.slice(0, 2).toString() === 'PK', `${tag} : export PowerPoint (PptxGenJS ${await ev('PptxGenJS.version || (new PptxGenJS()).version')}) : présentation produite`);
+      await ev(`(async () => { ${PRJRUN} await exportPptx('slides'); })()`); const p = await dl(/^communication_.*\.pptx$/);
+      note(p && p.slice(0, 2).toString() === 'PK', `${tag} : export PowerPoint (PptxGenJS ${await ev('(new PptxGenJS()).version')}) : présentation produite`);
       note(await ev('JSZip.version') === '3.10.1', `${tag} : JSZip 3.10.1 toujours en place après PptxGenJS (qui embarque JSZip 3.5.0)`);
-      await ev("rcZip([{ n: 'essai.txt', d: 'PaluAlerte' }], 'essai_e1b.zip')"); const z2 = await dl(/^essai_e1b\.zip$/); note(z2 && z2.slice(0, 2).toString() === 'PK', `${tag} : export ZIP après l'export PowerPoint`);
       const d = await ev(`(async () => { await loadLib('docx'); const doc = new docx.Document({ sections: [{ children: [new docx.Paragraph('PaluAlerte')] }] }); const b = await docx.Packer.toBlob(doc); return String.fromCharCode(...new Uint8Array(await b.arrayBuffer()).slice(0, 2)); })()`);
       note(d === 'PK', `${tag} : export Word (docx) : document produit`);
-      const out = outside(reqs), loc = served.slice(s0); note(!out.length, `${tag} : aucune requête hors de la page pendant les exports${out.length ? ' : ' + out.slice(0, 5).join(', ') : ''}`);
-      note(!loc.length, `${tag} : aucune requête au serveur pendant les exports${loc.length ? ' : ' + loc.slice(0, 5).join(', ') : ''}`); };
+      const out = outside(reqs, base); note(!out.length, `${tag} : aucune requête hors de la page pendant les exports${out.length ? ' : ' + out.slice(0, 5).join(', ') : ''}`);
+      if (base === ORIG) { const loc = served.slice(s0).map(s => s.u); note(!loc.length, `${tag} : aucune requête au serveur pendant les exports (bibliothèques prises dans la copie locale)${loc.length ? ' : ' + loc.slice(0, 5).join(', ') : ''}`); } };
 
-    // 1. Chargement de la page
-    await send('Page.navigate', { url: ORIG + '/' }); note(await ready(), 'page chargée'); await sleep(3000);
-    const load = reqs.slice(), ext = outside(load), apis = load.filter(u => u.startsWith(ORIG + '/api/'));
-    console.log('   Requêtes au chargement : ' + load.map(page).join(', '));
-    note(!ext.length, `chargement : aucune requête hors de la page${ext.length ? ' : ' + ext.join(', ') : ''}`);
-    // Données en direct (climat NASA POWER, OWID, DHS) : demandées au Worker de PaluAlerte lui-même, qui les relaie ; aucune bibliothèque en jeu (information, pas un contrôle)
-    console.log(`   Information : ${apis.length} demande(s) de données en direct au Worker de PaluAlerte (/api/), qui les relaie : ${[...new Set(apis.map(u => page(u).split('?')[0]))].join(', ')}`);
-    note(await ev("typeof Chart === 'function' && Chart.version === '4.4.1'"), `Chart.js ${await ev("typeof Chart === 'function' ? Chart.version : 'absent'")} intégré et exécuté au chargement`);
-    note(await ev("!['docx', 'JSZip', 'XLSX', 'PptxGenJS'].some(g => g in window)"), 'docx, JSZip, SheetJS et PptxGenJS non exécutés au chargement (premier usage seulement)');
-    await exports('en ligne');
-    // 2. Mode hors ligne : service actif, page mise en copie locale par un rechargement, puis serveur arrêté et Chrome hors ligne
+    // A1. Première visite, version découpée ; bibliothèques lentes : le téléchargement en arrière-plan n'est pas fini quand on lance un export
+    libMode = 'lent'; await send('Page.navigate', { url: ORIG + '/' }); note(await ready(), 'version découpée : page chargée'); const tLoad = Date.now();
+    const doc = await (await fetch(ORIG + '/')).text(), br = zlib.brotliCompressSync(Buffer.from(doc), { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 5 } }).length, gz = zlib.gzipSync(Buffer.from(doc)).length;
+    console.log(`   Page principale : ${ko_(doc.length)} (${ko_(br)} en brotli, ${ko_(gz)} en gzip) ; bibliothèques différées : ${Object.values(await ev('window.LIB_NET')).map(b => b.p.slice(5) + ' ' + b.ko + ' Ko').join(', ')}`);
+    note(!/id="lib-(docx|jszip|xlsx|pptx)"/.test(doc) && /id="lib-chart"/.test(doc), 'version découpée : Chart.js dans la page, docx, JSZip, SheetJS et PptxGenJS hors de la page');
+    note(await ev("typeof Chart === 'function' && Chart.version === '4.4.1'"), `Chart.js ${await ev("typeof Chart === 'function' ? Chart.version : 'absent'")} exécuté à l'affichage`);
+    note(await ev("!['docx', 'JSZip', 'XLSX', 'PptxGenJS'].some(g => g in window)"), 'docx, JSZip, SheetJS et PptxGenJS non exécutés à l\'affichage');
+    const ext = outside(reqs, ORIG + '/'); note(!ext.length, `aucune requête hors de la page${ext.length ? ' : ' + ext.join(', ') : ''}`);
+    const apis = reqs.filter(u => u.startsWith(ORIG + '/api/')); console.log(`   Information : ${apis.length} demande(s) de données en direct au Worker de PaluAlerte (/api/) : ${[...new Set(apis.map(u => page(u).split('?')[0]))].join(', ')}`);
+    // Export ZIP tout de suite : avis « téléchargement pas encore terminé », puis archive produite
+    const zp = ev("rcZip([{ n: 'essai.txt', d: 'PaluAlerte' }], 'essai_avant.zip').then(() => 'ok', e => e.message)"); let seen = '';
+    for (let k = 0; k < 40 && !seen; k++) { await sleep(150); seen = await ev("(document.getElementById('libNote') || {}).textContent || ''"); }
+    note(/pas encore terminé/.test(seen), `export lancé avant la fin du téléchargement : avis affiché (« ${seen.slice(0, 90)}… »)`);
+    const zr = await zp, zb = await dl(/^essai_avant\.zip$/); note(zr === 'ok' && zb && zb.slice(0, 2).toString() === 'PK', 'export lancé avant la fin du téléchargement : archive produite dès la bibliothèque reçue');
+    note(!(await ev("!!document.getElementById('libNote')")), 'avis retiré une fois la bibliothèque reçue');
+    // Téléchargement en arrière-plan par le service hors ligne, après l'affichage
+    let nc = 0; for (let k = 0; k < 120 && nc < 4; k++) { await sleep(500); nc = await cached(); }
+    const L1 = libsServed(); note(nc === 4, `téléchargement en arrière-plan : ${nc} bibliothèque(s) sur 4 dans la copie locale`);
+    note(L1.length >= 4 && L1.every(s => s.t >= tLoad), `bibliothèques demandées après l'affichage (${[...new Set(L1.map(s => s.u.slice(5)))].join(', ')})`);
+    libMode = 'normal';
+    await exports('en ligne', ORIG + '/');
+    // A2. Fichier altéré : refusé avant exécution (empreinte SHA-256)
+    // Le cache HTTP du navigateur (copie gardée un an) servirait sinon la copie saine sans redemander le serveur : il est vidé avant ce contrôle
+    libMode = 'altéré'; await send('Network.clearBrowserCache', {}); await ev("(async () => { delete _loaded.jszip; delete window.JSZip; const c = await caches.open('palualerte-v3'); await c.delete(window.LIB_NET.jszip.p); })()");
+    const alt = await ev("loadLib('jszip').then(() => 'exécutée', e => e.message)"); note(/SHA-256/.test(alt) && !(await ev("'JSZip' in window")), `fichier altéré refusé, non exécuté (« ${alt.slice(0, 80)}… »)`);
+    // Serveur qui renvoie toujours un fichier abîmé : un seul nouvel essai (2 demandes en tout), pas de boucle, aucune demande ensuite
+    const nJ = () => served.filter(s => s.u.startsWith('/lib/jszip')).length, j0 = nJ() ; await send('Network.clearBrowserCache', {});
+    await ev("(async () => { for (const n of await caches.keys()) await (await caches.open(n)).delete(window.LIB_NET.jszip.p); })()");
+    const alt2 = await ev("loadLib('jszip').then(() => 'exécutée', e => e.message)"); const j1 = nJ(); await sleep(4000);
+    note(/SHA-256/.test(alt2) && j1 - j0 === 2 && nJ() === j1, `fichier toujours abîmé : ${j1 - j0} demande(s) au serveur (premier essai et un seul nouvel essai), aucune après ${4} s, puis message à l'utilisateur`);
+    // La copie altérée reste dans les caches (navigateur et service hors ligne) : reprise automatique attendue (copies effacées, nouvel essai sans cache)
+    const nAlt = await ev("caches.match(window.LIB_NET.jszip.p).then(m => !!m)"); libMode = 'normal';
+    const rep = await ev("loadLib('jszip').then(() => JSZip.version, e => e.message)");
+    note(rep === '3.10.1', `copie altérée gardée en cache (${nAlt ? 'présente' : 'absente'} dans la copie locale) puis serveur sain : copie saine reprise automatiquement et exécutée (${rep})`);
+    // A3. Mode hors ligne : page contrôlée, serveur arrêté, réseau coupé
     note(await ev("navigator.serviceWorker.ready.then(r => !!r.active)"), 'service hors ligne (/sw.js) actif');
-    reqs.length = 0; fromSW.length = 0; await send('Page.reload', {}); await ready(); await sleep(1500);
-    note(await ev('!!navigator.serviceWorker.controller'), 'page contrôlée par le service hors ligne');
+    await send('Page.reload', {}); await ready(); await sleep(1500); note(await ev('!!navigator.serviceWorker.controller'), 'page contrôlée par le service hors ligne');
     server.closeAllConnections(); await new Promise(r => server.close(r)); await send('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
     reqs.length = 0; fromSW.length = 0; const s1 = served.length; await send('Page.reload', {}); const okOff = await ready(); await sleep(2000);
     note(okOff && fromSW[0] === true, 'hors ligne (serveur arrêté, réseau coupé) : page rechargée depuis la copie locale');
     note(await ev(`(() => { const cv = document.createElement('canvas'); cv.width = 300; cv.height = 150; document.body.appendChild(cv); const ch = new Chart(cv, { type: 'bar', data: { labels: ['A', 'B'], datasets: [{ data: [3, 5] }] }, options: { animation: false, responsive: false } });
       const px = cv.getContext('2d').getImageData(0, 0, 300, 150).data.some((v, i) => i % 4 === 3 && v > 0); ch.destroy(); cv.remove(); return px; })()`), 'hors ligne : Chart.js dessine un graphique');
-    note(served.length === s1, 'hors ligne : aucune requête n\'a atteint le serveur');
-    await exports('hors ligne');
+    await exports('hors ligne', ORIG + '/'); note(served.length === s1, 'hors ligne : aucune requête n\'a atteint le serveur');
+    // Bibliothèque jamais téléchargée sur l'appareil, hors ligne : message clair
+    await send('Network.clearBrowserCache', {}); const miss = await ev(`(async () => { delete _loaded.pptx; delete window.PptxGenJS; const c = await caches.open('palualerte-v3'); await c.delete(window.LIB_NET.pptx.p); try { await exportPptx('slides'); return 'réussi'; } catch (e) { return e.message; } })()`);
+    note(/pas encore téléchargée/.test(miss), `hors ligne, bibliothèque absente : message clair (« ${miss.slice(0, 90)}… »)`);
+    // B. Fichier unique, ouvert sans serveur (clé USB)
+    reqs.length = 0; await send('Page.navigate', { url: SINGLE }); note(await ready(), 'fichier unique : page ouverte sans serveur'); await sleep(2000);
+    note(await ev("['docx', 'jszip', 'xlsx', 'pptx', 'chart'].every(k => !!document.getElementById('lib-' + k)) && !window.LIB_NET"), 'fichier unique : les cinq bibliothèques dans la page');
+    const ext2 = outside(reqs, SINGLE); note(!ext2.length, `fichier unique : aucune requête hors du fichier${ext2.length ? ' : ' + ext2.slice(0, 5).join(', ') : ''}`);
+    await exports('fichier unique', SINGLE);
     if (errs.length) console.log('   Erreurs JavaScript : ' + errs.slice(0, 5).join(' | ')); note(!errs.length, 'aucune erreur JavaScript');
   } catch (e) { note(false, 'ERREUR ' + e.message); }
   finally { try { ws && ws.close(); } catch (e) { } proc.kill(); try { server.closeAllConnections(); server.close(); } catch (e) { } setTimeout(() => { try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (e) { } }, 1500); }

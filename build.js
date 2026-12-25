@@ -15,5 +15,6 @@ for (const p of parts) html += S(p);
 html += '</script>\n</body>\n</html>\n';
 fs.mkdirSync(path.join(__dirname, 'dist'), { recursive: true });
 fs.writeFileSync(path.join(__dirname, 'dist', 'index.html'), html);
-fs.writeFileSync(path.join(__dirname, 'dist', 'worker.js'), S('worker_src.js').replace('__HTML__', () => JSON.stringify(html)));
-console.log('Construit : dist/index.html et dist/worker.js (' + parts.length + ' modules)');
+// Version découpée (page principale, puis /lib/…) et Worker : build_web.js, commun avec build.sh
+require('./build_web.js');
+console.log('Construit : dist/index.html (fichier unique), dist/web.html et dist/worker.js (' + parts.length + ' modules)');

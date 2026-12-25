@@ -157,7 +157,9 @@ const showNote0 = showNote;
 showNote = function (...a) { const r = showNote0(...a); setTimeout(() => { const o = $('hNoteOut'); if (o && !o.querySelector('.waBtn')) { const b = document.createElement('button'); b.className = 'b waBtn noprint'; b.textContent = L('Partager sur WhatsApp', 'Share on WhatsApp'); b.onclick = () => waShare(o.innerText.slice(0, 1500)); o.prepend(b); } }, 50); return r; };
 // Mode hors ligne : le relais Cloudflare fournit /sw.js ; la page et les dernières données restent disponibles sans réseau
 // Mode hors ligne : contexte sécurisé seulement (https, ou http://localhost pour les essais locaux) ; jamais depuis un fichier ouvert directement
-if ('serviceWorker' in navigator && window.isSecureContext && /^https?:$/.test(location.protocol)) { window.addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').catch(() => { }); }); }
+if ('serviceWorker' in navigator && window.isSecureContext && /^https?:$/.test(location.protocol)) { window.addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').catch(() => { });
+  // Version découpée : à chaque ouverture, le service hors ligne télécharge en arrière-plan les bibliothèques qui manquent encore (connexion coupée la fois précédente)
+  if (window.LIB_NET) navigator.serviceWorker.ready.then(r => { if (r.active) r.active.postMessage('libs'); }).catch(() => { }); }); }
 
 /* ===== 11. Sources de contexte : Malaria Atlas Project, WorldPop, Malaria Threats Map ===== */
 function ctxSourcesHTML() { const fr = LANG === 'fr';

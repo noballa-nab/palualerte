@@ -1,6 +1,7 @@
 #!/bin/sh
 # PaluAlerte — assemblage de l'application à partir des sources
-# Produit dist/index.html (application seule) et dist/worker.js (application + relais Cloudflare).
+# Produit dist/index.html (fichier unique, toutes les bibliothèques dans la page : clé USB, usage sans connexion), dist/web.html (version découpée)
+# et dist/worker.js (version découpée, bibliothèques sur /lib/, relais Cloudflare).
 # Usage : sh build.sh   (nécessite Node.js)
 set -e
 cd "$(dirname "$0")/src"
@@ -20,5 +21,6 @@ mkdir -p ../dist
   echo '</body>'
   echo '</html>'
 } > ../dist/index.html
-node -e "const fs=require('fs');const h=fs.readFileSync('../dist/index.html','utf8');const w=fs.readFileSync('worker_src.js','utf8').replace('__HTML__',()=>JSON.stringify(h));fs.writeFileSync('../dist/worker.js',w);"
-echo "Construit : dist/index.html et dist/worker.js"
+# Version découpée (page principale, puis /lib/…) et Worker : build_web.js, commun avec build.js
+node ../build_web.js
+echo "Construit : dist/index.html (fichier unique), dist/web.html et dist/worker.js"

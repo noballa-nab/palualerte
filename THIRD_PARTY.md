@@ -2,7 +2,9 @@
 
 ## Intégrés à l'application
 
-Aucune bibliothèque n'est chargée depuis un serveur externe (CDN) : toutes sont des copies intactes des paquets npm officiels, intégrées à la page. Chart.js est exécuté au chargement (graphiques de l'application) ; les quatre autres sont gardées en texte dans la page (blocs `<script type="text/plain" id="lib-…">`) et exécutées au premier usage seulement.
+Aucune bibliothèque n'est chargée depuis un serveur externe (CDN) : toutes sont des copies intactes des paquets npm officiels. L'assemblage produit deux formes de l'application :
+- **fichier unique** `dist/index.html` (clé USB, usage sans connexion ; joint à chaque version sur GitHub et Zenodo) : Chart.js est exécuté au chargement ; les quatre autres sont gardées en texte dans la page (blocs `<script type="text/plain" id="lib-…">`) et exécutées au premier usage seulement ;
+- **version servie par le Worker** (`dist/web.html`, contenue dans `dist/worker.js`) : la page contient Chart.js seulement ; docx, JSZip, SheetJS et PptxGenJS sont servies par le même Worker sur `/lib/docx-8.5.0.js`, `/lib/jszip-3.10.1.js`, `/lib/xlsx-0.18.5.js` et `/lib/pptxgenjs-3.12.0.js` (texte identique octet pour octet aux fichiers ci-dessous), téléchargées en arrière-plan par le service hors ligne après l'affichage, et exécutées au premier usage après vérification de leur empreinte SHA-256 (fichier refusé sinon).
 
 | Composant | Version | Licence | Usage | Emplacement |
 |---|---|---|---|---|

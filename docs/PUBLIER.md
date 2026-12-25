@@ -9,7 +9,7 @@
 ## 2. Zenodo (10 minutes)
 1. Aller sur https://zenodo.org et se connecter avec le compte GitHub (« Log in with GitHub »).
 2. Menu du compte, « GitHub » ; activer l'interrupteur à côté de `palualerte`.
-3. Revenir sur GitHub, dans le dépôt : « Releases », « Create a new release » ; étiquette `v4.3` ; « Publish release ».
+3. Revenir sur GitHub, dans le dépôt : « Releases », « Create a new release » ; étiquette de la version (par exemple `v4.4`). Joindre le **fichier unique** `dist/index.html` renommé `palualerte-<version>.html` (toutes les bibliothèques dans la page : il s'ouvre sans connexion, par exemple depuis une clé USB) ; « Publish release ». Zenodo archive le code de la release, qui contient aussi `dist/index.html`.
 4. Quelques minutes plus tard, Zenodo crée l'archive et attribue un **DOI** (visible sur zenodo.org, « Upload »).
 5. Relier le DOI à l'ORCID : sur orcid.org, « Works », « Add », « Search & link », Zenodo (ou ajout manuel par DOI).
 

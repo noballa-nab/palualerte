@@ -1,17 +1,37 @@
 /* ===================== Figures exportables et rapports (Word, PDF, PNG 300 dpi) ===================== */
-// Bibliothèques intégrées à la page (blocs « lib-… », copies intactes des paquets npm, voir THIRD_PARTY.md) : docx 8.5.0, JSZip 3.10.1, SheetJS 0.18.5, PptxGenJS 3.12.0
-// (Chart.js 4.4.1, exécuté au chargement). Aucune n'est demandée à un serveur : le texte du bloc est exécuté une seule fois, au premier usage.
-const LIB_GLOBAL = { docx: 'docx', jszip: 'JSZip', xlsx: 'XLSX', pptx: 'PptxGenJS' };
+// Bibliothèques de tiers (copies intactes des paquets npm, voir THIRD_PARTY.md) : docx 8.5.0, JSZip 3.10.1, SheetJS 0.18.5, PptxGenJS 3.12.0 ; Chart.js 4.4.1 est dans la page.
+// - Fichier unique (dist/index.html, clé USB) : blocs « lib-… » dans la page, exécutés une seule fois au premier usage, sans aucun appel réseau.
+// - Version servie par le Worker (dist/web.html) : liste LIB_NET ; texte pris dans la copie locale du service hors ligne (téléchargée en arrière-plan
+//   après l'affichage) ou demandé au même site (/lib/…), empreinte SHA-256 vérifiée avant exécution.
+const LIB_GLOBAL = { docx: 'docx', jszip: 'JSZip', xlsx: 'XLSX', pptx: 'PptxGenJS' }, LIB_NAME = { docx: 'docx', jszip: 'JSZip', xlsx: 'SheetJS', pptx: 'PptxGenJS' };
 const _loaded = {};
+function libRun(k, text) {
+  // PptxGenJS embarque sa propre copie de JSZip (3.5.0) et la place dans window.JSZip : la version 3.10.1 déjà chargée est rétablie (PptxGenJS garde sa copie interne)
+  const zip0 = k === 'pptx' ? window.JSZip : undefined;
+  const s = document.createElement('script'); s.textContent = text; document.head.appendChild(s);
+  if (k === 'pptx') { if (zip0) window.JSZip = zip0; else delete window.JSZip; }
+  if (!window[LIB_GLOBAL[k]]) throw new Error((LANG === 'fr' ? 'Bibliothèque illisible : ' : 'Library unreadable: ') + LIB_NAME[k]); }
+const libSha = async buf => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', buf)), b => b.toString(16).padStart(2, '0')).join('');
+// Avis passager en bas de l'écran (téléchargement d'une bibliothèque au moment de l'export) ; renvoie la fonction qui le retire
+function libNote(msg) { let n = document.getElementById('libNote'); if (!n) { n = document.createElement('div'); n.id = 'libNote'; n.setAttribute('role', 'status');
+    n.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);max-width:90%;background:var(--deep,#083a50);color:#fff;padding:8px 14px;border-radius:6px;font-size:14px;z-index:9999;box-shadow:0 2px 8px rgba(0,0,0,.3)'; document.body.appendChild(n); }
+  n.textContent = msg; return () => { if (n.textContent === msg) n.remove(); }; }
+async function libFetch(k) { const B = window.LIB_NET[k], nm = LIB_NAME[k], fr = LANG === 'fr';
+  const hit = 'caches' in window ? await caches.match(B.p).catch(() => null) : null; let done = null, res = hit;
+  if (!hit) done = libNote(fr ? `Téléchargement de ${nm} (${B.ko} Ko) : le téléchargement en arrière-plan des bibliothèques n'est pas encore terminé ; l'export continue dès qu'il est fini.` : `Downloading ${nm} (${B.ko} KB): the background download of the libraries is not finished yet; the export continues as soon as it is done.`);
+  try {
+    if (!res) { try { res = await fetch(B.p); } catch (e) { res = null; } }
+    if (!res || !res.ok) throw new Error(fr ? `${nm} n'est pas encore téléchargée sur cet appareil et la connexion manque. Le mode hors ligne est complet après une première ouverture en ligne de quelques minutes : reconnectez-vous, puis relancez l'export.` : `${nm} is not downloaded on this device yet and there is no connection. Offline mode is complete after a first online visit of a few minutes: reconnect, then run the export again.`);
+    let buf = await res.arrayBuffer();
+    // Empreinte inattendue (copie abîmée en chemin, puis gardée par le navigateur) : copies locales effacées, un seul nouvel essai sans cache
+    if (await libSha(buf) !== B.sha) { try { for (const n of await caches.keys()) await (await caches.open(n)).delete(B.p);
+        const r2 = await fetch(B.p, { cache: 'reload' }); buf = r2.ok ? await r2.arrayBuffer() : new ArrayBuffer(0); } catch (e) { buf = new ArrayBuffer(0); } }
+    if (await libSha(buf) !== B.sha) throw new Error(fr ? `${nm} : empreinte SHA-256 inattendue, fichier refusé et non exécuté (copie altérée en chemin ?). Réessayez plus tard ou depuis une autre connexion.` : `${nm}: unexpected SHA-256 checksum, file refused and not run (copy altered on the way?). Try again later or from another connection.`);
+    libRun(k, new TextDecoder().decode(buf)); }
+  finally { if (done) done(); } }
 function loadLib(k) { if (_loaded[k]) return _loaded[k]; const emb = document.getElementById('lib-' + k);
-  if (!emb || !LIB_GLOBAL[k]) return Promise.reject(new Error((LANG === 'fr' ? 'Bibliothèque absente : ' : 'Library missing: ') + k));
-  _loaded[k] = new Promise((res, rej) => { try {
-    // PptxGenJS embarque sa propre copie de JSZip (3.5.0) et la place dans window.JSZip : la version 3.10.1 déjà chargée est rétablie (PptxGenJS garde sa copie interne)
-    const zip0 = k === 'pptx' ? window.JSZip : undefined;
-    const s = document.createElement('script'); s.textContent = emb.textContent; document.head.appendChild(s);
-    if (k === 'pptx') { if (zip0) window.JSZip = zip0; else delete window.JSZip; }
-    if (!window[LIB_GLOBAL[k]]) throw new Error(k); res(); }
-    catch (e) { delete _loaded[k]; rej(new Error((LANG === 'fr' ? 'Bibliothèque intégrée illisible : ' : 'Embedded library unreadable: ') + k)); } });
+  if (!LIB_GLOBAL[k] || (!emb && !(window.LIB_NET && window.LIB_NET[k]))) return Promise.reject(new Error((LANG === 'fr' ? 'Bibliothèque absente : ' : 'Library missing: ') + k));
+  _loaded[k] = (emb ? new Promise(res => { libRun(k, emb.textContent); res(); }) : libFetch(k)).catch(e => { delete _loaded[k]; throw e; });
   return _loaded[k]; }
 const whiteBg = { id: 'whiteBg', beforeDraw: c => { const x = c.ctx; x.save(); x.globalCompositeOperation = 'destination-over'; x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.restore(); } };
 // Figure dessinée sur un canevas (carte de chaleur, etc.) : draw(ctx, w, h)
