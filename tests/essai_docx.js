@@ -39,6 +39,10 @@ CASES[1].js = CASES[0].js.replace("applyLang('fr')", "applyLang('en')");
 CASES.push({ nom: 'article_fr', lang: 'fr', js: CASES[0].js.replace("localStorage.removeItem('palu_acad');", "localStorage.removeItem('palu_acad'); localStorage.setItem('palu_frame', JSON.stringify({ type: 'article', etude: 'trans_ana' }));") });
 // Étape C3d : type d'étude corrigé d'un clic dans la barre du rapport (transversale analytique → essai randomisé)
 CASES.push({ nom: 'article_corrige_fr', lang: 'fr', js: CASES[CASES.length - 1].js.replace("window.__REP = AREP;", "const s = document.querySelector('#xOut .acEtude'); s.value = 'essai'; s.dispatchEvent(new Event('change', { bubbles: true })); await wait(2500); window.__REP = AREP;") });
+// Étape C3e : relecture avant dépôt de l'article (rapport de contrôle exporté) et plan d'analyse du projet guidé (exemple Guinée, sans données chargées)
+CASES.push({ nom: 'relecture_fr', lang: 'fr', js: CASES[CASES.length - 2].js.replace("window.__REP = AREP; window.__BOX = $('xOut');", "document.querySelector('#xOut .acReview').click(); await wait(1000); window.__REP = window.__DPREV; window.__BOX = document.querySelector('#xOut .dpReview');") });
+CASES.push({ nom: 'plan_fr', lang: 'fr', js: `(async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); localStorage.removeItem('palu_acad'); localStorage.removeItem('palu_frame'); applyLang('fr'); await wait(300);
+      const R = depotPlanRep(JSON.parse(JSON.stringify(EX_META)), null), box = document.createElement('div'); box.innerHTML = renderReportHTML(R); document.body.appendChild(box); window.__REP = R; window.__BOX = box; })()` });
 CASES[4].js = CASES[0].js.replace("localStorage.removeItem('palu_acad');", "localStorage.removeItem('palu_acad'); localStorage.setItem('palu_frame', JSON.stringify({ type: 'memoire' }));");
 CASES[3].js = CASES[0].js.replace("localStorage.removeItem('palu_acad');", "localStorage.removeItem('palu_acad'); localStorage.setItem('palu_frame', JSON.stringify({ type: 'these' })); ACAD.chap = '3'; ACAD.real = 'M. Maomou, 2026'; ACAD.sig = 'CSU = centre de santé urbain';");
 

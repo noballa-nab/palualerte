@@ -23,6 +23,8 @@ if not fichiers: print('Aucun fichier : lancez d\'abord « node essai_docx.js »
 for f in fichiers:
     R = json.load(open(f[:-5] + '.json', encoding='utf8')); fr = R['lang'] == 'fr'; nom = R['nom']; print(f'--- {nom}')
     z = zipfile.ZipFile(f); noms = z.namelist()
+    # Documents courts (plan d'analyse, rapport de relecture) : sans table des matières ni partie « Résultats »
+    COURT = nom.startswith(('plan', 'relecture'))
     test(f'{nom} : archive ZIP valide', z.testzip() is None)
     parts = [n for n in noms if n.endswith('.xml') or n.endswith('.rels')]; mal = []
     for n in parts:
@@ -45,15 +47,15 @@ for f in fichiers:
     test(f'{nom} : champs SEQ cohérents avec les numéros affichés', ','.join(seq(lab)) == ','.join(n.split('.')[-1] for n in R['tabNums'].split(',') if n) and ','.join(seq('Figure')) == ','.join(n.split('.')[-1] for n in R['figNums'].split(',') if n))
     cap = doc.count('<w:pStyle w:val="Caption"/>'); test(f'{nom} : {cap} légendes en style Légende (une par tableau et par figure)', cap == R['tabAff'] + R['figAff'])
     test(f'{nom} : style Légende défini (nom Word « caption »)', 'w:styleId="Caption"' in sty and '<w:name w:val="caption"/>' in sty)
-    test(f'{nom} : titres en styles Word Titre 1 et Titre 2 ou 3', '<w:pStyle w:val="Heading1"/>' in doc and ('<w:pStyle w:val="Heading2"/>' in doc or '<w:pStyle w:val="Heading3"/>' in doc))
+    if not COURT: test(f'{nom} : titres en styles Word Titre 1 et Titre 2 ou 3', '<w:pStyle w:val="Heading1"/>' in doc and ('<w:pStyle w:val="Heading2"/>' in doc or '<w:pStyle w:val="Heading3"/>' in doc))
     toc = re.findall(r'w:instr="(TOC[^"]*)"', doc)
-    test(f'{nom} : table des matières et listes (champs TOC) : {len(toc)}', len(toc) == 1 + (R['tabAff'] > 0) + (R['figAff'] > 0), toc)
-    test(f'{nom} : mise à jour des champs demandée à l\'ouverture', bool(re.search(r'<w:updateFields(?: w:val="(?:true|1)")?/>', sett)))
-    test(f'{nom} : texte de secours « Mettre à jour les champs »', (('Mettre à jour les champs' in doc) if fr else ('Update Field' in doc)))
+    if not COURT: test(f'{nom} : table des matières et listes (champs TOC) : {len(toc)}', len(toc) == 1 + (R['tabAff'] > 0) + (R['figAff'] > 0), toc)
+    if not COURT: test(f'{nom} : mise à jour des champs demandée à l\'ouverture', bool(re.search(r'<w:updateFields(?: w:val="(?:true|1)")?/>', sett)))
+    if not COURT: test(f'{nom} : texte de secours « Mettre à jour les champs »', (('Mettre à jour les champs' in doc) if fr else ('Update Field' in doc)))
     notes = doc.count('<w:pStyle w:val="TableNote"/>'); test(f'{nom} : {notes} notes de tableau = {R["notesAff"]} du rapport', notes == R['notesAff'])
     refs = doc.count('<w:ind w:left="567" w:hanging="567"/>'); test(f'{nom} : {refs} références = {R["refsAff"]} du rapport', refs == R['refsAff'])
     test(f'{nom} : aucune balise HTML restée dans le texte', not re.search(r'&lt;/?(b|i|sup|sub|span|br|p|div|table)\b', doc))
-    mots = ([lab] if R['tabAff'] else []) + (['Figure'] if R['figAff'] else []) + (['Résultats'] if fr else ['Results']); test(f'{nom} : langue du document ({R["lang"]})', all(m in doc for m in mots) and not ((' Table ' in doc and 'Results' in doc) if fr else ('Résultats' in doc)), mots)
+    mots = ([lab] if R['tabAff'] else []) + (['Figure'] if R['figAff'] else []) + ([] if COURT else (['Résultats'] if fr else ['Results'])); test(f'{nom} : langue du document ({R["lang"]})', all(m in doc for m in mots) and not ((' Table ' in doc and 'Results' in doc) if fr else ('Résultats' in doc)), mots)
     test(f'{nom} : aucune requête réseau pendant l\'export', not R['requetes'], R['requetes'])
     test(f'{nom} : taille {R["octets"] / 1048576:.2f} Mo (au plus 15 Mo)', R['octets'] <= 15 * 1048576)
     heads = [(int(m.group(1)), re.sub(r'<[^>]+>', '', ''.join(re.findall(r'<w:t[^>]*>([^<]*)</w:t>', m.group(2))))) for m in re.finditer(r'<w:p>(?:(?!</w:p>).)*?<w:pStyle w:val="Heading(\d)"/>(.*?)</w:p>', doc, re.S)]
@@ -92,7 +94,22 @@ for f in fichiers:
     if nom == 'article_corrige_fr':
         test(f'{nom} : correction d\'un clic : grille CONSORT, numéros 2025, phrase et référence de Hopewell et al.', 'Grille de rédaction : CONSORT' in tx and '4. Partage des données' in tx and '8. Participation des patients' in tx and 'recommandations CONSORT 2025' in tx and 'Hopewell S, Chan AW' in tx and 'recommandations STROBE pour' not in tx)
         test(f'{nom} : analyses attendues pour un essai, manques rappelés dans la discussion', 'absentes de ce rapport' in tx and 'analyse en intention de traiter' in tx)
+    if nom == 'plan_fr':
+        tx = re.sub(r'<[^>]+>', '', doc).replace('&apos;', "'")
+        test(f'{nom} : plan daté avec la version de PaluAlerte, établi sans données chargées', re.search(r"Plan établi le \d{1,2} \w+ 20\d\d avec PaluAlerte 4\.4", tx) is not None and "Aucune donnée n'était chargée" in tx)
+        test(f'{nom} : objectifs, hypothèses, type d\'étude, analyses attendues et règles communes', all(k in tx for k in ['Objectifs spécifiques et analyses prévues', 'Hypothèses et règle de décision', 'Étude écologique ou spatiale', 'RECORD', 'Analyses attendues pour une étude de type', 'Règles communes', 'écart au plan']))
+    if nom == 'relecture_fr':
+        tx = re.sub(r'<[^>]+>', '', doc).replace('&apos;', "'")
+        test(f'{nom} : rapport de contrôle avec les six contrôles', all(k in tx for k in ['Relecture avant dépôt', '1. Tableaux et figures cités dans le texte', '2. Numérotation suivie', '3. Chiffres des phrases identiques', '4. Références citées présentes', '5. Champs « à compléter »', '6. Analyses attendues pour le type']))
+        test(f'{nom} : cumuls de modalités signalés « valeur calculée à partir du tableau », pas « à vérifier »', 'Valeurs calculées à partir du tableau' in tx and '39,2' in tx and 'à vérifier' not in tx.split('Bilan de la relecture')[1].split('1. Renvois')[0])
+        test(f'{nom} : numérotation sans trou et références cohérentes dans l\'article', 'numérotés sans trou' in tx and 'chaque référence de la liste est citée' in tx and 'chaque citation du texte figure dans la liste' in tx)
+    if nom.startswith(('cesarienne', 'article', 'these', 'memoire', 'audit', 'calculateur')):
+        test(f'{nom} : PaluAlerte, cité dans les Méthodes, figure dans la liste des références', re.search(r'Maomou M\. PaluAlerte.{0,200}Version 4\.4 \[(logiciel|software)\]', re.sub(r'<[^>]+>', '', doc).replace('&apos;', "'")) is not None)
     if nom == 'article_fr':
+        tx = re.sub(r'<[^>]+>', '', doc).replace('&apos;', "'")
+        m = re.search(r'Résultats pour le résumé(.*?)(\d+) mots \(120 au plus\)', tx)
+        test(f'{nom} : « Résultats pour le résumé » de 120 mots au plus', m is not None and int(m.group(2)) <= 120, m.group(2) if m else None)
+        test(f'{nom} : renvois « (Tableau n) » et « (Figure n) » dans le texte', len(re.findall(r'\(Tableau \d+', tx)) >= 10 and len(re.findall(r'\(Figure \d+|et Figure \d+', tx)) >= 5)
         test(f'{nom} : analyses attendues pour une étude transversale analytique (type d\'étude déclaré)', 'Analyses attendues pour une étude de type' in tx and 'Transversale analytique' in tx)
         test(f'{nom} : grille STROBE et phrase des Méthodes adaptée', 'Grille de rédaction : STROBE' in tx and 'La présentation suit les recommandations STROBE' in tx)
     if nom.startswith(('these', 'memoire', 'article')):

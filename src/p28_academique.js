@@ -325,7 +325,7 @@ function acadMethodsSection(o) { // o : { nat, design, pop: [phrases], dict: () 
   const eth = acadTodo(L('À compléter par l\'auteur : avis du comité d\'éthique (nom, numéro, date), autorisations obtenues, consentement des participants, anonymisation des données.', 'To be completed by the author: ethics committee approval (name, number, date), permissions, participant consent, data anonymisation.'));
   return { title: ['memoire', 'these'].includes(o.nat || acadNat(null)) ? L('Méthodologie', 'Methodology') : L('Méthodes', 'Methods'), role: 'methods', blocks: [], _src: [
     { h: L('Type d\'étude', 'Study design') }, { p: o.design }, { h: L('Population et échantillon', 'Population and sample') }, { pf: () => o.pop.map(x => typeof x === 'function' ? x() : x).filter(Boolean).join(' ') },
-    { h: L('Variables', 'Variables') }, { tf: o.dict },
+    { h: L('Variables', 'Variables') }, { p: L('Pour chaque variable analysée, le dictionnaire donne le libellé, le type, les modalités ou l\'étendue, et la part de données manquantes.', 'For each variable analysed, the dictionary gives the label, type, categories or range, and the share of missing data.'), _pid: 'acDict' }, { bf: () => [{ table: o.dict(), _pid: 'acDict' }] },
     { h: L('Analyse statistique', 'Statistical analysis') }, { pf: () => o.analysis().filter(Boolean).join(' ') }, { h: L('Logiciels', 'Software') }, { p: soft }, { h: L('Considérations éthiques', 'Ethical considerations') }, { p: eth }] }; }
 // Dictionnaire des variables : nom, libellé, type, modalités ou étendue, % manquants (recalculé : libellés, ordre, choix multiples)
 function acadDict(cols, typeLab, n) { const MG = acadMultiGroups(cols);
@@ -354,7 +354,7 @@ function acadRefresh(rep, early) { if (!rep || !rep.academic) return rep; ACAD_G
   if (rep._refBuild && rep._refBlock && !early) try { rep._refBlock.ul = rep._refBuild(); } catch (e) { console.warn(e); }
   // Format thèse : sigles en tête, annexes lettrées après les Références, numérotation des tableaux et figures par chapitre
   // Liste des sigles : thèse et mémoire (pas en article)
-  ACAD_NAT_CUR = acadNat(rep); const TH = acadIsThesis(rep), SG = acadWantsSig(rep); rep._byChap = TH; if (!early) { if (SG) acadSigSection(rep); if (TH) acadThesisLayout(rep); }
+  ACAD_NAT_CUR = acadNat(rep); const TH = acadIsThesis(rep), SG = acadWantsSig(rep); rep._byChap = TH; if (!early) { if (SG) acadSigSection(rep); if (TH) acadThesisLayout(rep); if (typeof depotEnsureAbs === 'function') depotEnsureAbs(rep); }
   const S = rep.sections, ri = S.findIndex(s => s.role === 'results'), ch = parseInt(ACAD.chap, 10), noNum = s => s.role === 'annex' || s.role === 'front';
   rep._t0 = Math.max(1, parseInt(ACAD.t0, 10) || 1); rep._f0 = Math.max(1, parseInt(ACAD.f0, 10) || 1);
   const src = acadSrcOf(rep), srcTxt = src ? ' ' + L('Source : ', 'Source: ') + esc(src) + '.' : '', real = String(ACAD.real || '').trim();
@@ -367,9 +367,10 @@ function acadRefresh(rep, early) { if (!rep || !rep.academic) return rep; ACAD_G
     const addPoint = pt => { if (pt.level === 2) { k2++; k3 = 0; } else k3++; const own = (ACAD.pt[pt.id] || {}).title, sh = acadShow(pt);
       out.push({ h: own ? esc(own) : pt.titre, level: pt.level, num: pt.level === 2 ? num(k2) : num(k2, k3), pid: pt.id });
       if (pt.ord) out.push({ html: acadOrdHTML(pt) });
-      if (pt.resultats.length) out.push({ p: pt.resultats.join(' ') });
-      if (sh.tab) out.push({ table: Object.assign({}, pt.table, { note: (pt.table.note || '') + srcTxt }) });
-      if (sh.fig) out.push({ fig: Object.assign({}, pt.fig, { caption: figCap(pt.fig.caption) }) });
+      // _pid et _tab : renvois « (Tableau n) » et relecture avant dépôt (étape C3e)
+      if (pt.resultats.length) out.push({ p: pt.resultats.join(' '), _pid: pt.id, _tab: pt.table || null });
+      if (sh.tab) out.push({ table: Object.assign({}, pt.table, { note: (pt.table.note || '') + srcTxt }), _pid: pt.id });
+      if (sh.fig) out.push({ fig: Object.assign({}, pt.fig, { caption: figCap(pt.fig.caption) }), _pid: pt.id });
       if (pt.prudence.length) out.push({ p: `<i>${pt.prudence.join(' ')}</i>` }); };
     s._src.forEach(b => {
       // Titre conditionnel { hf: () => titre ou rien } : affiché seulement si la partie a un contenu (données appariées…)
@@ -383,6 +384,8 @@ function acadRefresh(rep, early) { if (!rep || !rep.academic) return rep; ACAD_G
   if (SG && !early) S.filter(s => s._k === 'sig').forEach(s => { s.blocks = acadSiglesBlocks(rep); });
   // Étape C3d : grille et analyses attendues recalculées sur le texte final du rapport
   if (!early && typeof etudeFinish === 'function') try { etudeFinish(rep); } catch (e) { console.warn(e); }
+  // Étape C3e : résultats pour le résumé, puis renvois aux tableaux et aux figures (numérotation finale)
+  if (!early && typeof depotFinish === 'function') try { depotFinish(rep); } catch (e) { console.warn(e); }
   return rep; }
 
 /* ===== Format thèse (étape C3a) ===== */
@@ -479,7 +482,7 @@ function acadBarHTML(rep) { const TH = acadIsThesis(rep), sel =(k, opts) => `<se
     : `<label>${L('Premier tableau', 'First table')} <input class="acSet" data-k="t0" type="number" min="1" style="width:64px" value="${esc(ACAD.t0 || 1)}"></label>
    <label>${L('Première figure', 'First figure')} <input class="acSet" data-k="f0" type="number" min="1" style="width:64px" value="${esc(ACAD.f0 || 1)}"></label>`}
    <label>${L('Réalisation (facultatif)', 'Prepared by (optional)')} <input class="acSet" data-k="real" type="text" style="width:170px" value="${esc(ACAD.real || '')}" placeholder="${L('ex. : M. Maomou, 2026', 'e.g. M. Maomou, 2026')}"></label>
-   <label>${L('Source des données', 'Data source')} <input class="acSrc" type="text" style="width:220px" value="${esc(rep && rep.srcFile ? (ACAD.srcBy || {})[rep.srcFile] || '' : '')}" placeholder="${esc(rep && rep.srcFile ? acadSrcText(rep.srcFile, '') : L('ex. : registre de la maternité, 2025', 'e.g. maternity register, 2025'))}"></label>${typeof etudeFixHTML === 'function' ? etudeFixHTML(rep) : ''}</div>
+   <label>${L('Source des données', 'Data source')} <input class="acSrc" type="text" style="width:220px" value="${esc(rep && rep.srcFile ? (ACAD.srcBy || {})[rep.srcFile] || '' : '')}" placeholder="${esc(rep && rep.srcFile ? acadSrcText(rep.srcFile, '') : L('ex. : registre de la maternité, 2025', 'e.g. maternity register, 2025'))}"></label>${typeof etudeFixHTML === 'function' ? etudeFixHTML(rep) : ''}<button class="b acReview" title="${L('Renvois, numérotation, chiffres, références, champs à compléter, analyses attendues', 'Callouts, numbering, figures, references, fields to complete, expected analyses')}">${L('Relecture avant dépôt', 'Pre-submission check')}</button></div>
    <span class="cap" style="margin:0">${L('Titre du rapport et titres des points modifiables (cliquez dessus) ; tableau ou figure au choix pour chaque point.', 'Report title and point titles are editable (click them); choose table or figure for each point.')}</span>${acadWantsSig(rep) ? acadSigHTML(rep) : ''}${acadVarsHTML(rep)}</div>`; }
 // Format thèse : sigles relevés automatiquement, et sigles ajoutés ou retirés par l'auteur
 function acadSigHTML(rep) { const n = acadSiglesList(rep).length;
@@ -524,7 +527,7 @@ const acadStdMethodsTxt = kind => { const t = withMethods0_std({ sections: [] },
 withMethods0 = function (rep, kind, extra) { if (!rep || !rep.academic) return withMethods0_std(rep, kind, extra);
   const tmp = withMethods0_std({ sections: [] }, kind, extra), stdRefs = (tmp.sections[1] && tmp.sections[1].blocks[0].ul) || [];
   // Liste recalculée à chaque affichage : des références s'ajoutent quand l'auteur active une option (Mantel-Haenszel, bootstrap…)
-  rep._refBuild = () => { const keys = [...new Set((rep.refKeys || []).concat(rep.refFn ? rep.refFn() : []))], mine = keys.map(k => REFKEY[k] && REFS.find(r => r.startsWith(REFKEY[k]))).filter(Boolean).map(refLang);
+  rep._refBuild = () => { const keys = [...new Set((rep.refKeys || []).concat(rep.refFn ? rep.refFn() : [], ['palualerte']))], mine = keys.map(k => REFKEY[k] && REFS.find(r => r.startsWith(REFKEY[k]))).filter(Boolean).map(refLang);
     return [...new Set(mine.concat(rep.refMerge ? stdRefs : []))].sort((a, b) => a.localeCompare(b)); };
   rep._refBlock = { ul: rep._refBuild() }; rep.sections.push({ title: L('Références', 'References'), _k: 'refs', blocks: [rep._refBlock] });
   rep.sections.push(traceSection(kind, rep)); acadRefresh(rep, true); return rep; };
@@ -580,7 +583,7 @@ function acadSurvey(o) { // o : { DS, Y, yType, ev, Xs, Wc, Kc, Sc, pw, clu, stv
   { const R = typeof etudeReportingSentence === 'function' ? etudeReportingSentence('enquete') : null; if (R) { an.push(R.p); refs.add(R.ref); } else { an.push(L('La présentation suit les recommandations STROBE pour les études observationnelles (von Elm et al., 2007).', 'Reporting follows the STROBE recommendations for observational studies (von Elm et al., 2007).')); refs.add('strobe'); } }
   const methods = acadMethodsSection({ nat: o.nat, design, pop, dict, analysis: () => acadDescMethods(acadProcs(desc()), SVY).concat(...an.map(x => typeof x === 'function' ? x() : [x])) });
   const intro = fr ? `L'échantillon comptait ${fmt(DS.n, 0)} observations. Pour chaque variable, la description porte sur les observations renseignées.` : `The sample included ${fmt(DS.n, 0)} observations. Each variable is described on the observations with data.`;
-  const results = { title: L('Résultats', 'Results'), role: 'results', blocks: [], _src: (AUD ? [{ lazy: AUD.points }] : []).concat([{ h: L('Description de l\'échantillon', 'Description of the sample') }, { p: intro }, { lazy: desc }]).concat(idxPts ? [{ lazy: idxPts }] : [], o.biv ? o.biv.src : []).concat(o.mdl ? o.mdl.src : []).concat(PRS ? PRS.src : []) };
+  const results = { title: L('Résultats', 'Results'), role: 'results', _absY: o.Y ? o.Y.key : '', blocks: [], _src: (AUD ? [{ lazy: AUD.points }] : []).concat([{ h: L('Description de l\'échantillon', 'Description of the sample') }, { p: intro }, { lazy: desc }]).concat(idxPts ? [{ lazy: idxPts }] : [], o.biv ? o.biv.src : []).concat(o.mdl ? o.mdl.src : []).concat(PRS ? PRS.src : []) };
   // Références qui dépendent des réglages faits dans le rapport (modèle, Mantel-Haenszel, bootstrap)
   const refFn = () => [].concat(o.mdl ? o.mdl.refs() : [], PRS ? PRS.refs() : [], o.biv && typeof acadBootOn === 'function' && acadBootOn(o.biv.procs) ? ['efron'] : [], o.biv && typeof acadPadjMethod === 'function' && acadPadjMethod() && o.biv.procs._nt >= 2 ? [acadPadjMethod() === 'bh' ? 'bh' : 'holm'] : [], acadDiscussion(o, SVY, PRS).ns.length ? ['hoenig'] : []);
   return { methods, results, refKeys: [...refs], refFn, vars: all, limits: () => acadLimits(o, SVY), discussion: () => acadDiscussionBlocks(acadDiscussion(o, SVY, PRS)) }; }
