@@ -156,7 +156,8 @@ function waShare(text) { const t = `${text}\n\n${L('Source : PaluAlerte', 'Sourc
 const showNote0 = showNote;
 showNote = function (...a) { const r = showNote0(...a); setTimeout(() => { const o = $('hNoteOut'); if (o && !o.querySelector('.waBtn')) { const b = document.createElement('button'); b.className = 'b waBtn noprint'; b.textContent = L('Partager sur WhatsApp', 'Share on WhatsApp'); b.onclick = () => waShare(o.innerText.slice(0, 1500)); o.prepend(b); } }, 50); return r; };
 // Mode hors ligne : le relais Cloudflare fournit /sw.js ; la page et les dernières données restent disponibles sans réseau
-if ('serviceWorker' in navigator && location.protocol === 'https:') { window.addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').catch(() => { }); }); }
+// Mode hors ligne : contexte sécurisé seulement (https, ou http://localhost pour les essais locaux) ; jamais depuis un fichier ouvert directement
+if ('serviceWorker' in navigator && window.isSecureContext && /^https?:$/.test(location.protocol)) { window.addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').catch(() => { }); }); }
 
 /* ===== 11. Sources de contexte : Malaria Atlas Project, WorldPop, Malaria Threats Map ===== */
 function ctxSourcesHTML() { const fr = LANG === 'fr';

@@ -30,6 +30,7 @@ L'auteur n'est pas développeur de métier : expliquez chaque étape simplement,
 - Contrôle du code R du rapport : `cd tests`, puis `node essai_code_R.js`, puis `Rscript verifier_code_R.R`. Résultat attendu : « Code R : N contrôles réussis, 0 échec ».
 - Contrôle du paquet « Analyse complète R » (après `node essai_code_R.js`) : `Rscript verifier_sortie_R.R`. Résultat attendu : « Sortie R : N contrôles réussis, 0 échec ».
 - Contrôle des fichiers SPSS et Stata (après `node essai_code_R.js`, Stata et SPSS installés) : `python verifier_spss_stata.py`. Résultat attendu : « SPSS et Stata : N contrôles réussis, 0 échec ».
+- Contrôle des bibliothèques intégrées et du mode hors ligne : `cd tests`, puis `node essai_hors_ligne.js`. Résultat attendu : « Hors ligne : N contrôles réussis, 0 échec ».
 - Essai local : ouvrir `dist/index.html` dans le navigateur (les fonctions qui appellent `/api/` ne marchent qu'une fois déployé).
 - Déployer sur le Worker de test, **après accord de l'auteur** : `npx wrangler deploy`.
 

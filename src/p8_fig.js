@@ -1,12 +1,18 @@
 /* ===================== Figures exportables et rapports (Word, PDF, PNG 300 dpi) ===================== */
-// docx 8.5.0 est intégrée à la page (bloc « lib-docx », licence MIT, voir THIRD_PARTY.md) ; jszip, xlsx et pptxgenjs restent sur CDN jusqu'à l'étape E
-const LIBS = { jszip: 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js', xlsx: 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js', pptx: 'https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js' };
+// Bibliothèques intégrées à la page (blocs « lib-… », copies intactes des paquets npm, voir THIRD_PARTY.md) : docx 8.5.0, JSZip 3.10.1, SheetJS 0.18.5, PptxGenJS 3.12.0
+// (Chart.js 4.4.1, exécuté au chargement). Aucune n'est demandée à un serveur : le texte du bloc est exécuté une seule fois, au premier usage.
+const LIB_GLOBAL = { docx: 'docx', jszip: 'JSZip', xlsx: 'XLSX', pptx: 'PptxGenJS' };
 const _loaded = {};
 function loadLib(k) { if (_loaded[k]) return _loaded[k]; const emb = document.getElementById('lib-' + k);
-  // Bibliothèque intégrée : on exécute son texte une seule fois, sans aucun appel réseau
-  if (emb) { _loaded[k] = new Promise((res, rej) => { try { const s = document.createElement('script'); s.textContent = emb.textContent; document.head.appendChild(s); if (k === 'docx' && !window.docx) throw new Error('docx'); res(); } catch (e) { delete _loaded[k]; rej(new Error((LANG === 'fr' ? 'Bibliothèque intégrée illisible : ' : 'Embedded library unreadable: ') + k)); } }); return _loaded[k]; }
-  if (!LIBS[k]) return Promise.reject(new Error((LANG === 'fr' ? 'Bibliothèque absente : ' : 'Library missing: ') + k));
-  _loaded[k] = new Promise((res, rej) => { const s = document.createElement('script'); s.src = LIBS[k]; s.onload = res; s.onerror = () => { delete _loaded[k]; rej(new Error((LANG === 'fr' ? 'Bibliothèque non chargée (connexion ?) : ' : 'Library not loaded (connection?): ') + k)); }; document.head.appendChild(s); }); return _loaded[k]; }
+  if (!emb || !LIB_GLOBAL[k]) return Promise.reject(new Error((LANG === 'fr' ? 'Bibliothèque absente : ' : 'Library missing: ') + k));
+  _loaded[k] = new Promise((res, rej) => { try {
+    // PptxGenJS embarque sa propre copie de JSZip (3.5.0) et la place dans window.JSZip : la version 3.10.1 déjà chargée est rétablie (PptxGenJS garde sa copie interne)
+    const zip0 = k === 'pptx' ? window.JSZip : undefined;
+    const s = document.createElement('script'); s.textContent = emb.textContent; document.head.appendChild(s);
+    if (k === 'pptx') { if (zip0) window.JSZip = zip0; else delete window.JSZip; }
+    if (!window[LIB_GLOBAL[k]]) throw new Error(k); res(); }
+    catch (e) { delete _loaded[k]; rej(new Error((LANG === 'fr' ? 'Bibliothèque intégrée illisible : ' : 'Embedded library unreadable: ') + k)); } });
+  return _loaded[k]; }
 const whiteBg = { id: 'whiteBg', beforeDraw: c => { const x = c.ctx; x.save(); x.globalCompositeOperation = 'destination-over'; x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.restore(); } };
 // Figure dessinée sur un canevas (carte de chaleur, etc.) : draw(ctx, w, h)
 function mkCanvasFig(id, draw, w, h, meta) { FIG[id] = Object.assign({ kind: 'canvas', draw, w, h }, meta || {}); const el = $(id); if (!el) return; const s = window.devicePixelRatio || 1;
