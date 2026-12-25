@@ -12,6 +12,8 @@ const rTxt = s => stripTags(String(s === undefined || s === null ? '' : s)).repl
 const rCol = c => `donnees[[${rQ(String(c.name !== undefined ? c.name : c.key))}]]`;
 // Colonnes calculées par PaluAlerte (scores, indices) : absentes du fichier
 const rcComputed = c => !!(c && (c.isScore || c.isIndex));
+// Étape D4b : colonne calculée que le code ne sait pas recalculer (aucune à ce jour : scores d'échelle et indices sont recalculés au § 3)
+const rcLost = c => rcComputed(c) && !(c.isScore || c.idxInfo);
 // Correspondance valeur du fichier → valeur utilisée par PaluAlerte, quand elles diffèrent (libellés de niveaux, codes numériques…)
 function rcMap(raw, used) { const m = new Map(); let diff = false; raw.forEach((v, i) => { const u = used[i]; if (u === null || u === undefined) return; const k = String(v).trim(); if (!m.has(k)) m.set(k, String(u)); if (String(u) !== k) diff = true; }); return diff ? m : null; }
 const rcMapCode = (m, v = 'x') => m ? `${v} <- unname(c(${[...m].map(([a, b]) => `${rQ(a)} = ${rQ(b)}`).join(', ')})[${v}])\n` : '';
@@ -21,6 +23,34 @@ function rcData(rep) { const D = rep && rep._rD; if (!D) return null; const name
   const idk = A.dropped && A.dropped.length && typeof audIdKey === 'function' ? audIdKey(D, S) : null, idc = idk && typeof audCol === 'function' ? audCol(D, idk) : null;
   const ov = rep._rcOv || {};  // paquet ZIP (étape D3) : nom du fichier mis dans le paquet
   return { name: ov.name || name, delim: D.delim || ';', xlsx: ov.xlsx === false ? false : /\.xlsx?$|\.ods$/i.test(name), json: !!D.json, recoded: Object.entries(A.recoded || {}).map(([k, r]) => ({ c: D.cols.find(c => c.key === k), codes: r.codes })).filter(r => r.c), id: A.dropped && A.dropped.length && idc ? idc : null }; }
+
+/* Étape D4b : variables calculées par PaluAlerte (score d'échelle, score CAP et niveaux, indice composite et quintiles), recalculées
+   à partir des colonnes du fichier et rangées dans donnees, en texte comme les autres colonnes ; leur définition est écrite en commentaire */
+function rcValOf(c, vals) { const m = rcMap(c.raw, vals.map(v => Number.isFinite(v) ? String(v) : null)); return m ? `{ x <- trimws(${rCol(c)}); ${rcMapCode(m).trim()}; nombre(x) }` : `nombre(${rCol(c)})`; }
+function rcDerived(D) { if (!D || !(D.cols || []).some(rcComputed)) return ''; const out = [`# ${L('3. Variables calculées par PaluAlerte, recalculées ici à partir des colonnes du fichier', '3. Variables computed by PaluAlerte, recomputed here from the file columns')}`];
+  const lab = c => rTxt(acadLab(c)), put = (c, v) => `donnees[[${rQ(String(c.name))}]] <- ${v}`;
+  (D.scales || []).forEach(e => { if (e.idx) return; const C = e.cols, k = C.length, rev = C.map(c => e.rev.includes(c.name)), inv = `c(${rev.map(b => b ? 'TRUE' : 'FALSE').join(', ')})`;
+    const sc = D.cols.find(c => c.key === e.key); if (!sc) return;
+    if (e.cap) { const V = C.map(capItem), th = e.cap.thr, labs = e.cap.labs, lv = D.cols.find(c => c.key === e.lk);
+      out.push(`# ${L(`Score CAP « ${rTxt(e.nom)} » : items notés 1 (bonne réponse) ou 0 (items inversés : 1 - x) ; score = 100 × somme / ${k} si les ${k} items sont renseignés ; niveaux : < ${th[0]} %, ${th[0]} à < ${th[1]} %, ≥ ${th[1]} %`, `KAP score "${rTxt(e.nom)}": items scored 1 (correct) or 0 (reversed items: 1 - x); score = 100 × sum / ${k} if all ${k} items are answered; levels: < ${th[0]}%, ${th[0]} to < ${th[1]}%, ≥ ${th[1]}%`)}`,
+        `M <- cbind(${C.map((c, j) => rcValOf(c, V[j])).join(',\n  ')})`, `inv <- ${inv}; M[, inv] <- 1 - M[, inv]`, `s <- ifelse(rowSums(is.na(M)) == 0, 100 * rowSums(M) / ${k}, NA)`, put(sc, 'ifelse(is.na(s), "", as.character(s))'));
+      if (lv) out.push(put(lv, `ifelse(is.na(s), "", ifelse(s < ${th[0]} - 1e-9, ${rQ(labs[0])}, ifelse(s < ${th[1]} - 1e-9, ${rQ(labs[1])}, ${rQ(labs[2])})))`));
+      return; }
+    out.push(`# ${L(`Score d'échelle « ${rTxt(e.nom)} » : moyenne des ${k} items (items inversés : minimum + maximum observés - x), calculée si au moins la moitié des items sont renseignés`, `Scale score "${rTxt(e.nom)}": mean of the ${k} items (reversed items: observed minimum + maximum - x), computed if at least half of the items are answered`)}`,
+      `M <- cbind(${C.map(c => rcValOf(c, c.v)).join(',\n  ')})`, `inv <- ${inv}`, 'for (j in which(inv)) M[, j] <- min(M[, j], na.rm = TRUE) + max(M[, j], na.rm = TRUE) - M[, j]',
+      `s <- ifelse(rowSums(!is.na(M)) >= ${k} / 2, rowMeans(M, na.rm = TRUE), NA)`, put(sc, 'ifelse(is.na(s), "", as.character(s))')); });
+  const infos = []; D.cols.forEach(c => { if (c.idxInfo && !infos.includes(c.idxInfo)) infos.push(c.idxInfo); });
+  infos.forEach(I => { const C = I.keys.map(k => D.cols.find(c => c.key === k)), acp = I.res.method === 'acp', ic = D.cols.find(c => c.key === I.key), qc = I.qKey && D.cols.find(c => c.key === I.qKey);
+    out.push(`# ${L(`Indice composite « ${rTxt(I.nom)} » (${acp ? 'premier axe de l\'ACP' : 'moyenne des scores centrés réduits'}) : observations complètes ; composante inversée : minimum + maximum - x ; z = (x - moyenne) / écart-type${acp ? ' ; poids : premier vecteur propre de la matrice de corrélation, de signe choisi pour que la majorité des poids soient positifs' : ''} ; valeur arrondie à 6 décimales${qc ? ' ; quintiles : quantiles de type 7 de l\'indice non arrondi, intervalles fermés à droite' : ''}`,
+      `Composite index "${rTxt(I.nom)}" (${acp ? 'first PCA axis' : 'mean of standardised scores'}): complete observations; reversed component: minimum + maximum - x; z = (x - mean) / standard deviation${acp ? '; weights: first eigenvector of the correlation matrix, signed so that most weights are positive' : ''}; value rounded to 6 decimals${qc ? '; quintiles: type 7 quantiles of the unrounded index, right-closed intervals' : ''}`)}`,
+      `X <- cbind(${C.map(c => rcValOf(c, idxValues(c))).join(',\n  ')})`, 'ok <- stats::complete.cases(X); X <- X[ok, , drop = FALSE]', `inv <- c(${I.rev.map(b => b ? 'TRUE' : 'FALSE').join(', ')})`,
+      'for (j in which(inv)) X[, j] <- min(X[, j]) + max(X[, j]) - X[, j]', 'Z <- scale(X)');
+    if (acp) out.push('w <- eigen(stats::cor(X), symmetric = TRUE)$vectors[, 1]', 'if (sum(w < 0) > sum(w > 0) || (sum(w < 0) == sum(w > 0) && sum(w) < 0)) w <- -w', 's <- as.vector(Z %*% w)');
+    else out.push('s <- rowMeans(Z)');
+    out.push('v <- rep("", nrow(donnees)); v[ok] <- as.character(round(s, 6))', put(ic, 'v'));
+    if (qc) out.push('b <- stats::quantile(s, c(0.2, 0.4, 0.6, 0.8), type = 7, names = FALSE)', 'v <- rep("", nrow(donnees)); v[ok] <- paste0("Q", 1 + rowSums(outer(s, b, ">")))', put(qc, 'v')); });
+  out.push('rm(list = intersect(c("M", "X", "Z", "w", "s", "b", "v", "ok", "inv"), ls()))');
+  return out.join('\n') + '\n'; }
 
 // En-tête commun : paquets, lecture du fichier, fonctions de mise en forme (mêmes arrondis et mêmes séparateurs que le rapport)
 function rcPreamble(rep, R, pk) { const fr = aFr(), Dd = rcData(rep), sep = Dd ? (Dd.delim === '\t' ? '\\t' : Dd.delim) : ';', pks = ['ggplot2'].concat(pk || []), out = [];
@@ -50,6 +80,7 @@ function rcPreamble(rep, R, pk) { const fr = aFr(), Dd = rcData(rep), sep = Dd ?
     'ic_wilson <- function(k, n) if (n > 0) prop.test(k, n, correct = FALSE)$conf.int else c(NA, NA)',
     `${L('theme_rapport', 'theme_rapport')} <- theme_classic(base_size = 11, base_family = "serif")`,
     'TAB <- list(); FIG <- list()', '');
+  const dv = rcDerived(rep && rep._rD); if (dv) out.push('', dv);
   return out.join('\n'); }
 
 // Plan de sondage (enquête pondérée) : poids, grappes et strates nommés dans le rapport
@@ -74,7 +105,7 @@ const rcHex = c => { const m = String(c).match(/rgb\((\d+),\s*(\d+),\s*(\d+)\)/)
 
 // § 5.1 et 5.2 : variable qualitative (nominale ou ordonnée)
 function rcQual(r, T, F) { const c = r.c, S = r.S, out = [], pct = aFr() ? ' %' : '%';
-  if (rcComputed(c)) return `# ${L('Variable calculée par PaluAlerte (score) : voir le code de l\'échelle.', 'Variable computed by PaluAlerte (score): see the scale code.')}\n`;
+  if (rcLost(c)) return `# ${L('Variable calculée par PaluAlerte (score) : voir le code de l\'échelle.', 'Variable computed by PaluAlerte (score): see the scale code.')}\n`;
   out.push(`x0 <- trimws(${rCol(c)})`);
   if (r.map) out.push(rcMapCode(r.map, 'x0').trim());
   const lv = r.rows.map(q => q.raw), lb = r.rows.map(q => rTxt(q.m));
@@ -125,7 +156,7 @@ const RC_QFUN = () => `desc_quant <- function(x, nom, dd, montant) {
     sw = if (is.null(sw)) "\\u2013" else paste0("W = ", fr(unname(sw$statistic), 3), "${aSemi()}", p_txt(sw$p.value)), check.names = FALSE)
 }`;
 function rcQuantRow(r) { return `desc_quant(nombre(${rCol(r.c)}), ${rQ(rTxt(r.name))}, ${r.dd}, ${r.amt ? 'TRUE' : 'FALSE'})`; }
-function rcQuant(r, T, F, noTab) { const out = []; if (rcComputed(r.c)) return `# ${L('Variable calculée par PaluAlerte (score) : voir le code de l\'échelle.', 'Variable computed by PaluAlerte (score): see the scale code.')}\n`;
+function rcQuant(r, T, F, noTab) { const out = []; if (rcLost(r.c)) return `# ${L('Variable calculée par PaluAlerte (score) : voir le code de l\'échelle.', 'Variable computed by PaluAlerte (score): see the scale code.')}\n`;
   if (!noTab && T) out.push(`t1 <- ${rcQuantRow(r)}`, `names(t1) <- ${rVec(r.head.map(rTxt))}`, rcTabStore('t1', T).trim());
   if (F) { out.push(`x <- nombre(${rCol(r.c)}); x <- x[is.finite(x)]`);
     if (r.isInt) out.push('v <- seq(min(x), max(x)); g <- data.frame(v = v, n = as.vector(table(factor(x, levels = v))))', `g$med <- g$v == ${+r.med}`,
@@ -245,7 +276,7 @@ function rcBivX(c) { const yes = rQ(L('Oui', 'Yes')), no = rQ(L('Non', 'No'));
   return B_NUM(c) ? `nombre(${rCol(c)})` : `trimws(${rCol(c)})`; }
 // Appel de la fonction R qui correspond au croisement
 function rcBivCall(q, o) { const c = q.c, nom = rQ(rTxt(acadLab(c))), P = o.S ? ', P' : '', bin = o.yType === 'bin';
-  if (rcComputed(c)) return null;
+  if (rcLost(c)) return null;
   if (q.kind === 'cat') { const niv = rVec(q.lv), lib = rVec(q.lv.map(l => rTxt(bVal(c, l))));
     if (bin) return `biv_cat_bin(${rcBivX(c)}, y, ${niv}, ${lib}, ${nom}${P}${q.trend ? ', tendance = TRUE' : ''})`;
     const sens = q.lv.map(l => rTxt(L(`valeurs plus élevées en cas de ${bQ(acadLab(c))} = ${bQ(bVal(c, l))}`, `higher values when ${bQ(acadLab(c))} = ${bQ(bVal(c, l))}`)));
@@ -273,7 +304,7 @@ function rcBivSynth(r, T) { const B = r.B, o = r.o, done = B.res.filter(q => !q.
   out.push(`t1 <- as.data.frame(t1, stringsAsFactors = FALSE); rownames(t1) <- NULL; names(t1) <- ${rVec(r.head.map(rTxt))}`, rcTabStore('t1', T).trim());
   return out.join('\n') + '\n'; }
 // Point d'une variable : test détaillé (sortie de R), tableau et figure
-function rcBiv(r, T, F) { const q = r.R, o = r.o, k = rQ(q.c.key); if (rcComputed(q.c)) return `# ${L('Variable calculée par PaluAlerte (score) : voir le code de l\'échelle.', 'Variable computed by PaluAlerte (score): see the scale code.')}\n`;
+function rcBiv(r, T, F) { const q = r.R, o = r.o, k = rQ(q.c.key); if (rcLost(q.c)) return `# ${L('Variable calculée par PaluAlerte (score) : voir le code de l\'échelle.', 'Variable computed by PaluAlerte (score): see the scale code.')}\n`;
   const out = [`res <- BIV[[${k}]]`, `print(res$test_R)${q.kind === 'cat' && o.yType !== 'bin' ? '; if (!is.null(res$post)) print(res$post)' : ''}${q.kind === 'num' && o.yType !== 'bin' ? '; if (!is.null(res$kendall)) print(res$kendall)' : ''}`];
   if (r.head) out.push(`t1 <- res$detail; names(t1) <- ${rVec(r.head.map(rTxt))}`, rcTabStore('t1', T).trim());
   if (F) { if (q.kind === 'cat' && o.yType === 'bin') out.push(`fig <- ggplot(res$fig, aes(m, p)) + geom_errorbar(aes(ymin = lo, ymax = hi), width = 0.15, colour = "${COL.main}") + geom_point(size = 2.5, colour = "${COL.main}") +`,
@@ -301,7 +332,7 @@ modele <- function(form, D, fam, robuste = "", P = NULL) {
 // Colonnes du modèle : variable qualitative (modalité de référence en premier, au plus 12 modalités) ou continue
 function rcModel(r, T, F) { const M = r.M, m = r.m, o = r.o, out = [], lin = m.fam === 'gaussian' && !m.robust, fam = m.nb ? 'nb' : m.fam, rob = m.robust ? 'HC0' : m.hc3 ? 'HC3' : '';
   const D = M.design, u = d => d.cat ? 1 : acadUnit(d.c, M.idx.map(i => numv(d.c.raw[i])));
-  if (D.some(d => rcComputed(d.c))) return `# ${L('Modèle avec une variable calculée par PaluAlerte (score) : voir le code de l\'échelle.', 'Model with a variable computed by PaluAlerte (score): see the scale code.')}\n`;
+  if (D.some(d => rcLost(d.c))) return `# ${L('Modèle avec une variable calculée par PaluAlerte (score) : voir le code de l\'échelle.', 'Model with a variable computed by PaluAlerte (score): see the scale code.')}\n`;
   out.push(`# ${L('Variable dépendante', 'Outcome')} : ${rTxt(o.yLab())}`, rcBivY({ Y: o.Y, yType: o.fam === 'binomial' ? 'bin' : 'num', ev: o.ev, evLab: o.evLab, S: o.S, yDk: 0 }).split('\n').filter(l => !/^Y_SK/.test(l)).join('\n'));
   if (r.st.need) out.push(`# ${r.st.cur === r.st.reduced ? L(`Moins de 10 événements par paramètre dans le modèle complet : modèle réduit aux variables associées à p < 0,20 en analyse bivariée (ou gardées au titre des hypothèses) ; écartées : ${r.st.dropped.map(c => rTxt(acadLab(c))).join(', ')}`, `Fewer than 10 events per parameter in the full model: model reduced to variables associated at p < 0.20 in bivariate analysis (or kept for the hypotheses); removed: ${r.st.dropped.map(c => rTxt(acadLab(c))).join(', ')}`) : L('Moins de 10 événements par paramètre : modèle complet gardé', 'Fewer than 10 events per parameter: full model kept')}`);
   out.push(`MD <- data.frame(y = y,\n  ${D.map((d, j) => `v${j + 1} = ${d.cat ? `{ x <- ${rcBivX(d.c)}; factor(ifelse(x %in% ${rVec([d.ref].concat(d.lv))}, x, NA), levels = ${rVec([d.ref].concat(d.lv))}) }` : rcBivX(d.c)}`).join(',\n  ')})`,
@@ -341,7 +372,7 @@ brant <- function(X, yi, J) { p <- ncol(X) - 1; gr <- attr(X, "assign")[-1]
   list(global = wd(1:p), vars = lapply(unique(gr), function(g) wd(which(gr == g))), seuils = matrix(bs, nrow = p)) }
 `;
 function rcOrd(r, T, F) { const C = r.C, D = C.design, Y = r.Y, out = [];
-  if (D.some(d => rcComputed(d.c)) || rcComputed(Y)) return `# ${L('Variable calculée par PaluAlerte (score) : voir le code de l\'échelle.', 'Variable computed by PaluAlerte (score): see the scale code.')}\n`;
+  if (D.some(d => rcLost(d.c)) || rcLost(Y)) return `# ${L('Variable calculée par PaluAlerte (score) : voir le code de l\'échelle.', 'Variable computed by PaluAlerte (score): see the scale code.')}\n`;
   out.push(`NIV_Y <- ${rVec(r.lvY)}  # ${L('niveaux ordonnés de', 'ordered levels of')} ${rTxt(r.yLab)}`,
     r.num ? `yo <- as.character(nombre(${rCol(Y)}))` : `yo <- trimws(${rCol(Y)}); yo[manquant(yo)] <- NA`,
     `MO <- data.frame(y = factor(yo, levels = NIV_Y, ordered = TRUE),\n  ${D.map((d, j) => `v${j + 1} = ${d.cat ? `{ x <- ${rcBivX(d.c)}; factor(ifelse(x %in% ${rVec([d.ref].concat(d.lv))}, x, NA), levels = ${rVec([d.ref].concat(d.lv))}) }` : rcBivX(d.c)}`).join(',\n  ')})`,
@@ -410,7 +441,7 @@ function rcPairData(p) { const val = c => B_NUM(c) ? 'nombre' : 'trimws', okF = 
     `ids <- intersect(names(A), names(B)); a <- unname(A[ids]); b <- unname(B[ids]); ok <- ${okF}(a) & ${okF}(b); a <- a[ok]; b <- b[ok]  # n = ${p.a.length} ${L('paires', 'pairs')}`].join('\n');
   return [`a <- ${val(p.cA)}(${rCol(p.cA)}); b <- ${val(p.cB)}(${rCol(p.cB)})`, `ok <- ${okF}(a) & ${okF}(b); a <- a[ok]; b <- b[ok]  # n = ${p.a.length} ${L('paires', 'pairs')}`].join('\n'); }
 function rcPair(r, T, F) { const p = r.p, out = [rcPairData(p)], sc = aSemi();
-  if (rcComputed(p.cA) || rcComputed(p.cB)) return `# ${L('Variable calculée par PaluAlerte (score) : voir le code de l\'échelle.', 'Variable computed by PaluAlerte (score): see the scale code.')}\n`;
+  if (rcLost(p.cA) || rcLost(p.cB)) return `# ${L('Variable calculée par PaluAlerte (score) : voir le code de l\'échelle.', 'Variable computed by PaluAlerte (score): see the scale code.')}\n`;
   if (!p.num) out.push(`NIV <- ${rVec(r.lv)}; LIB <- ${rVec(r.lv.map(l => rTxt(acadVal(p.cA, l))))}`, 'tab <- table(factor(a, levels = NIV), factor(b, levels = NIV)); n <- sum(tab); print(tab)');
   if (p.type === 'evol' && !p.num) { out.push(r.lv.length === 2 ? 'print(mcnemar_pa(tab))' : 'print(stuart_maxwell(tab))',
     `t1 <- data.frame(m = c(LIB, ${rQ(L('Total', 'Total'))}), a = c(paste0(fr(rowSums(tab)), " (", fr(100 * rowSums(tab) / n, 1), ")"), fr(n)), b = c(paste0(fr(colSums(tab)), " (", fr(100 * colSums(tab) / n, 1), ")"), fr(n)))`);

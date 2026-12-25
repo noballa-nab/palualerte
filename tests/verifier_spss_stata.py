@@ -40,6 +40,9 @@ def stata(cas, nom, att):
     for m in re.finditer(r'^» (.*?) \| (.*?) \| (.*?) = +(\S+)\s*$', log, re.M):
         try: res[(m.group(1), m.group(2), m.group(3))] = float(m.group(4))
         except ValueError: res[(m.group(1), m.group(2), m.group(3))] = float('nan')
+    manque = [e['lig'] for e in att if e.get('manque')]
+    note(not manque, f'{nom} : toutes les variables calculées par PaluAlerte sont recalculées' + (f' (manque : {", ".join(manque)})' if manque else ''))
+    att = [e for e in att if not e.get('manque')]
     E = [e for e in att if e.get('prog') != 'spss']; bad = []
     for e in E:
         a = res.get((e['tag'], e['lig'], e['mes']))
@@ -100,7 +103,7 @@ def spss_cas(cas, nom, att):
     for x in (errs + warns)[:6]: print('   ', x)
     note(not errs, f'{nom} : SPSS exécute analyse.sps sans erreur' + (f' ({len(errs)} bloc(s) en erreur)' if errs else ''))
     note(not warns, f'{nom} : aucun avertissement SPSS' + (f' ({len(warns)})' if warns else ''))
-    E = [e for e in att if e.get('prog') == 'spss']; bad = []
+    E = [e for e in att if e.get('prog') == 'spss' and not e.get('manque')]; bad = []
     for e in E:
         pool = [x for t, n in nums if balise(e['tag'], t) for x in n]
         if not any(proche(a, e['v'], e) for a in pool): bad.append(f"{e['tag']} | {e['lig']} | {e['mes']} : rapport {e['v']:.10g} absent des tableaux SPSS")

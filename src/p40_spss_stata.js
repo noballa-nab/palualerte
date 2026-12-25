@@ -59,7 +59,7 @@ function ssHead(X) { const { rep, Dd, D, N, fr } = X, fn = Dd ? Dd.name : 'donne
   const T = X.do; T.push(stC(`PaluAlerte ${CONFIG.version} : ${L('do-file Stata du rapport', 'Stata do-file of the report')} « ${title} » (${d} ; doi:${CONFIG.doi})`), stC(warn),
     stC(L('Mêmes points que le code R (analyse_complete.R), dans le même ordre ; les numéros des tableaux sont ceux du rapport.', 'Same points as the R code (analyse_complete.R), in the same order; table numbers are those of the report.')),
     stC(L(`Gardez ce fichier dans le dossier de « ${fn} », puis lancez-le depuis ce dossier (double-clic sur le fichier, ou commande cd).`, `Keep this file in the folder of "${fn}", then run it from that folder (double-click the file, or use cd).`)),
-    stC(L('Testé avec Stata 16.', 'Tested with Stata 16.')), 'version 16', 'clear all', 'local _largeur = c(linesize)', 'set linesize 255',
+    stC(L('Testé avec Stata 16.', 'Tested with Stata 16.')), 'version 16', 'clear all', 'local _largeur = c(linesize)', 'set linesize 255', 'local _abrev = c(varabbrev)', 'set varabbrev off  // ' + L('noms de variables complets (pas d\'abréviation)', 'full variable names (no abbreviation)'),
     stC(L('Ligne « » Tableau | ligne | mesure = valeur » : résultat à comparer au rapport', '"» Table | row | measure = value" line: result to compare with the report')),
     'capture program drop comparer', 'program define comparer', '  args tab ligne mesure valeur', '  display as text "» `tab\' | `ligne\' | `mesure\' = " as result %21.15g (`valeur\')', 'end', '',
     stC(L('1. Lecture des données : toutes les colonnes en texte, comme dans PaluAlerte', '1. Reading the data: every column as text, as in PaluAlerte')),
@@ -81,6 +81,7 @@ function ssHead(X) { const { rep, Dd, D, N, fr } = X, fn = Dd ? Dd.name : 'donne
 
 // Variable numérique (virgule ou point décimal, espaces retirés), comme nombre() du code R
 function ssNumVar(X, c, nm) { const n = X.v(c);
+  if (rcComputed(c)) { X.sps.push(`COMPUTE ${nm} = ${n}.`); X.do.push(`capture drop ${nm}`, `quietly generate double ${nm} = ${n}`); return; }  // variable recalculée plus haut (§ 3)
   X.sps.push(`COMPUTE ${nm} = $SYSMIS.`, `IF (${n} <> "") ${nm} = NUMBER(REPLACE(REPLACE(${n}, " ", ""), ",", ".", 1), F40).`, `VARIABLE LABELS ${nm} ${spQ(ssLab(acadLab(c)))}.`);
   X.do.push(`capture drop ${nm}`, `quietly generate double ${nm} = real(subinstr(subinstr(${n}, " ", "", .), ",", ".", 1))`, `label variable ${nm} ${stQ(ssLab(acadLab(c)))}`); }
 // Variable codée 1, 2, … dans l'ordre du rapport, avec ses libellés ; autre = code des modalités regroupées
@@ -153,9 +154,9 @@ function ssQuant(X, r, lig) { const c = r.c, nm = 'n_' + X.v(c).slice(0, 26), d 
     ssCmp(X, lig, L('IC bas médiane', 'median CI low'), `${nm}[\`k']`, mc.lo); ssCmp(X, lig, L('IC haut médiane', 'median CI high'), `${nm}[_N - \`k' + 1]`, mc.hi); }
   X.do.push('restore');
   // Shapiro-Wilk de Stata (swilk) : autre version de l'algorithme de Royston et autre traitement des ex aequo que R, SPSS et le rapport.
-  // Tolérance : W à 0,001 et p à 0,1 (p très sensible à W près de 0,5) si les valeurs se répètent peu (au moins une valeur distincte pour deux observations) et n ≥ 50 ;
+  // Tolérance : W à 0,001 et p à 0,1 (p très sensible à W près de 0,5) si les valeurs se répètent peu (aucun ex aequo : sur un indice de 240 valeurs dont 220 distinctes, R donne W = 0,9746 et swilk 0,9838 sur les mêmes valeurs) et n ≥ 50 ;
   // sinon W à 0,1 seulement (écarts observés jusqu'à 0,08), p non comparé.
-  if (sw) { const xs = c.raw.map(numv).filter(Number.isFinite), few = new Set(xs).size >= xs.length / 2 && xs.length >= 50;
+  if (sw) { const xs = c.raw.map(numv).filter(Number.isFinite), few = new Set(xs).size === xs.length && xs.length >= 50;
     X.do.push(stC(L('Shapiro-Wilk : swilk utilise une autre version de l\'algorithme de Royston et traite autrement les ex aequo que R, SPSS et le rapport ; W et p peuvent donc différer un peu, et nettement quand des valeurs se répètent (variable entière, échelle). Ce n\'est pas une erreur : la valeur de référence est celle du rapport, identique dans SPSS.', 'Shapiro-Wilk: swilk uses another version of Royston\'s algorithm and handles ties differently from R, SPSS and the report; W and p may therefore differ slightly, and clearly when values are repeated (integer variable, scale). This is not an error: the reference value is that of the report, identical in SPSS.')), `swilk ${nm}`);
     ssCmp(X, lig, 'W (swilk)', 'r(W)', sw.W, { tol: few ? 0.001 : 0.1 }); if (few) ssCmp(X, lig, L('p Shapiro-Wilk (swilk)', 'Shapiro-Wilk p (swilk)'), 'r(p)', sw.p, { tol: 0.1 }); }
   [['n', d.n], [L('moyenne', 'mean'), d.mean], [L('ET', 'SD'), d.sd], ['min', d.min], ['max', d.max], ['G1', d.skew], ['G2', d.kurt], ['Q1', d.q1], ['Q3', d.q3]].forEach(([m, v]) => ssSpss(X, lig, m, v));
@@ -172,7 +173,7 @@ function ssBivY(X, o) { const n = X.v(o.Y);
 function ssMwNoCC(a, b) { const n1 = a.length, n2 = b.length, N = n1 + n2, { r, ties } = ranks(a.concat(b)), R1 = r.slice(0, n1).reduce((s, v) => s + v, 0), U = R1 - n1 * (n1 + 1) / 2, mu = n1 * n2 / 2, s2 = n1 * n2 / 12 * ((N + 1) - ties / (N * (N - 1))), z = (U - mu) / Math.sqrt(s2);
   return { U, Umin: Math.min(U, n1 * n2 - U), z: Math.abs(z), p: 2 * (1 - normCdf(Math.abs(z))) }; }
 function ssBivTest(X, q, o) { const c = q.c, t = q.test || {}, lig = acadLab(c), bin = o.yType === 'bin', cat = q.kind === 'cat';
-  if (rcComputed(c) || c._mc) { X.sps.push(ssC(`${ssLab(lig)} : ${L('variable calculée par PaluAlerte ou option de choix multiple : traitée à l\'étape D4b ; voir analyse_complete.R', 'variable computed by PaluAlerte or multiple-choice option: handled in step D4b; see analyse_complete.R')}`)); X.do.push(stC(`${ssLab(lig)} : ${L('variable calculée par PaluAlerte ou option de choix multiple : traitée à l\'étape D4b ; voir analyse_complete.R', 'variable computed by PaluAlerte or multiple-choice option: handled in step D4b; see analyse_complete.R')}`)); return; }
+  if (c._mc) { X.sps.push(ssC(`${ssLab(lig)} : ${L('option de choix multiple : traitée à l\'étape D4b ; voir analyse_complete.R', 'multiple-choice option: handled in step D4b; see analyse_complete.R')}`)); X.do.push(stC(`${ssLab(lig)} : ${L('option de choix multiple : traitée à l\'étape D4b ; voir analyse_complete.R', 'multiple-choice option: handled in step D4b; see analyse_complete.R')}`)); return; }
   const xv = cat ? 'x_c' : 'x_n', y = bin ? SS_YB : SS_YN;
   if (cat) ssCode(X, c, xv, q.lv.map(l => ({ raw: [l], lab: bVal(c, l) })), null); else ssNumVar(X, c, xv);
   const rv = L('Valeurs du rapport', 'Report values') + ` (${ssLab(lig)}) : ${{ chi2: L('khi-deux', 'chi-square'), fisher: L('test exact de Fisher', 'Fisher exact test'), ffh: 'Fisher-Freeman-Halton', t: L('t de Welch', 'Welch t'), mw: 'Mann-Whitney', welchA: L('ANOVA de Welch', 'Welch ANOVA'), kw: 'Kruskal-Wallis', pearson: 'Pearson', spearman: 'Spearman' }[t.name] || t.name}${Number.isFinite(t.stat) ? ' = ' + ssNum(t.stat, 2) : ''}${Number.isFinite(t.df) ? ` (${L('ddl', 'df')} ${ssNum(t.df, t.df % 1 ? 2 : 0)}${Number.isFinite(t.df2) ? ' ; ' + ssNum(t.df2, 2) : ''})` : ''} ; p = ${ssNum(t.p, 4)}`;
@@ -225,7 +226,7 @@ function ssBivTest(X, q, o) { const c = q.c, t = q.test || {}, lig = acadLab(c),
 function ssBivSynth(X, r) { const o = r.o; ssBivY(X, o); r.B.res.filter(q => !q.skip && q.test).forEach(q => ssBivTest(X, q, o)); }
 // Point d'une variable : effectifs et pourcentages par modalité (Y binaire), ou description de chaque groupe (Y ou X quantitative)
 function ssBivDetail(X, r) { const q = r.R, o = r.o, c = q.c, bin = o.yType === 'bin';
-  if (rcComputed(c) || c._mc) return ssBivTest(X, q, o);
+  if (c._mc) return ssBivTest(X, q, o);
   if (q.kind === 'cat' && bin) { ssCode(X, c, 'x_c', q.lv.map(l => ({ raw: [l], lab: bVal(c, l) })), null);
     X.sps.push(ssC(L('Valeurs du rapport', 'Report values') + ' : ' + q.rows.map(w => `${ssLab(bVal(c, w.l))} ${w.ev}/${w.n} (${ssPct(w.p)} %)`).join(' ; ')), `CROSSTABS /TABLES=x_c BY ${SS_YB} /CELLS=COUNT ROW.`);
     spsWilson(X, `AGGREGATE /OUTFILE=ic_ /BREAK=x_c /k=SUM(${SS_YB}) /n=NU(${SS_YB}).`, ssWilsonTitle(X), 'x_c');
@@ -245,25 +246,109 @@ function ssBivDetail(X, r) { const q = r.R, o = r.o, c = q.c, bin = o.yType === 
   G.forEach(g => { X.do.push(`quietly summarize ${val} if ${grp} == ${g.code}, detail`);
     [['n', 'r(N)', g.d.n], [L('moyenne', 'mean'), 'r(mean)', g.d.mean], [L('ET', 'SD'), 'r(sd)', g.d.sd], [L('médiane', 'median'), 'r(p50)', g.d.median]].forEach(([m, e, v]) => { ssCmp(X, g.lab, m, e, v); ssSpss(X, g.lab, m, v); }); }); }
 
+/* ----- § 3 : variables calculées par PaluAlerte (scores d'échelle, score CAP et niveaux, indice composite et quintiles) -----
+   Recalculées dans les deux logiciels à partir des colonnes du fichier, avec leur définition en commentaire ; contrôle : n, moyenne,
+   écart-type, minimum, maximum et somme des valeurs pondérées par le numéro de ligne (vérifie que chaque ligne reçoit la bonne valeur). */
+// Valeurs utilisées par PaluAlerte pour une colonne : nombre lu dans le fichier, ou codage du texte (échelle de Likert, Oui/Non…)
+function ssValMap(c, vals) { const m = new Map(); let num = true;
+  c.raw.forEach((r, i) => { const s = String(r === undefined || r === null ? '' : r).trim(), v = vals[i]; if (!Number.isFinite(v)) return; if (numv(s) !== v) num = false; if (!m.has(s)) m.set(s, v); });
+  return num ? null : m; }
+function ssItem(X, c, vals, nm) { const m = ssValMap(c, vals), n = X.v(c);
+  if (!m) { const sv = X.sps.length; ssNumVar(X, c, nm); return; }
+  const pairs = [...m].sort((a, b) => a[1] - b[1]);
+  X.sps.push(ssC(`${ssLab(acadLab(c))} : ${pairs.map(([s, v]) => `${ssLab(s)} = ${v}`).join(', ')}`), `RECODE ${n} ${pairs.map(([s, v]) => `(${spQ(s)}=${v})`).join(' ')} (ELSE=SYSMIS) INTO ${nm}.`);
+  X.do.push(stC(`${ssLab(acadLab(c))} : ${pairs.map(([s, v]) => `${ssLab(s)} = ${v}`).join(', ')}`), `capture drop ${nm}`, `quietly generate double ${nm} = .`, ...pairs.map(([s, v]) => `quietly replace ${nm} = ${v} if ${n} == ${stQ(s)}`)); }
+// Contrôle d'une variable calculée (numérique ou texte)
+function ssDerivedCheck(X, c) { const n = X.v(c), lig = acadLab(c);
+  // valeurs telles que PaluAlerte les garde dans la colonne (indice : arrondi à 6 décimales)
+  if (c.type === 'num') { const v = c.raw.map(numv).map((x, i) => [x, i + 1]).filter(([x]) => Number.isFinite(x)), d = describe(v.map(([x]) => x)), chk = v.reduce((s, [x, i]) => s + i * x, 0);
+    X.sps.push(`COMPUTE chk_ = $CASENUM * ${n}.`, `DESCRIPTIVES VARIABLES=${n} chk_ /STATISTICS=MEAN STDDEV MIN MAX SUM.`, 'DELETE VARIABLES chk_.');
+    X.do.push(`quietly summarize ${n}`); [['n', 'r(N)', d.n], [L('moyenne', 'mean'), 'r(mean)', d.mean], [L('ET', 'SD'), 'r(sd)', d.sd], ['min', 'r(min)', d.min], ['max', 'r(max)', d.max]].forEach(([m, e, x]) => { ssCmp(X, lig, m, e, x); ssSpss(X, lig, m, x); });
+    X.do.push('capture drop _chk', `quietly generate double _chk = _n * ${n}`, 'quietly summarize _chk'); ssCmp(X, lig, L('somme ligne × valeur', 'sum row × value'), 'r(sum)', chk); ssSpss(X, lig, L('somme ligne × valeur', 'sum row × value'), chk); X.do.push('drop _chk'); }
+  else { const lv = c.levels || [...new Set(c.raw.filter(Boolean))]; X.sps.push(`FREQUENCIES VARIABLES=${n}.`); X.do.push(`tabulate ${n}`);
+    lv.forEach(l => { const k = c.raw.filter(r => r === l).length; X.do.push(`quietly count if ${n} == ${stQ(l)}`); ssCmp(X, l, 'n', 'r(N)', k); ssSpss(X, l, 'n', k); }); } }
+// Quantiles de type 7 (R, PaluAlerte) d'une variable, rangés dans des variables constantes q_1… (SPSS) ou des macros (Stata)
+function ssCuts(X, nm, probs, pre) {
+  X.sps.push('DATASET COPY qc_.', 'DATASET ACTIVATE qc_.', `SELECT IF NOT SYSMIS(${nm}).`, `SORT CASES BY ${nm}.`, 'COMPUTE i = $CASENUM.', 'AGGREGATE /OUTFILE=* MODE=ADDVARIABLES /n=N.', `SHIFT VALUES VARIABLE=${nm} RESULT=suiv LEAD=1.`);
+  probs.forEach((p, j) => X.sps.push(`COMPUTE #h = (n - 1) * ${p} + 1.`, `IF (i = TRUNC(#h)) b${j + 1}_ = ${nm} + (#h - i) * (#h > i) * SUM(suiv - ${nm}, 0).`));
+  X.sps.push('COMPUTE cle_ = 1.', 'DATASET DECLARE qb_.', `AGGREGATE /OUTFILE=qb_ /BREAK=cle_ ${probs.map((p, j) => `/${pre}${j + 1}=MAX(b${j + 1}_)`).join(' ')}.`, 'DATASET ACTIVATE donnees.', 'DATASET CLOSE qc_.', 'COMPUTE cle_ = 1.', 'MATCH FILES /FILE=* /TABLE=qb_ /BY cle_.', 'DATASET NAME donnees.', 'DATASET CLOSE qb_.', 'EXECUTE.', 'DELETE VARIABLES cle_.');
+  X.do.push('preserve', `quietly keep if !missing(${nm})`, `sort ${nm}`);
+  probs.forEach((p, j) => X.do.push(`local h = (_N - 1) * ${p} + 1`, "local b = floor(`h')", `local ${pre}${j + 1} = ${nm}[\`b'] + (\`h' - \`b') * (${nm}[min(\`b' + 1, _N)] - ${nm}[\`b'])`));
+  X.do.push('restore'); }
+function ssDerived(X) { const D = X.D, cols = (D.cols || []).filter(rcComputed); if (!cols.length) return;
+  const hd = L('3. Variables calculées par PaluAlerte, recalculées ici à partir des colonnes du fichier (définition en commentaire)', '3. Variables computed by PaluAlerte, recomputed here from the file columns (definition in comments)');
+  const done = new Set(), tag0 = X.tag; X.tag = L('Variables calculées', 'Computed variables');
+  X.sps.push(ssC(`---- ${X.tag} ----`), ssC(hd)); X.do.push(stC(`---- ${X.tag} ----`), stC(hd));
+  (D.scales || []).forEach((e, s) => { if (e.idx) return; const C = e.cols, k = C.length, rev = C.map(c => e.rev.includes(c.name)), it = j => `it${s + 1}_${j + 1}`;
+    if (e.cap) { const V = C.map(capItem), th = e.cap.thr, labs = e.cap.labs, sc = D.cols.find(c => c.key === e.key), lv = D.cols.find(c => c.key === e.lk);
+      const def = L(`Score CAP « ${ssLab(e.nom)} » : items notés 1 (bonne réponse) ou 0${rev.some(Boolean) ? ', items inversés notés 1 - x' : ''} ; score = 100 × somme / ${k} si les ${k} items sont renseignés ; niveaux : < ${th[0]} %, ${th[0]} à < ${th[1]} %, ≥ ${th[1]} %`, `KAP score "${ssLab(e.nom)}": items scored 1 (correct) or 0${rev.some(Boolean) ? ', reversed items scored 1 - x' : ''}; score = 100 × sum / ${k} if all ${k} items are answered; levels: < ${th[0]}%, ${th[0]} to < ${th[1]}%, ≥ ${th[1]}%`);
+      X.sps.push(ssC(def)); X.do.push(stC(def)); C.forEach((c, j) => { ssItem(X, c, V[j], it(j)); if (rev[j]) { X.sps.push(`COMPUTE ${it(j)} = 1 - ${it(j)}.`); X.do.push(`quietly replace ${it(j)} = 1 - ${it(j)}`); } });
+      const L1 = C.map((_, j) => it(j)), n = X.v(sc), nl = lv && X.v(lv);
+      X.sps.push(`COMPUTE ${n} = $SYSMIS.`, `IF (NMISS(${L1.join(', ')}) = 0) ${n} = 100 * SUM(${L1.join(', ')}) / ${k}.`, `VARIABLE LABELS ${n} ${spQ(ssLab(e.nom))}.`);
+      X.do.push(`capture drop ${n}`, `quietly egen _nv = rownonmiss(${L1.join(' ')})`, `quietly egen double ${n} = rowtotal(${L1.join(' ')})`, `quietly replace ${n} = cond(_nv == ${k}, 100 * ${n} / ${k}, .)`, 'drop _nv', `label variable ${n} ${stQ(ssLab(e.nom))}`);
+      if (nl) { X.sps.push(`STRING ${nl} (A120).`, `IF (NOT SYSMIS(${n}) & ${n} < ${th[0]} - 1E-9) ${nl} = ${spQ(labs[0])}.`, `IF (NOT SYSMIS(${n}) & ${n} >= ${th[0]} - 1E-9 & ${n} < ${th[1]} - 1E-9) ${nl} = ${spQ(labs[1])}.`, `IF (NOT SYSMIS(${n}) & ${n} >= ${th[1]} - 1E-9) ${nl} = ${spQ(labs[2])}.`);
+        X.do.push(`capture drop ${nl}`, `quietly generate strL ${nl} = ""`, `quietly replace ${nl} = ${stQ(labs[0])} if !missing(${n}) & ${n} < ${th[0]} - 1e-9`, `quietly replace ${nl} = ${stQ(labs[1])} if !missing(${n}) & ${n} >= ${th[0]} - 1e-9 & ${n} < ${th[1]} - 1e-9`, `quietly replace ${nl} = ${stQ(labs[2])} if !missing(${n}) & ${n} >= ${th[1]} - 1e-9`); }
+      if (sc) { ssDerivedCheck(X, sc); done.add(sc.key); } if (lv) { ssDerivedCheck(X, lv); done.add(lv.key); } return; }
+    // Score d'échelle : moyenne des items, items inversés min + max - x, au moins la moitié des items renseignés
+    const sc = D.cols.find(c => c.key === e.key); if (!sc) return; const m = Math.ceil(k / 2), L1 = C.map((_, j) => it(j)), n = X.v(sc);
+    const def = L(`Score d'échelle « ${ssLab(e.nom)} » : moyenne des ${k} items${rev.some(Boolean) ? ` ; items inversés (${C.filter((_, j) => rev[j]).map(c => ssLab(acadLab(c))).join(', ')}) : minimum + maximum observés - x` : ''} ; calculé si au moins ${m} items sont renseignés`, `Scale score "${ssLab(e.nom)}": mean of the ${k} items${rev.some(Boolean) ? `; reversed items (${C.filter((_, j) => rev[j]).map(c => ssLab(acadLab(c))).join(', ')}): observed minimum + maximum - x` : ''}; computed if at least ${m} items are answered`);
+    X.sps.push(ssC(def)); X.do.push(stC(def));
+    C.forEach((c, j) => { ssItem(X, c, c.v, it(j)); if (rev[j]) { X.sps.push(`AGGREGATE /OUTFILE=* MODE=ADDVARIABLES /mn_=MIN(${it(j)}) /mx_=MAX(${it(j)}).`, `COMPUTE ${it(j)} = mn_ + mx_ - ${it(j)}.`, 'EXECUTE.', 'DELETE VARIABLES mn_ mx_.'); X.do.push(`quietly summarize ${it(j)}, meanonly`, `quietly replace ${it(j)} = r(min) + r(max) - ${it(j)}`); } });
+    X.sps.push(`COMPUTE ${n} = MEAN.${m}(${L1.join(', ')}).`, `VARIABLE LABELS ${n} ${spQ(ssLab(e.nom))}.`);
+    X.do.push(`capture drop ${n}`, `quietly egen _nv = rownonmiss(${L1.join(' ')})`, `quietly egen double ${n} = rowmean(${L1.join(' ')})`, `quietly replace ${n} = . if _nv < ${m}`, 'drop _nv', `label variable ${n} ${stQ(ssLab(e.nom))}`);
+    ssDerivedCheck(X, sc); done.add(sc.key); });
+  // Indice composite : composantes standardisées (écart-type à n - 1) sur les observations complètes ; moyenne des z, ou premier axe de l'ACP
+  const infos = []; cols.forEach(c => { if (c.idxInfo && !infos.includes(c.idxInfo)) infos.push(c.idxInfo); });
+  infos.forEach((I, s) => { const C = I.keys.map(k => D.cols.find(c => c.key === k)), k = C.length, x = j => `ix${s + 1}_${j + 1}`, z = j => `iz${s + 1}_${j + 1}`, acp = I.res.method === 'acp';
+    const ic = D.cols.find(c => c.key === I.key), qc = I.qKey && D.cols.find(c => c.key === I.qKey), n = X.v(ic), XL = C.map((_, j) => x(j)), ZL = C.map((_, j) => z(j));
+    const def = L(`Indice composite « ${ssLab(I.nom)} » (${acp ? 'premier axe d\'une analyse en composantes principales' : 'moyenne des scores centrés réduits'}) : ${k} composantes (${C.map((c, j) => ssLab(acadLab(c)) + (I.rev[j] ? ' inversée' : '')).join(', ')}), observations complètes seulement ; composante inversée : minimum + maximum - x ; z = (x - moyenne) / écart-type (n - 1)${acp ? ' ; indice = somme des z pondérés par le premier vecteur propre de la matrice de corrélation, de signe choisi pour que la majorité des poids soient positifs' : ' ; indice = moyenne des z'} ; valeur gardée arrondie à 6 décimales, comme dans PaluAlerte${qc ? ' ; quintiles : bornes = quantiles de type 7 à 20, 40, 60 et 80 % de l\'indice non arrondi, intervalles fermés à droite' : ''}`,
+      `Composite index "${ssLab(I.nom)}" (${acp ? 'first axis of a principal component analysis' : 'mean of standardised scores'}): ${k} components (${C.map((c, j) => ssLab(acadLab(c)) + (I.rev[j] ? ' reversed' : '')).join(', ')}), complete observations only; reversed component: minimum + maximum - x; z = (x - mean) / standard deviation (n - 1)${acp ? '; index = sum of z weighted by the first eigenvector of the correlation matrix, signed so that most weights are positive' : '; index = mean of z'}; value kept rounded to 6 decimals, as in PaluAlerte${qc ? '; quintiles: cut-offs = type 7 quantiles at 20, 40, 60 and 80% of the unrounded index, right-closed intervals' : ''}`);
+    X.sps.push(ssC(def)); X.do.push(stC(def)); C.forEach((c, j) => ssItem(X, c, idxValues(c), x(j)));
+    X.sps.push(`DO IF NMISS(${XL.join(', ')}) > 0.`, ...XL.map(v => `COMPUTE ${v} = $SYSMIS.`), 'END IF.');
+    X.do.push(`quietly generate byte _ok = !missing(${XL.join(', ')})`, ...XL.map(v => `quietly replace ${v} = . if !_ok`));
+    C.forEach((c, j) => { if (I.rev[j]) { X.sps.push(`AGGREGATE /OUTFILE=* MODE=ADDVARIABLES /mn_=MIN(${x(j)}) /mx_=MAX(${x(j)}).`, `COMPUTE ${x(j)} = mn_ + mx_ - ${x(j)}.`, 'EXECUTE.', 'DELETE VARIABLES mn_ mx_.'); X.do.push(`quietly summarize ${x(j)}, meanonly`, `quietly replace ${x(j)} = r(min) + r(max) - ${x(j)}`); } });
+    X.sps.push(`AGGREGATE /OUTFILE=* MODE=ADDVARIABLES ${C.map((_, j) => `/m${j + 1}_=MEAN(${x(j)}) /s${j + 1}_=SD(${x(j)})`).join(' ')}.`, ...C.map((_, j) => `COMPUTE ${z(j)} = (${x(j)} - m${j + 1}_) / s${j + 1}_.`), 'EXECUTE.', `DELETE VARIABLES ${C.map((_, j) => `m${j + 1}_ s${j + 1}_`).join(' ')}.`);
+    X.do.push(...C.map((_, j) => `quietly egen double ${z(j)} = std(${x(j)})`));
+    const full = `${n}_c`.slice(0, 32);
+    if (!acp) { X.sps.push(`COMPUTE ${full} = (${ZL.join(' + ')}) / ${k}.`); X.do.push(`quietly generate double ${full} = (${ZL.join(' + ')}) / ${k}`); }
+    else { X.sps.push(ssC(L('Premier vecteur propre de la matrice de corrélation (procédure MATRIX), signe fixé comme dans PaluAlerte', 'First eigenvector of the correlation matrix (MATRIX procedure), sign fixed as in PaluAlerte')), 'MATRIX.', `GET Z /VARIABLES=${ZL.join(' ')} /MISSING=OMIT.`, 'COMPUTE R = T(Z) * Z / (NROW(Z) - 1).', 'CALL EIGEN(R, V, ev).', 'COMPUTE w = V(:, 1).',
+        'COMPUTE neg = CSUM(w < 0).', 'COMPUTE pos = CSUM(w > 0).', 'DO IF (neg > pos OR (neg = pos AND CSUM(w) < 0)).', 'COMPUTE w = -w.', 'END IF.', `PRINT T(w) /TITLE=${spQ(L('Poids de l\'indice (premier vecteur propre)', 'Index weights (first eigenvector)'))} /FORMAT=F12.6.`, `SAVE T(w) /OUTFILE=* /VARIABLES=${C.map((_, j) => `w${j + 1}_`).join(' ')}.`, 'END MATRIX.',
+        'DATASET NAME mx_.', 'COMPUTE cle_ = 1.', 'EXECUTE.', 'DATASET ACTIVATE donnees.', 'COMPUTE cle_ = 1.', 'MATCH FILES /FILE=* /TABLE=mx_ /BY cle_.', 'DATASET NAME donnees.', 'DATASET CLOSE mx_.',
+        `DESCRIPTIVES VARIABLES=${C.map((_, j) => `w${j + 1}_`).join(' ')} /STATISTICS=MIN.`, `COMPUTE ${full} = ${C.map((_, j) => `w${j + 1}_ * ${z(j)}`).join(' + ')}.`, 'EXECUTE.', `DELETE VARIABLES cle_ ${C.map((_, j) => `w${j + 1}_`).join(' ')}.`);
+      X.do.push(stC(L('Premier vecteur propre de la matrice de corrélation (pca), signe fixé comme dans PaluAlerte', 'First eigenvector of the correlation matrix (pca), sign fixed as in PaluAlerte')), `pca ${ZL.join(' ')} if _ok`, 'matrix V = e(L)', 'local neg = 0', 'local pos = 0', 'local som = 0',
+        `forvalues j = 1/${k} {`, "  local w`j' = V[`j', 1]", "  local neg = `neg' + (`w`j'' < 0)", "  local pos = `pos' + (`w`j'' > 0)", "  local som = `som' + `w`j''", '}', "local sg = cond(`neg' > `pos' | (`neg' == `pos' & `som' < 0), -1, 1)",
+        `quietly generate double ${full} = \`sg' * (${C.map((_, j) => `\`w${j + 1}' * ${z(j)}`).join(' + ')})`);
+      I.res.w.forEach((w, j) => { X.do.push(`comparer ${stA(X.tag)} ${stA(I.nom)} ${stA(L('poids ', 'weight ') + (j + 1))} "\`sg' * \`w${j + 1}'"`); X.exp.push({ tag: X.tag, lig: ssLab(I.nom), mes: L('poids ', 'weight ') + (j + 1), v: w, tol: 1e-8 }); ssSpss(X, I.nom, L('poids ', 'weight ') + (j + 1), w, { tol: 1e-6 }); }); }
+    X.sps.push(`COMPUTE ${n} = RND(${full}, 0.000001).`, `VARIABLE LABELS ${n} ${spQ(ssLab(I.nom))}.`);
+    X.do.push(`capture drop ${n}`, `quietly generate double ${n} = round(${full}, 1e-6)`, `label variable ${n} ${stQ(ssLab(I.nom))}`);
+    ssDerivedCheck(X, ic); done.add(ic.key);
+    if (qc) { const q = X.v(qc); ssCuts(X, full, [0.2, 0.4, 0.6, 0.8], 'qb');
+      X.sps.push(`STRING ${q} (A2).`, `IF (NOT SYSMIS(${full})) ${q} = CONCAT("Q", LTRIM(STRING(1 + (${full} > qb1) + (${full} > qb2) + (${full} > qb3) + (${full} > qb4), F1.0))).`, 'EXECUTE.', 'DELETE VARIABLES qb1 qb2 qb3 qb4.');
+      X.do.push(`capture drop ${q}`, `quietly generate str2 ${q} = "Q" + string(1 + (${full} > \`qb1') + (${full} > \`qb2') + (${full} > \`qb3') + (${full} > \`qb4')) if !missing(${full})`);
+      ssDerivedCheck(X, qc); done.add(qc.key); }
+    X.sps.push('EXECUTE.', `DELETE VARIABLES ${full}.`); X.do.push(`drop _ok ${full}`); });
+  cols.filter(c => !done.has(c.key)).forEach(c => { const s = L(`${ssLab(acadLab(c))} : variable calculée par PaluAlerte non recalculée ici ; voir analyse_complete.R`, `${ssLab(acadLab(c))}: variable computed by PaluAlerte not recomputed here; see analyse_complete.R`); X.sps.push(ssC(s)); X.do.push(stC(s)); X.exp.push({ tag: X.tag, lig: ssLab(acadLab(c)), mes: 'absente', v: NaN, manque: true }); });
+  X.sps.push('EXECUTE.', ''); X.do.push(''); X.tag = tag0; }
+
 /* ----- Assemblage ----- */
 const SS_LATER = { model: 'D4b', ord: 'D4b', mh: 'D4b', pair: 'D4b', scale: 'D4b' };
-function ssBuild(rep) { const X = ssCtx(rep); ssHead(X);
+function ssBuild(rep) { const X = ssCtx(rep); ssHead(X); ssDerived(X);
   rcCollect(rep).forEach(p => { const r = p.pt.r, ref = [p.nums.T, p.nums.F].filter(Boolean).join(L(' et ', ' and '));
     X.tag = p.nums.T || p.nums.F || `${p.num || ''} ${rTxt(p.h)}`.trim();
     const h = `---- ${p.num ? p.num + ' ' : ''}${ssLab(p.h)}${ref ? ` (${ref})` : ''} ----`; X.sps.push(ssC(h)); X.do.push(stC(h));
     const later = (k, why) => { const s = L(`Point traité à l'étape ${k}${why ? ' (' + why + ')' : ''} : voir analyse_complete.R`, `Point handled in step ${k}${why ? ' (' + why + ')' : ''}: see analyse_complete.R`); X.sps.push(ssC(s)); X.do.push(stC(s)); };
     try { if (!r) { const s = L('Contrôle des données : décisions de l\'audit appliquées à la lecture des données (début du fichier)', 'Data check: audit decisions applied when reading the data (start of the file)'); X.sps.push(ssC(s)); X.do.push(stC(s)); }
       else if ((r.S && r.k === 'qual') || (r.o && r.o.S)) later('D4c', L('enquête pondérée', 'weighted survey'));
-      else if (r.k === 'qual') { if (rcComputed(r.c)) later('D4b', L('score calculé', 'computed score')); else ssQual(X, r); }
+      else if (r.k === 'qual') ssQual(X, r);
       else if (r.k === 'multi') ssMulti(X, r);
-      else if (r.k === 'quant') { if (rcComputed(r.c)) later('D4b', L('score calculé', 'computed score')); else if (p.pt.table) ssQuant(X, r, r.name); else { const s = L('Statistiques dans le tableau descriptif de synthèse', 'Statistics in the summary descriptive table'); X.sps.push(ssC(s)); X.do.push(stC(s)); } }
-      else if (r.k === 'quantSynth') r.items.forEach(it => { if (!rcComputed(it.c)) ssQuant(X, it, it.name); });
+      else if (r.k === 'quant') { if (p.pt.table) ssQuant(X, r, r.name); else { const s = L('Statistiques dans le tableau descriptif de synthèse', 'Statistics in the summary descriptive table'); X.sps.push(ssC(s)); X.do.push(stC(s)); } }
+      else if (r.k === 'quantSynth') r.items.forEach(it => ssQuant(X, it, it.name));
       else if (r.k === 'bivSynth') ssBivSynth(X, r);
       else if (r.k === 'biv') ssBivDetail(X, r);
       else later(SS_LATER[r.k] || 'D4b'); }
     catch (e) { console.warn('SPSS/Stata', e); const s = L('Point non traduit (erreur) : voir analyse_complete.R', 'Point not translated (error): see analyse_complete.R'); X.sps.push(ssC(s)); X.do.push(stC(s)); }
     X.sps.push(''); X.do.push(''); });
-  X.sps.push('RESTORE.'); X.do.push('set linesize `_largeur\'');
+  X.sps.push('RESTORE.'); X.do.push('set linesize `_largeur\'', 'set varabbrev `_abrev\'');
   return { sps: '\ufeff' + X.sps.join('\n') + '\n', do: X.do.join('\n') + '\n', exp: X.exp }; }
 // Fichiers du paquet : même nom de fichier de données que le script R du paquet
 function ssFiles(rep) { const pk = typeof rcPackData === 'function' ? rcPackData(rep) : null; rep._rcOv = pk ? pk.ov : null; try { return ssBuild(rep); } finally { rep._rcOv = null; } }

@@ -13,7 +13,7 @@ const proc = spawn(CHROME, ['--headless=new', '--disable-gpu', '--no-first-run',
 
 // Enquête (onglet Analyse et rapport) : fichier, variable dépendante, variables explicatives (toutes), réglages
 const SURVEY = (file, csv, y, ylev, opt = {}) => `(async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); localStorage.removeItem('palu_acad'); localStorage.setItem('palu_frame', JSON.stringify({ type: '${opt.nat || 'these'}' }));
-  ACAD.rcode = '1'; ${opt.pr ? 'ACAD.mdl = { pr: true };' : ''} ${opt.mh ? `ACAD.mh = ${JSON.stringify(opt.mh)};` : ''} ${opt.pairs ? `ACAD.pairs = ${JSON.stringify(opt.pairs)};` : ''} applyLang('${opt.lang || 'fr'}'); await wait(300); goTab('vAnalyse'); loadDataset(${JSON.stringify(csv)}, '${file}', 'file'); await wait(300);
+  ACAD.rcode = '1'; ${opt.pr ? 'ACAD.mdl = { pr: true };' : ''} ${opt.mh ? `ACAD.mh = ${JSON.stringify(opt.mh)};` : ''} ${opt.pairs ? `ACAD.pairs = ${JSON.stringify(opt.pairs)};` : ''} applyLang('${opt.lang || 'fr'}'); await wait(300); goTab('vAnalyse'); loadDataset(${JSON.stringify(csv)}, '${file}', 'file'); await wait(300); ${opt.idx ? `ACAD.idx = ${JSON.stringify(opt.idx)}; idxApplyAll(); await wait(200);` : ''}
   const kOf = n => (DS.cols.find(c => c.name === n) || {}).key; $('xDesign').value = 'enquete'; $('xDesign').onchange(); $('xY').value = kOf('${y}'); $('xY').onchange(); ${ylev ? `$('xYlev').value = '${ylev}';` : ''}
   document.querySelectorAll('.xX').forEach(b => { if (!b.disabled) b.checked = ${opt.xs ? JSON.stringify(opt.xs) + '.map(kOf).includes(b.value)' : 'true'}; });
   ${opt.w ? `$('xW').value = kOf('${opt.w}'); $('xCl').value = kOf('${opt.cl}'); $('xSt').value = kOf('${opt.st}');` : ''}
@@ -49,6 +49,16 @@ const CASES = [
   { nom: 'petits_effectifs_fr', file: 'donnees_petits_effectifs_fictives.csv', js: SURVEY('donnees_petits_effectifs_fictives.csv', F('donnees_petits_effectifs_fictives.csv'), 'guerison', 'Oui', { nat: 'article', both: true }) },
   { nom: 'enquete_ponderee_fr', file: 'donnees_enquete.csv', js: SURVEY('donnees_enquete.csv', F('donnees_enquete.csv'), 'y', '1', { xs: ['g', 'x'], w: 'w', cl: 'cl', st: 'st', both: true }) },
   // Projet guidé : exemple « éducation » (échelle de plusieurs items, alpha de Cronbach)
+  // Étape D4b : variables calculées par PaluAlerte, recalculées dans SPSS et Stata (indice composite ACP avec quintiles, indice z)
+  { nom: 'indice_composite_fr', file: 'donnees_cesarienne_fictives.csv', js: SURVEY('donnees_cesarienne_fictives.csv', F('donnees_cesarienne_fictives.csv'), 'indication_documentee', 'Oui', { nat: 'memoire', xs: ['indice_obstetrical', 'indice_obstetrical_quintile', 'indice_z', 'age'],
+    // clés des variables : noms sans accents ni séparateurs (norm), comme dans PaluAlerte
+    idx: [{ nom: 'indice_obstetrical', vars: ['age', 'parite', 'dureesejourj', 'poidsnaissanceg'], rev: ['parite'], method: 'acp', quint: true }, { nom: 'indice_z', vars: ['age', 'parite', 'dureesejourj'], rev: ['dureesejourj'], method: 'z', quint: false }] }) },
+  // Projet guidé : score d'échelle (item inversé), score CAP et niveaux, indice composite ACP avec quintiles
+  { nom: 'projet_cap_fr', file: 'donnees_education_cap_fictives.csv', js: `(async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); localStorage.removeItem('palu_acad'); ACAD.rcode = '1'; applyLang('fr'); await wait(300); goTab('vProjet'); await wait(500);
+      $('pjEx2').click(); await wait(800); PRJ.meta.echelles = [{ nom: 'score_metacompetences', items: ['meta1', 'meta2', 'meta3', 'meta4', 'meta5', 'meta6'], inverses: ['meta4'] }, { nom: 'score_cap', items: ['cap1', 'cap2', 'cap3', 'cap4', 'cap5'], methode: 'cap' },
+        { nom: 'indice_meta', items: ['meta1', 'meta2', 'meta3', 'meta4', 'meta5', 'meta6'], inverses: ['meta4'], methode: 'acp', quintiles: true }];
+      PRJ.data = applyScales(prjParseData(${JSON.stringify(F('donnees_education_cap_fictives.csv'))}, 'donnees_education_cap_fictives.csv'), PRJ.meta.echelles);
+      $('pjRun').click(); await wait(4000); window.__REP = PRJ.rep; })()` },
   { complet: true, nom: 'projet_education_fr', file: null, js: `(async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); localStorage.removeItem('palu_acad'); ACAD.rcode = '1'; applyLang('fr'); await wait(300); goTab('vProjet'); await wait(500);
       $('pjEx2').click(); await wait(800);
       // Plan d'analyse exporté (téléchargement neutralisé) : le paquet ZIP doit le refaire avec sa date d'origine

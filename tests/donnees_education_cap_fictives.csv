@@ -1,0 +1,241 @@
+id;sexe;filiere;niveau;usage_ia;meta1;meta2;meta3;meta4;meta5;meta6;heures_etude;moyenne_s1;reussite;cap1;cap2;cap3;cap4;cap5
+1;F;Lettres;L3;Toujours;Pas d'accord;Pas d'accord;Pas du tout d'accord;D'accord;Pas d'accord;Pas du tout d'accord;16.6;7.09;Oui;Oui;Non;Non;Oui;Oui
+2;M;Droit;L1;Toujours;Ni d'accord ni pas d'accord;D'accord;Ni d'accord ni pas d'accord;Pas d'accord;Tout à fait d'accord;D'accord;7.3;13.72;Oui;Oui;Non;Non;Non;Non
+3;M;Lettres;M2;Souvent;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Pas du tout d'accord;Ni d'accord ni pas d'accord;Tout à fait d'accord;27.1;13.53;Oui;Oui;Oui;Oui;Oui;Oui
+4;M;Médecine;M2;Parfois;D'accord;Ni d'accord ni pas d'accord;Tout à fait d'accord;Pas d'accord;D'accord;Ni d'accord ni pas d'accord;20.7;7.42;Non;Oui;Oui;Oui;Oui;Oui
+5;M;Lettres;M2;Parfois;Ni d'accord ni pas d'accord;Tout à fait d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Pas du tout d'accord;D'accord;25.0;10.41;Non;Oui;Oui;Non;Oui;Non
+6;M;Droit;M2;Souvent;Ni d'accord ni pas d'accord;D'accord;Ni d'accord ni pas d'accord;D'accord;D'accord;Pas du tout d'accord;23.0;5.62;Non;Oui;Non;Oui;Oui;Oui
+7;M;Médecine;M1;Souvent;D'accord;Pas du tout d'accord;Pas du tout d'accord;Pas d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;19.1;7.95;Non;Oui;Oui;Non;Oui;Non
+8;F;Médecine;M1;Parfois;Pas du tout d'accord;Pas d'accord;Pas d'accord;Tout à fait d'accord;Pas d'accord;Pas du tout d'accord;13.2;10.43;Non;Non;Non;Non;Oui;Oui
+9;F;Sciences;L2;Parfois;Ni d'accord ni pas d'accord;Pas du tout d'accord;Pas d'accord;Tout à fait d'accord;Pas du tout d'accord;Ni d'accord ni pas d'accord;15.2;4.22;Non;Non;Non;Oui;Oui;Non
+10;F;Sciences;M2;Souvent;Pas d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Pas d'accord;D'accord;D'accord;21.1;7.91;Non;Oui;Oui;Oui;Non;Oui
+11;F;Sciences;M2;Parfois;Tout à fait d'accord;Tout à fait d'accord;Tout à fait d'accord;Pas d'accord;Tout à fait d'accord;D'accord;24.5;12.23;Non;Oui;Non;Oui;Non;Non
+12;M;Lettres;M1;Rarement;Pas d'accord;Ni d'accord ni pas d'accord;Pas du tout d'accord;D'accord;Pas du tout d'accord;Pas du tout d'accord;21.7;10.37;Oui;Oui;Non;Oui;Oui;Oui
+13;F;Lettres;M2;Rarement;D'accord;D'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Pas d'accord;Ni d'accord ni pas d'accord;10.0;10.05;Oui;Non;Non;Non;Oui;Oui
+14;M;Médecine;L3;Rarement;Pas d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;D'accord;Pas d'accord;15.4;12.0;Oui;Oui;Oui;Oui;Non;Oui
+15;F;Droit;L1;Souvent;Tout à fait d'accord;Tout à fait d'accord;D'accord;Pas du tout d'accord;Tout à fait d'accord;Tout à fait d'accord;15.6;11.47;Oui;Non;Non;Non;Oui;Oui
+16;M;Sciences;L1;Parfois;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Pas d'accord;Pas d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;14.4;10.12;Non;Non;Non;Non;Non;Non
+17;M;Sciences;L1;Souvent;Tout à fait d'accord;Tout à fait d'accord;Tout à fait d'accord;Pas du tout d'accord;D'accord;Tout à fait d'accord;12.7;9.72;Oui;Oui;Oui;Oui;Oui;Non
+18;F;Lettres;L3;Toujours;Tout à fait d'accord;D'accord;D'accord;Pas du tout d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;20.0;11.83;Non;Oui;Non;Non;Oui;Non
+19;M;Médecine;L1;Toujours;Ni d'accord ni pas d'accord;Pas d'accord;Ni d'accord ni pas d'accord;D'accord;Pas d'accord;Pas d'accord;18.1;10.77;Oui;Oui;Oui;Non;Oui;Non
+20;M;Lettres;L3;Parfois;D'accord;Tout à fait d'accord;D'accord;Pas d'accord;Tout à fait d'accord;Tout à fait d'accord;17.5;12.47;Oui;Non;Non;Oui;Oui;Non
+21;M;Droit;L1;Parfois;Pas d'accord;Ni d'accord ni pas d'accord;Pas d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;7.1;5.87;Non;Non;Oui;Oui;Non;Oui
+22;F;Droit;L2;Souvent;Ni d'accord ni pas d'accord;D'accord;Ni d'accord ni pas d'accord;Pas du tout d'accord;Pas d'accord;Ni d'accord ni pas d'accord;8.5;9.72;Non;Non;Oui;Non;Non;Non
+23;M;Droit;L3;Toujours;D'accord;D'accord;Tout à fait d'accord;Pas du tout d'accord;D'accord;D'accord;15.8;7.11;Non;Oui;Oui;Non;Non;Oui
+24;M;Sciences;M2;Souvent;Ni d'accord ni pas d'accord;Tout à fait d'accord;Ni d'accord ni pas d'accord;Pas d'accord;D'accord;Ni d'accord ni pas d'accord;22.1;13.89;Oui;Non;Non;Oui;Oui;Non
+25;M;Droit;M2;Souvent;Ni d'accord ni pas d'accord;Pas d'accord;Pas d'accord;Tout à fait d'accord;Pas d'accord;Pas du tout d'accord;22.8;9.74;Non;Oui;Oui;Oui;Non;Non
+26;M;Lettres;M1;Jamais;Pas d'accord;Pas du tout d'accord;Pas d'accord;D'accord;Pas d'accord;Pas d'accord;14.7;9.01;Non;Non;Non;Oui;Oui;Oui
+27;M;Sciences;L2;Souvent;Tout à fait d'accord;Tout à fait d'accord;Tout à fait d'accord;Pas d'accord;Tout à fait d'accord;Ni d'accord ni pas d'accord;17.5;10.93;Non;Oui;Non;Non;Oui;Oui
+28;F;Sciences;M2;Toujours;Tout à fait d'accord;Tout à fait d'accord;Ni d'accord ni pas d'accord;Pas du tout d'accord;Tout à fait d'accord;Tout à fait d'accord;17.3;13.33;Oui;Non;Non;Non;Non;Oui
+29;F;Sciences;L2;Toujours;Tout à fait d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Pas d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;15.7;10.3;Non;Oui;Oui;Non;Oui;Oui
+30;M;Médecine;M2;Toujours;Tout à fait d'accord;Tout à fait d'accord;D'accord;Pas du tout d'accord;Tout à fait d'accord;Tout à fait d'accord;16.4;12.19;Non;Oui;Non;Oui;Oui;Non
+31;M;Médecine;M1;Toujours;Tout à fait d'accord;Tout à fait d'accord;D'accord;Pas du tout d'accord;D'accord;Tout à fait d'accord;16.3;13.0;Oui;Oui;Non;Oui;Non;Non
+32;M;Sciences;M1;Souvent;D'accord;Tout à fait d'accord;D'accord;Pas du tout d'accord;D'accord;Tout à fait d'accord;22.3;14.67;Oui;Oui;Non;Non;Non;Non
+33;F;Médecine;M1;Parfois;Pas d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;D'accord;Pas d'accord;Pas d'accord;21.7;7.12;Non;Oui;Oui;Oui;Oui;Oui
+34;M;Droit;L1;Souvent;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Pas d'accord;Pas d'accord;D'accord;3.7;11.33;Oui;Oui;Oui;Oui;Non;Oui
+35;M;Sciences;L1;Parfois;Tout à fait d'accord;Ni d'accord ni pas d'accord;D'accord;Pas d'accord;D'accord;D'accord;13.4;5.08;Non;Oui;Non;Non;Non;Non
+36;F;Médecine;L2;Souvent;Pas d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Tout à fait d'accord;Ni d'accord ni pas d'accord;18.9;11.7;Oui;Non;Oui;Oui;Oui;Non
+37;M;Médecine;L3;Parfois;D'accord;Tout à fait d'accord;D'accord;Pas d'accord;D'accord;D'accord;17.1;10.16;Non;Non;Non;Oui;Non;Non
+38;M;Droit;M2;Souvent;Tout à fait d'accord;Ni d'accord ni pas d'accord;D'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Tout à fait d'accord;27.1;6.34;Non;Oui;Non;Non;Non;Oui
+39;M;Droit;M1;Parfois;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Tout à fait d'accord;D'accord;Pas d'accord;10.1;9.46;Non;Non;Non;Non;Non;Non
+40;M;Sciences;L1;Souvent;Tout à fait d'accord;D'accord;Tout à fait d'accord;Pas du tout d'accord;Tout à fait d'accord;Ni d'accord ni pas d'accord;15.9;14.21;Non;Oui;Non;Oui;Non;Non
+41;F;Médecine;M2;Toujours;Tout à fait d'accord;Tout à fait d'accord;Tout à fait d'accord;Pas du tout d'accord;Tout à fait d'accord;D'accord;19.5;11.76;Non;Oui;Oui;Oui;Oui;Non
+42;M;Sciences;L2;Toujours;D'accord;D'accord;Ni d'accord ni pas d'accord;D'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;7.7;7.25;Non;Non;Oui;Oui;Oui;Non
+43;F;Droit;M2;Rarement;Ni d'accord ni pas d'accord;D'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;14.6;8.87;Non;Non;Oui;Oui;Oui;Non
+44;F;Lettres;L2;Souvent;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;D'accord;Pas d'accord;Pas d'accord;10.6;12.06;Non;Oui;Non;Non;Non;Oui
+45;F;Médecine;L3;Toujours;Pas du tout d'accord;D'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Tout à fait d'accord;Ni d'accord ni pas d'accord;17.2;11.53;Non;Oui;Non;Non;Oui;Oui
+46;F;Sciences;L1;Souvent;Tout à fait d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Pas du tout d'accord;Tout à fait d'accord;Tout à fait d'accord;9.9;10.27;Non;Non;Non;Non;Non;Non
+47;M;Médecine;M2;Toujours;Pas d'accord;Pas d'accord;Ni d'accord ni pas d'accord;Tout à fait d'accord;Ni d'accord ni pas d'accord;Pas d'accord;15.8;8.27;Non;Non;Non;Non;Non;Oui
+48;F;Droit;L3;Parfois;D'accord;Pas d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;14.7;10.05;Non;Oui;Non;Non;Oui;Non
+49;M;Médecine;M2;Parfois;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;D'accord;Ni d'accord ni pas d'accord;D'accord;21.2;10.88;Non;Non;Oui;Oui;Oui;Oui
+50;F;Lettres;L3;Parfois;Ni d'accord ni pas d'accord;Tout à fait d'accord;D'accord;Ni d'accord ni pas d'accord;Pas d'accord;D'accord;12.0;12.14;Oui;Oui;Non;Non;Oui;Non
+51;M;Lettres;M2;Parfois;Tout à fait d'accord;Ni d'accord ni pas d'accord;Pas d'accord;Ni d'accord ni pas d'accord;Pas d'accord;Pas d'accord;20.3;13.03;Oui;Oui;Oui;Non;Non;Oui
+52;F;Lettres;L3;Souvent;Ni d'accord ni pas d'accord;D'accord;D'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;25.6;;Oui;Non;Oui;Non;Non;Oui
+53;M;Sciences;L1;Souvent;Ni d'accord ni pas d'accord;D'accord;Ni d'accord ni pas d'accord;Pas du tout d'accord;D'accord;Ni d'accord ni pas d'accord;7.7;8.49;Oui;Oui;Oui;Non;Oui;Oui
+54;M;Lettres;L3;Souvent;D'accord;Pas du tout d'accord;D'accord;Tout à fait d'accord;Pas du tout d'accord;Pas du tout d'accord;17.7;9.98;Non;Oui;Oui;Non;Oui;Non
+55;F;Lettres;L3;Parfois;D'accord;Pas d'accord;D'accord;Pas d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;18.1;8.28;Oui;Oui;Oui;Oui;Oui;Oui
+56;F;Lettres;L2;Toujours;Tout à fait d'accord;Tout à fait d'accord;D'accord;Pas d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;12.3;12.82;Oui;Non;Oui;Non;Non;Oui
+57;M;Lettres;L1;Toujours;Tout à fait d'accord;D'accord;D'accord;Pas d'accord;Tout à fait d'accord;Ni d'accord ni pas d'accord;16.2;14.61;Oui;Oui;Oui;Oui;Oui;Non
+58;M;Sciences;L1;Toujours;D'accord;D'accord;Ni d'accord ni pas d'accord;Pas du tout d'accord;Tout à fait d'accord;Tout à fait d'accord;15.0;11.79;Oui;Oui;Non;Non;Non;Non
+59;F;Droit;M2;Souvent;Tout à fait d'accord;D'accord;D'accord;Ni d'accord ni pas d'accord;D'accord;D'accord;10.6;12.24;Non;Oui;Non;Oui;Oui;Non
+60;F;Médecine;L1;Toujours;D'accord;Tout à fait d'accord;Tout à fait d'accord;Pas du tout d'accord;Tout à fait d'accord;Tout à fait d'accord;11.7;12.1;Oui;Oui;Non;Non;Oui;Non
+61;F;Droit;M1;Toujours;Pas du tout d'accord;Pas d'accord;Pas d'accord;Tout à fait d'accord;Pas du tout d'accord;Pas d'accord;10.2;10.13;Non;Non;Oui;Non;Oui;Non
+62;F;Lettres;L2;Toujours;Tout à fait d'accord;Ni d'accord ni pas d'accord;D'accord;Pas du tout d'accord;Ni d'accord ni pas d'accord;Tout à fait d'accord;14.3;12.58;Oui;Oui;Oui;Non;Oui;Non
+63;M;Sciences;M2;Toujours;Ni d'accord ni pas d'accord;D'accord;D'accord;D'accord;Ni d'accord ni pas d'accord;D'accord;19.3;6.68;Non;Oui;Non;Oui;Oui;Non
+64;M;Sciences;M1;Parfois;Pas du tout d'accord;Pas du tout d'accord;Pas d'accord;Tout à fait d'accord;Pas du tout d'accord;Pas du tout d'accord;18.9;12.37;Non;Oui;Non;Oui;Non;Oui
+65;M;Droit;M2;Souvent;Pas d'accord;Ni d'accord ni pas d'accord;Pas d'accord;Ni d'accord ni pas d'accord;Pas du tout d'accord;Pas du tout d'accord;24.4;6.57;Non;Oui;Non;Non;Non;Non
+66;F;Lettres;L1;Souvent;Pas d'accord;Tout à fait d'accord;Tout à fait d'accord;Pas du tout d'accord;D'accord;Tout à fait d'accord;14.0;11.44;Oui;Oui;Non;Oui;Oui;Non
+67;F;Droit;M2;Parfois;D'accord;Ni d'accord ni pas d'accord;D'accord;Pas d'accord;D'accord;D'accord;21.5;11.77;Non;Oui;Oui;Non;Oui;Non
+68;F;Médecine;L3;Souvent;Tout à fait d'accord;Tout à fait d'accord;D'accord;Pas d'accord;Tout à fait d'accord;D'accord;7.4;14.46;Oui;Non;Oui;Non;Oui;Non
+69;M;Médecine;L1;Parfois;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;D'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Pas d'accord;9.1;10.34;Oui;Non;Oui;Non;Oui;Non
+70;M;Lettres;L2;Souvent;Tout à fait d'accord;D'accord;D'accord;Pas du tout d'accord;D'accord;Tout à fait d'accord;9.1;10.27;Oui;Oui;Oui;Non;Oui;Oui
+71;F;Droit;L2;Parfois;Pas d'accord;Ni d'accord ni pas d'accord;Pas d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Pas d'accord;12.2;6.44;Non;Oui;Oui;Non;Oui;Oui
+72;M;Droit;L3;Toujours;Tout à fait d'accord;Tout à fait d'accord;Ni d'accord ni pas d'accord;Pas d'accord;D'accord;Pas d'accord;18.6;12.56;Non;Non;Non;Non;Non;Non
+73;M;Médecine;L1;Toujours;Pas du tout d'accord;Pas du tout d'accord;Pas du tout d'accord;D'accord;Pas d'accord;Pas du tout d'accord;11.4;;Non;Non;Oui;Oui;Oui;Oui
+74;F;Médecine;M1;Rarement;Pas du tout d'accord;D'accord;Pas d'accord;Tout à fait d'accord;Pas du tout d'accord;Pas d'accord;15.5;;Oui;Non;Non;Non;Oui;Non
+75;F;Sciences;L1;Souvent;Pas d'accord;Tout à fait d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;11.1;10.09;Oui;Oui;Non;Non;Non;Non
+76;F;Sciences;L1;Toujours;D'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;D'accord;D'accord;Tout à fait d'accord;11.2;10.72;Non;Oui;Oui;Oui;Non;Non
+77;M;Droit;M2;Souvent;Ni d'accord ni pas d'accord;D'accord;Tout à fait d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;29.4;13.28;Oui;Oui;Oui;Non;Oui;Non
+78;M;Sciences;L1;Souvent;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;D'accord;Ni d'accord ni pas d'accord;Pas d'accord;Pas d'accord;15.9;13.7;Oui;Non;Oui;Non;Non;Non
+79;M;Sciences;M1;Toujours;Tout à fait d'accord;Tout à fait d'accord;Ni d'accord ni pas d'accord;Pas du tout d'accord;D'accord;Tout à fait d'accord;17.1;12.52;Oui;Oui;Oui;Oui;Oui;Oui
+80;M;Lettres;L2;Rarement;Pas d'accord;Pas d'accord;Pas d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Pas d'accord;11.7;8.3;Oui;Non;Oui;Non;Oui;Oui
+81;F;Droit;M1;Toujours;Pas d'accord;Pas d'accord;D'accord;Ni d'accord ni pas d'accord;D'accord;Ni d'accord ni pas d'accord;23.9;9.12;Non;Oui;Non;Oui;Oui;Oui
+82;M;Droit;L2;Rarement;Tout à fait d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Pas d'accord;Tout à fait d'accord;Ni d'accord ni pas d'accord;17.1;12.0;Oui;Oui;Oui;Non;Oui;Oui
+83;M;Lettres;L1;Souvent;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;13.0;9.68;Non;Oui;Non;Oui;Oui;Non
+84;F;Médecine;L3;Toujours;Ni d'accord ni pas d'accord;D'accord;D'accord;Ni d'accord ni pas d'accord;Tout à fait d'accord;Tout à fait d'accord;17.9;10.55;Non;Non;Oui;Oui;Oui;Oui
+85;F;Droit;M1;Parfois;Pas d'accord;Pas du tout d'accord;Pas d'accord;Tout à fait d'accord;Pas du tout d'accord;Pas du tout d'accord;21.0;7.33;Non;Oui;Non;Oui;Oui;Non
+86;M;Droit;L1;Souvent;D'accord;Ni d'accord ni pas d'accord;Tout à fait d'accord;Pas du tout d'accord;D'accord;D'accord;16.5;10.98;Oui;Oui;Oui;Non;Non;Non
+87;M;Sciences;L2;Toujours;Tout à fait d'accord;Tout à fait d'accord;Tout à fait d'accord;Pas du tout d'accord;D'accord;Tout à fait d'accord;17.8;9.83;Non;Non;Non;Non;Oui;Non
+88;M;Médecine;L3;Toujours;Tout à fait d'accord;Ni d'accord ni pas d'accord;D'accord;D'accord;Tout à fait d'accord;Pas d'accord;17.7;13.45;Oui;Non;Oui;Non;Non;Oui
+89;M;Droit;M2;Parfois;Tout à fait d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;D'accord;Ni d'accord ni pas d'accord;Pas d'accord;18.6;15.06;Oui;Oui;Non;Oui;Non;Non
+90;M;Lettres;M1;Souvent;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Pas d'accord;15.6;12.93;Oui;Non;Oui;Non;Oui;Oui
+91;M;Droit;L1;Toujours;Ni d'accord ni pas d'accord;D'accord;Pas d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Pas d'accord;12.2;9.22;Non;Oui;Non;Non;Oui;Non
+92;F;Sciences;M1;Souvent;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Pas d'accord;Ni d'accord ni pas d'accord;Tout à fait d'accord;Pas du tout d'accord;21.3;;Oui;Oui;Non;Oui;Oui;Oui
+93;F;Lettres;L1;Parfois;Ni d'accord ni pas d'accord;Pas d'accord;Pas du tout d'accord;Ni d'accord ni pas d'accord;D'accord;Ni d'accord ni pas d'accord;13.1;12.04;Non;Oui;Non;Oui;Oui;Non
+94;M;Lettres;M1;Toujours;Pas d'accord;Ni d'accord ni pas d'accord;Pas d'accord;D'accord;Ni d'accord ni pas d'accord;Pas d'accord;19.2;9.74;Oui;Oui;Oui;Oui;Oui;Oui
+95;M;Lettres;L1;Souvent;D'accord;D'accord;D'accord;Pas d'accord;D'accord;D'accord;4.6;8.65;Oui;Oui;Non;Oui;Oui;Non
+96;F;Médecine;M1;Parfois;D'accord;D'accord;Ni d'accord ni pas d'accord;D'accord;D'accord;Pas d'accord;16.0;10.11;Non;Oui;Oui;Oui;Non;Oui
+97;F;Lettres;L2;Rarement;D'accord;Ni d'accord ni pas d'accord;D'accord;Ni d'accord ni pas d'accord;Pas d'accord;D'accord;17.5;12.96;Non;Oui;Non;Non;Non;Non
+98;F;Droit;M1;Parfois;Pas d'accord;Ni d'accord ni pas d'accord;Pas d'accord;D'accord;Pas du tout d'accord;Ni d'accord ni pas d'accord;18.7;8.93;Non;Non;Oui;Oui;Oui;Non
+99;M;Sciences;L3;Toujours;Tout à fait d'accord;Tout à fait d'accord;Pas d'accord;Pas du tout d'accord;D'accord;D'accord;17.7;12.9;Non;Oui;Non;Non;Non;Non
+100;F;Médecine;M1;Parfois;D'accord;Ni d'accord ni pas d'accord;Pas du tout d'accord;Tout à fait d'accord;D'accord;Ni d'accord ni pas d'accord;17.5;9.38;Non;Oui;Non;Oui;Oui;Oui
+101;M;Sciences;L1;Souvent;D'accord;Tout à fait d'accord;Tout à fait d'accord;Pas d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;11.6;10.67;Oui;Oui;Non;Oui;Non;Oui
+102;M;Lettres;M2;Toujours;Tout à fait d'accord;Tout à fait d'accord;D'accord;Pas d'accord;D'accord;Tout à fait d'accord;18.6;12.85;Oui;Non;Non;Non;Non;Non
+103;M;Médecine;L2;Rarement;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Pas d'accord;Tout à fait d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;9.2;8.77;Oui;Oui;Non;Non;Oui;Non
+104;F;Droit;M1;Souvent;D'accord;D'accord;Tout à fait d'accord;Ni d'accord ni pas d'accord;Pas d'accord;Tout à fait d'accord;18.8;12.66;Oui;Non;Non;Non;Oui;Non
+105;F;Droit;L3;Toujours;D'accord;D'accord;D'accord;D'accord;Tout à fait d'accord;Tout à fait d'accord;19.4;9.58;Oui;Oui;Non;Oui;Non;Non
+106;F;Médecine;L1;Toujours;Tout à fait d'accord;Tout à fait d'accord;Tout à fait d'accord;Pas du tout d'accord;Tout à fait d'accord;Tout à fait d'accord;15.9;;Non;Oui;Non;Oui;Non;Oui
+107;M;Lettres;L3;Souvent;Tout à fait d'accord;Tout à fait d'accord;Tout à fait d'accord;Pas d'accord;D'accord;Tout à fait d'accord;14.6;12.86;Oui;Oui;Oui;Non;Non;Oui
+108;F;Lettres;L3;Parfois;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;D'accord;Ni d'accord ni pas d'accord;20.6;4.37;Non;Oui;Non;Non;Non;Non
+109;F;Sciences;L3;Souvent;Pas d'accord;Pas d'accord;Pas d'accord;Ni d'accord ni pas d'accord;Pas du tout d'accord;Pas du tout d'accord;12.7;11.34;Non;Non;Oui;Non;Oui;Non
+110;M;Médecine;M1;Toujours;Ni d'accord ni pas d'accord;Tout à fait d'accord;D'accord;Pas du tout d'accord;D'accord;Ni d'accord ni pas d'accord;19.3;12.59;Oui;Oui;Non;Non;Oui;Oui
+111;M;Lettres;L2;Parfois;D'accord;Tout à fait d'accord;D'accord;Pas du tout d'accord;Tout à fait d'accord;D'accord;11.0;10.27;Oui;Oui;Oui;Oui;Oui;Oui
+112;M;Lettres;L3;Parfois;D'accord;D'accord;Ni d'accord ni pas d'accord;Pas d'accord;D'accord;Tout à fait d'accord;22.9;9.4;Non;Non;Oui;Non;Non;Oui
+113;F;Médecine;M1;Toujours;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Pas du tout d'accord;Ni d'accord ni pas d'accord;Tout à fait d'accord;21.2;9.64;Oui;Non;Non;Non;Non;Oui
+114;M;Sciences;L2;Parfois;Tout à fait d'accord;D'accord;Pas d'accord;Pas d'accord;Ni d'accord ni pas d'accord;Tout à fait d'accord;13.6;11.89;Oui;Non;Non;Non;Non;Non
+115;M;Sciences;M2;Toujours;Ni d'accord ni pas d'accord;D'accord;Ni d'accord ni pas d'accord;Pas du tout d'accord;D'accord;Tout à fait d'accord;19.1;;Oui;Oui;Oui;Non;Oui;Oui
+116;F;Médecine;M1;Toujours;D'accord;D'accord;Tout à fait d'accord;Pas d'accord;Tout à fait d'accord;D'accord;21.3;6.61;Oui;Non;Non;Oui;Non;Non
+117;F;Droit;L3;Toujours;D'accord;D'accord;D'accord;Pas d'accord;D'accord;Ni d'accord ni pas d'accord;20.0;8.05;Non;Oui;Non;Non;Non;Non
+118;F;Médecine;L3;Souvent;Ni d'accord ni pas d'accord;D'accord;Ni d'accord ni pas d'accord;Pas d'accord;D'accord;D'accord;9.1;15.27;Oui;Non;Oui;Non;Oui;Non
+119;M;Droit;L3;Parfois;Pas du tout d'accord;Pas du tout d'accord;Pas du tout d'accord;Tout à fait d'accord;D'accord;Ni d'accord ni pas d'accord;9.6;7.77;Non;Oui;Oui;Oui;Oui;Oui
+120;M;Médecine;M1;Souvent;D'accord;Pas d'accord;D'accord;Pas d'accord;D'accord;Ni d'accord ni pas d'accord;20.3;9.98;Non;Non;Oui;Non;Oui;Oui
+121;M;Lettres;L2;Souvent;Ni d'accord ni pas d'accord;D'accord;Ni d'accord ni pas d'accord;Pas d'accord;Ni d'accord ni pas d'accord;D'accord;19.1;12.86;Oui;Non;Non;Non;Non;Oui
+122;M;Médecine;L1;Souvent;Tout à fait d'accord;Ni d'accord ni pas d'accord;D'accord;Ni d'accord ni pas d'accord;D'accord;Ni d'accord ni pas d'accord;20.5;12.31;Oui;Oui;Non;Non;Oui;Oui
+123;F;Droit;L3;Toujours;D'accord;Ni d'accord ni pas d'accord;Tout à fait d'accord;Ni d'accord ni pas d'accord;D'accord;D'accord;16.5;10.41;Non;Non;Non;Non;Oui;Oui
+124;F;Droit;L1;Toujours;D'accord;Pas d'accord;D'accord;D'accord;D'accord;Ni d'accord ni pas d'accord;12.6;10.44;Oui;Non;Non;Oui;Non;Oui
+125;M;Droit;L3;Souvent;D'accord;D'accord;Pas d'accord;Pas d'accord;D'accord;Tout à fait d'accord;17.0;11.79;Non;Oui;Oui;Oui;Oui;Oui
+126;F;Lettres;M2;Toujours;Pas d'accord;Ni d'accord ni pas d'accord;D'accord;D'accord;Ni d'accord ni pas d'accord;D'accord;20.0;11.37;Oui;Oui;Oui;Oui;Oui;Oui
+127;M;Sciences;L2;Parfois;Pas du tout d'accord;Pas du tout d'accord;Ni d'accord ni pas d'accord;D'accord;Pas d'accord;Pas du tout d'accord;13.6;11.29;Non;Oui;Non;Non;Non;Non
+128;M;Droit;M2;Toujours;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Pas d'accord;D'accord;22.3;11.99;Non;Non;Oui;Oui;Oui;Non
+129;M;Médecine;L1;Parfois;Pas d'accord;Pas d'accord;Pas d'accord;Ni d'accord ni pas d'accord;Pas d'accord;Ni d'accord ni pas d'accord;11.3;9.04;Non;Oui;Oui;Non;Oui;Oui
+130;F;Lettres;L3;Souvent;Tout à fait d'accord;D'accord;D'accord;Pas du tout d'accord;Ni d'accord ni pas d'accord;Tout à fait d'accord;13.5;12.07;Non;Oui;Non;Non;Oui;Non
+131;F;Médecine;M2;Parfois;Ni d'accord ni pas d'accord;Pas du tout d'accord;D'accord;Ni d'accord ni pas d'accord;D'accord;Ni d'accord ni pas d'accord;16.6;8.2;Oui;Oui;Oui;Oui;Oui;Oui
+132;M;Médecine;M2;Parfois;D'accord;Ni d'accord ni pas d'accord;Pas d'accord;D'accord;Ni d'accord ni pas d'accord;D'accord;14.5;12.92;Oui;Non;Oui;Oui;Oui;Non
+133;M;Droit;M1;Rarement;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Pas d'accord;Tout à fait d'accord;D'accord;Ni d'accord ni pas d'accord;26.5;10.04;Oui;Oui;Oui;Oui;Oui;Oui
+134;M;Droit;M2;Toujours;Tout à fait d'accord;Tout à fait d'accord;Tout à fait d'accord;Pas du tout d'accord;Tout à fait d'accord;Tout à fait d'accord;21.4;9.85;Oui;Oui;Non;Oui;Oui;Oui
+135;M;Médecine;M2;Parfois;Pas du tout d'accord;Ni d'accord ni pas d'accord;Pas du tout d'accord;D'accord;Ni d'accord ni pas d'accord;Pas du tout d'accord;18.5;11.7;Oui;Non;Oui;Non;Non;Oui
+136;F;Droit;L3;Toujours;Pas d'accord;Pas d'accord;Pas d'accord;D'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;11.5;9.23;Non;Oui;Oui;Non;Oui;Oui
+137;M;Sciences;L3;Toujours;Pas d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;16.2;10.71;Non;Oui;Oui;Non;Oui;Oui
+138;F;Sciences;M2;Toujours;D'accord;Tout à fait d'accord;Tout à fait d'accord;Pas du tout d'accord;Pas d'accord;Tout à fait d'accord;21.9;8.34;Non;Non;Oui;Non;Oui;Non
+139;M;Lettres;L1;Rarement;Ni d'accord ni pas d'accord;Pas d'accord;Pas d'accord;Tout à fait d'accord;Pas d'accord;Pas d'accord;3.2;10.25;Oui;Oui;Non;Non;Oui;Oui
+140;M;Droit;L2;Souvent;Pas d'accord;Pas d'accord;Pas d'accord;Ni d'accord ni pas d'accord;Pas d'accord;D'accord;16.7;3.76;Non;Oui;Oui;Non;Oui;Non
+141;F;Médecine;L2;Souvent;D'accord;Ni d'accord ni pas d'accord;Tout à fait d'accord;Pas d'accord;Tout à fait d'accord;Ni d'accord ni pas d'accord;12.0;11.68;Oui;Oui;Oui;Oui;Oui;Oui
+142;M;Droit;L1;Souvent;D'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Pas d'accord;Tout à fait d'accord;Ni d'accord ni pas d'accord;16.8;6.21;Non;Oui;Oui;Oui;Oui;Non
+143;F;Lettres;M2;Souvent;Ni d'accord ni pas d'accord;D'accord;Ni d'accord ni pas d'accord;Pas d'accord;D'accord;Pas d'accord;26.3;12.47;Non;Non;Non;Oui;Oui;Oui
+144;F;Sciences;M1;Toujours;D'accord;D'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;D'accord;D'accord;24.7;12.76;Non;Oui;Oui;Oui;Oui;Non
+145;M;Médecine;L2;Toujours;D'accord;Ni d'accord ni pas d'accord;Pas d'accord;Pas du tout d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;12.4;11.22;Non;Oui;Oui;Non;Oui;Oui
+146;M;Médecine;L3;Parfois;Tout à fait d'accord;D'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Tout à fait d'accord;Ni d'accord ni pas d'accord;12.7;12.02;Oui;Oui;Non;Non;Oui;Non
+147;F;Droit;M1;Souvent;Ni d'accord ni pas d'accord;D'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Pas d'accord;17.4;8.84;Non;Oui;Non;Oui;Oui;Oui
+148;F;Sciences;L2;Parfois;Tout à fait d'accord;Ni d'accord ni pas d'accord;D'accord;D'accord;Ni d'accord ni pas d'accord;Pas d'accord;18.2;12.64;Oui;Oui;Oui;Oui;Oui;Oui
+149;M;Droit;L2;Parfois;Tout à fait d'accord;D'accord;Tout à fait d'accord;Pas du tout d'accord;Tout à fait d'accord;Tout à fait d'accord;6.1;10.1;Non;Oui;Non;Non;Oui;Oui
+150;F;Sciences;M2;Rarement;Pas du tout d'accord;Pas du tout d'accord;Pas du tout d'accord;Tout à fait d'accord;Pas du tout d'accord;Pas d'accord;18.4;6.82;Oui;Oui;Oui;Oui;Oui;Oui
+151;M;Droit;L2;Parfois;Pas d'accord;Ni d'accord ni pas d'accord;Pas d'accord;Pas d'accord;Tout à fait d'accord;Ni d'accord ni pas d'accord;7.5;9.36;Non;Non;Oui;Non;Oui;Non
+152;M;Lettres;L2;Souvent;Tout à fait d'accord;D'accord;Tout à fait d'accord;Pas d'accord;Tout à fait d'accord;D'accord;13.4;;Oui;Non;Non;Non;Non;Non
+153;M;Lettres;M2;Toujours;D'accord;D'accord;D'accord;Ni d'accord ni pas d'accord;Pas du tout d'accord;D'accord;15.5;12.09;Oui;Non;Oui;Non;Non;Oui
+154;F;Lettres;L3;Parfois;Ni d'accord ni pas d'accord;D'accord;D'accord;Pas du tout d'accord;D'accord;D'accord;19.2;9.94;Non;Non;Oui;Non;Non;Oui
+155;F;Médecine;L3;Souvent;Pas du tout d'accord;Ni d'accord ni pas d'accord;Tout à fait d'accord;Pas d'accord;Ni d'accord ni pas d'accord;Pas d'accord;13.7;10.13;Oui;Non;Non;Oui;Oui;Non
+156;M;Lettres;M1;Souvent;D'accord;Ni d'accord ni pas d'accord;Pas du tout d'accord;Ni d'accord ni pas d'accord;D'accord;Ni d'accord ni pas d'accord;14.9;11.82;Oui;Oui;Non;Oui;Oui;Non
+157;M;Droit;M1;Toujours;Pas d'accord;D'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Pas d'accord;17.3;9.0;Non;Oui;Oui;Non;Oui;Oui
+158;M;Médecine;L3;Toujours;D'accord;Tout à fait d'accord;Ni d'accord ni pas d'accord;Pas d'accord;Ni d'accord ni pas d'accord;D'accord;25.9;15.49;Oui;Non;Oui;Oui;Oui;Oui
+159;M;Sciences;L2;Souvent;Tout à fait d'accord;Tout à fait d'accord;D'accord;Pas du tout d'accord;Tout à fait d'accord;Tout à fait d'accord;12.6;14.04;Oui;Non;Oui;Oui;Oui;Non
+160;F;Sciences;L2;Parfois;D'accord;Ni d'accord ni pas d'accord;Pas d'accord;Tout à fait d'accord;Ni d'accord ni pas d'accord;D'accord;14.4;11.37;Non;Non;Oui;Oui;Oui;Non
+161;M;Médecine;M2;Souvent;Tout à fait d'accord;Tout à fait d'accord;Tout à fait d'accord;Pas du tout d'accord;Tout à fait d'accord;Tout à fait d'accord;22.2;13.16;Oui;Non;Oui;Non;Non;Oui
+162;M;Sciences;L3;Parfois;Pas du tout d'accord;Pas du tout d'accord;Pas du tout d'accord;D'accord;Pas d'accord;Ni d'accord ni pas d'accord;25.3;10.76;Oui;Oui;Oui;Non;Oui;Oui
+163;M;Sciences;M1;Toujours;Pas d'accord;D'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Pas d'accord;D'accord;23.1;9.55;Non;Oui;Oui;Oui;Oui;Oui
+164;F;Médecine;L3;Rarement;Pas d'accord;Pas d'accord;Pas d'accord;D'accord;Pas d'accord;Pas du tout d'accord;7.2;7.73;Non;Non;Non;Non;Non;Non
+165;F;Médecine;L2;Parfois;D'accord;D'accord;Pas d'accord;Pas du tout d'accord;Ni d'accord ni pas d'accord;D'accord;13.7;8.56;Non;Oui;Non;Non;Oui;Oui
+166;M;Médecine;M2;Toujours;Pas d'accord;D'accord;Tout à fait d'accord;Tout à fait d'accord;Ni d'accord ni pas d'accord;Pas d'accord;23.6;10.11;Oui;Non;Non;Oui;Oui;Oui
+167;F;Médecine;M1;Parfois;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Pas d'accord;Ni d'accord ni pas d'accord;26.4;6.94;Non;Oui;Non;Non;Oui;Oui
+168;F;Médecine;L3;Souvent;Tout à fait d'accord;D'accord;Tout à fait d'accord;Pas du tout d'accord;Tout à fait d'accord;Tout à fait d'accord;22.1;11.5;Oui;Oui;Non;Oui;Oui;Non
+169;M;Médecine;L1;Rarement;Pas du tout d'accord;Pas d'accord;Pas d'accord;Pas d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;6.1;7.06;Non;Non;Oui;Oui;Oui;Non
+170;F;Sciences;L2;Toujours;D'accord;D'accord;D'accord;Pas d'accord;Tout à fait d'accord;Ni d'accord ni pas d'accord;12.9;11.61;Oui;Oui;Oui;Oui;Oui;Oui
+171;F;Lettres;M1;Souvent;Pas du tout d'accord;Pas d'accord;Ni d'accord ni pas d'accord;D'accord;Ni d'accord ni pas d'accord;Pas d'accord;16.8;7.57;Oui;Oui;Non;Oui;Non;Non
+172;F;Droit;M2;Toujours;Tout à fait d'accord;D'accord;D'accord;Pas d'accord;Tout à fait d'accord;Tout à fait d'accord;22.6;14.82;Oui;Oui;Non;Non;Oui;Oui
+173;M;Médecine;L3;Parfois;D'accord;D'accord;Tout à fait d'accord;Pas du tout d'accord;Tout à fait d'accord;Tout à fait d'accord;19.7;14.38;Oui;Non;Non;Oui;Oui;Oui
+174;M;Droit;L3;Toujours;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;D'accord;Ni d'accord ni pas d'accord;Pas d'accord;10.2;10.45;Non;Oui;Non;Non;Oui;Non
+175;F;Droit;L3;Souvent;Tout à fait d'accord;Tout à fait d'accord;Tout à fait d'accord;Pas du tout d'accord;Tout à fait d'accord;Tout à fait d'accord;9.2;13.49;Oui;Oui;Oui;Oui;Oui;Non
+176;F;Sciences;L1;Souvent;Pas d'accord;Tout à fait d'accord;Tout à fait d'accord;Pas d'accord;Pas d'accord;Pas du tout d'accord;16.9;9.08;Non;Oui;Oui;Non;Oui;Non
+177;F;Sciences;L3;Parfois;D'accord;Ni d'accord ni pas d'accord;Pas d'accord;Pas d'accord;D'accord;D'accord;14.7;11.83;Oui;Non;Non;Non;Oui;Non
+178;M;Lettres;L1;Parfois;Pas du tout d'accord;Pas du tout d'accord;Pas d'accord;D'accord;Pas d'accord;Pas du tout d'accord;9.1;7.25;Non;Non;Oui;Non;Non;Non
+179;M;Médecine;L1;Toujours;D'accord;Tout à fait d'accord;D'accord;Pas d'accord;D'accord;D'accord;6.0;10.2;Oui;Oui;Oui;Non;Non;Oui
+180;M;Sciences;L1;Souvent;Tout à fait d'accord;Tout à fait d'accord;Tout à fait d'accord;Pas du tout d'accord;Tout à fait d'accord;Tout à fait d'accord;15.6;7.86;Non;Non;Non;Non;Oui;Non
+181;M;Médecine;L1;Souvent;D'accord;Tout à fait d'accord;Tout à fait d'accord;Pas du tout d'accord;Tout à fait d'accord;Ni d'accord ni pas d'accord;8.1;13.35;Oui;Oui;Oui;Oui;Oui;Oui
+182;F;Droit;L1;Parfois;Pas du tout d'accord;Pas du tout d'accord;Pas du tout d'accord;D'accord;Pas du tout d'accord;Pas du tout d'accord;17.6;11.3;Oui;Non;Oui;Oui;Oui;Oui
+183;M;Médecine;M2;Souvent;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;D'accord;Pas du tout d'accord;D'accord;Tout à fait d'accord;20.5;9.86;Oui;Non;Oui;Non;Oui;Oui
+184;M;Droit;L2;Souvent;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;D'accord;Pas d'accord;13.5;14.43;Oui;Non;Non;Non;Non;Oui
+185;M;Droit;L1;Parfois;Pas d'accord;Pas d'accord;Pas du tout d'accord;Tout à fait d'accord;Pas d'accord;Pas d'accord;5.0;7.74;Non;Non;Non;Oui;Oui;Oui
+186;F;Lettres;L1;Parfois;Pas d'accord;Pas d'accord;Pas d'accord;D'accord;Pas du tout d'accord;Pas d'accord;9.8;10.97;Oui;Non;Oui;Non;Oui;Non
+187;F;Droit;L2;Parfois;Tout à fait d'accord;Ni d'accord ni pas d'accord;D'accord;Pas d'accord;Tout à fait d'accord;D'accord;4.5;13.41;Oui;Oui;Non;Oui;Non;Non
+188;M;Lettres;L1;Parfois;Ni d'accord ni pas d'accord;Pas du tout d'accord;Ni d'accord ni pas d'accord;D'accord;Pas d'accord;Pas d'accord;9.9;10.06;Non;Oui;Oui;Oui;Oui;Non
+189;F;Droit;M2;Souvent;D'accord;Ni d'accord ni pas d'accord;D'accord;Pas d'accord;D'accord;D'accord;17.7;7.9;Non;Non;Oui;Non;Non;Non
+190;F;Lettres;M2;Parfois;Pas d'accord;Pas d'accord;D'accord;D'accord;Ni d'accord ni pas d'accord;Pas d'accord;21.4;11.65;Non;Oui;Oui;Non;Non;Non
+191;M;Droit;M1;Parfois;D'accord;Ni d'accord ni pas d'accord;Pas d'accord;Ni d'accord ni pas d'accord;D'accord;D'accord;13.5;10.78;Non;Non;Non;Non;Non;Non
+192;M;Droit;M1;Toujours;Pas du tout d'accord;Pas du tout d'accord;Pas du tout d'accord;Tout à fait d'accord;Pas d'accord;Pas du tout d'accord;14.4;11.15;Oui;Oui;Oui;Oui;Non;Non
+193;F;Médecine;L3;Parfois;D'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;D'accord;Ni d'accord ni pas d'accord;D'accord;20.2;12.67;Oui;Non;Oui;Non;Non;Non
+194;F;Lettres;L1;Parfois;Pas du tout d'accord;Pas du tout d'accord;Pas du tout d'accord;D'accord;Pas du tout d'accord;Pas du tout d'accord;10.2;3.75;Non;Non;Non;Non;Non;Non
+195;M;Lettres;L2;Souvent;Pas d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;D'accord;Pas d'accord;20.2;9.6;Oui;Oui;Non;Non;Oui;Oui
+196;M;Droit;L1;Souvent;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Pas d'accord;D'accord;Pas d'accord;Pas du tout d'accord;17.8;8.09;Oui;Oui;Non;Oui;Non;Oui
+197;M;Médecine;M2;Parfois;D'accord;D'accord;Ni d'accord ni pas d'accord;Pas d'accord;Ni d'accord ni pas d'accord;Tout à fait d'accord;22.3;10.18;Oui;Non;Non;Non;Oui;Oui
+198;F;Droit;M1;Souvent;Ni d'accord ni pas d'accord;Pas d'accord;D'accord;D'accord;Ni d'accord ni pas d'accord;Pas d'accord;15.7;10.3;Non;Oui;Oui;Oui;Oui;Oui
+199;F;Lettres;L2;Parfois;Pas du tout d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Pas d'accord;Pas d'accord;13.4;12.65;Oui;Non;Oui;Oui;Oui;Oui
+200;M;Sciences;M2;Toujours;Pas d'accord;Ni d'accord ni pas d'accord;Pas d'accord;D'accord;D'accord;Tout à fait d'accord;18.0;9.43;Oui;Non;Oui;Non;Non;Oui
+201;F;Lettres;M1;Souvent;D'accord;Pas du tout d'accord;D'accord;Pas d'accord;Ni d'accord ni pas d'accord;Pas d'accord;22.8;8.17;Oui;Non;Non;Non;Non;Non
+202;M;Sciences;M2;Souvent;D'accord;Pas d'accord;Pas du tout d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;19.0;13.12;Non;Oui;Non;Oui;Oui;Non
+203;F;Droit;L2;Souvent;D'accord;Tout à fait d'accord;Tout à fait d'accord;Pas d'accord;D'accord;D'accord;19.6;9.79;Non;Non;Non;Oui;Oui;Non
+204;F;Médecine;L1;Parfois;D'accord;Tout à fait d'accord;Ni d'accord ni pas d'accord;Pas du tout d'accord;D'accord;Tout à fait d'accord;3.7;13.17;Non;Oui;Oui;Non;Non;Non
+205;M;Droit;L1;Souvent;Tout à fait d'accord;Tout à fait d'accord;Tout à fait d'accord;Pas du tout d'accord;Tout à fait d'accord;Tout à fait d'accord;5.5;11.93;Oui;Non;Non;Non;Non;Non
+206;M;Droit;L1;Toujours;Tout à fait d'accord;Tout à fait d'accord;Tout à fait d'accord;Pas du tout d'accord;Tout à fait d'accord;Tout à fait d'accord;11.1;13.1;Non;Oui;Oui;Oui;Oui;Non
+207;F;Sciences;L1;Souvent;Pas d'accord;Ni d'accord ni pas d'accord;Pas d'accord;Pas d'accord;Pas d'accord;Tout à fait d'accord;15.9;10.19;Non;Oui;Non;Oui;Oui;Oui
+208;M;Médecine;L3;Rarement;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;D'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Pas d'accord;18.9;11.9;Non;Non;Oui;Non;Non;Non
+209;F;Droit;L3;Souvent;D'accord;D'accord;Ni d'accord ni pas d'accord;Pas d'accord;Ni d'accord ni pas d'accord;D'accord;16.3;11.27;Oui;Non;Non;Oui;Non;Oui
+210;M;Médecine;M2;Toujours;D'accord;D'accord;Ni d'accord ni pas d'accord;Pas du tout d'accord;Pas d'accord;Tout à fait d'accord;15.6;10.96;Non;Oui;Oui;Oui;Oui;Oui
+211;M;Droit;M2;Souvent;Ni d'accord ni pas d'accord;Pas d'accord;Pas d'accord;Ni d'accord ni pas d'accord;Pas d'accord;D'accord;25.7;9.8;Non;Non;Oui;Non;Non;Oui
+212;M;Droit;M2;Parfois;Ni d'accord ni pas d'accord;D'accord;Pas d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;19.4;11.03;Non;Oui;Oui;Oui;Non;Non
+213;M;Droit;M2;Toujours;Pas d'accord;D'accord;Pas d'accord;Ni d'accord ni pas d'accord;Pas du tout d'accord;Pas d'accord;17.4;9.76;Non;Non;Oui;Non;Non;Non
+214;F;Sciences;M2;Toujours;Ni d'accord ni pas d'accord;Pas d'accord;Pas du tout d'accord;Ni d'accord ni pas d'accord;Pas d'accord;Ni d'accord ni pas d'accord;18.1;4.88;Non;Non;Oui;Non;Oui;Non
+215;M;Droit;M2;Souvent;Pas du tout d'accord;Pas d'accord;Pas du tout d'accord;Tout à fait d'accord;Pas du tout d'accord;Pas du tout d'accord;23.8;3.79;Non;Non;Oui;Non;Non;Oui
+216;M;Sciences;L2;Toujours;D'accord;Tout à fait d'accord;D'accord;Pas d'accord;Tout à fait d'accord;D'accord;18.5;10.03;Non;Oui;Oui;Non;Oui;Non
+217;F;Droit;L2;Toujours;Ni d'accord ni pas d'accord;Pas du tout d'accord;Pas du tout d'accord;Pas d'accord;Pas d'accord;Pas d'accord;19.7;10.54;Non;Oui;Oui;Non;Oui;Oui
+218;M;Médecine;L1;Parfois;Ni d'accord ni pas d'accord;D'accord;D'accord;Ni d'accord ni pas d'accord;Tout à fait d'accord;Ni d'accord ni pas d'accord;6.4;11.41;Oui;Non;Oui;Non;Oui;Oui
+219;F;Sciences;L2;Toujours;Tout à fait d'accord;Tout à fait d'accord;Tout à fait d'accord;Pas du tout d'accord;Tout à fait d'accord;D'accord;21.4;10.9;Oui;Non;Non;Non;Non;Non
+220;F;Médecine;M1;Toujours;D'accord;D'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Tout à fait d'accord;Tout à fait d'accord;18.7;13.36;Non;Non;Oui;Oui;Oui;Oui
+221;M;Médecine;L2;Parfois;Pas d'accord;Pas du tout d'accord;Pas d'accord;D'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;11.5;10.29;Oui;Non;Non;Non;Oui;Non
+222;M;Lettres;M1;Parfois;Pas du tout d'accord;Pas du tout d'accord;Pas du tout d'accord;Tout à fait d'accord;Pas du tout d'accord;Pas du tout d'accord;14.7;10.71;Oui;Oui;Non;Non;Oui;Oui
+223;F;Sciences;M1;Toujours;Tout à fait d'accord;Tout à fait d'accord;Tout à fait d'accord;Pas d'accord;Tout à fait d'accord;D'accord;16.5;;Non;Oui;Oui;Oui;Oui;Oui
+224;F;Sciences;L2;Toujours;Tout à fait d'accord;Tout à fait d'accord;Tout à fait d'accord;Pas du tout d'accord;Tout à fait d'accord;Tout à fait d'accord;12.8;13.93;Oui;Non;Oui;Oui;Oui;Oui
+225;M;Lettres;L1;Parfois;Pas d'accord;Pas d'accord;Pas d'accord;Tout à fait d'accord;Pas d'accord;D'accord;7.9;13.31;Oui;Oui;Non;Oui;Non;Non
+226;F;Sciences;L2;Rarement;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;Tout à fait d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;15.0;11.35;Oui;Oui;Oui;Oui;Oui;Non
+227;F;Lettres;M1;Toujours;D'accord;Ni d'accord ni pas d'accord;D'accord;Pas d'accord;D'accord;Tout à fait d'accord;18.3;9.3;Non;Oui;Non;Oui;Oui;Oui
+228;M;Lettres;M2;Souvent;Ni d'accord ni pas d'accord;D'accord;D'accord;Pas d'accord;D'accord;D'accord;12.2;13.05;Non;Non;Non;Non;Non;Non
+229;F;Sciences;L2;Parfois;Ni d'accord ni pas d'accord;D'accord;D'accord;Pas d'accord;Pas d'accord;Ni d'accord ni pas d'accord;14.9;8.31;Non;Oui;Oui;Non;Non;Oui
+230;M;Droit;L1;Rarement;D'accord;Tout à fait d'accord;Ni d'accord ni pas d'accord;Pas d'accord;D'accord;Tout à fait d'accord;13.6;7.87;Non;Oui;Non;Oui;Oui;Oui
+231;M;Lettres;L1;Toujours;Tout à fait d'accord;D'accord;D'accord;Pas du tout d'accord;Tout à fait d'accord;Tout à fait d'accord;11.6;16.0;Oui;Oui;Non;Oui;Non;Non
+232;F;Médecine;L1;Parfois;Ni d'accord ni pas d'accord;D'accord;Pas d'accord;Ni d'accord ni pas d'accord;Ni d'accord ni pas d'accord;D'accord;11.0;9.19;Oui;Non;Non;Oui;Oui;Non
+233;F;Sciences;M1;Souvent;D'accord;Ni d'accord ni pas d'accord;Tout à fait d'accord;D'accord;D'accord;Tout à fait d'accord;19.4;11.8;Non;Oui;Oui;Non;Oui;Non
+234;F;Droit;L1;Parfois;Pas du tout d'accord;Pas du tout d'accord;Pas du tout d'accord;Tout à fait d'accord;Pas du tout d'accord;Pas d'accord;26.3;7.03;Non;Oui;Non;Oui;Oui;Oui
+235;M;Médecine;M1;Toujours;Ni d'accord ni pas d'accord;Pas du tout d'accord;Pas du tout d'accord;Ni d'accord ni pas d'accord;D'accord;Ni d'accord ni pas d'accord;20.5;12.57;Oui;Oui;Oui;Oui;Oui;Non
+236;M;Droit;L1;Parfois;Pas du tout d'accord;D'accord;Pas d'accord;Pas d'accord;Ni d'accord ni pas d'accord;D'accord;9.9;11.6;Non;Oui;Oui;Non;Oui;Oui
+237;F;Lettres;L1;Souvent;Pas d'accord;D'accord;Pas d'accord;Tout à fait d'accord;Pas du tout d'accord;Pas du tout d'accord;14.5;5.19;Non;Non;Oui;Oui;Oui;Oui
+238;F;Sciences;L2;Parfois;Pas d'accord;Pas d'accord;Pas d'accord;Pas d'accord;Pas d'accord;Ni d'accord ni pas d'accord;14.3;8.47;Non;Oui;Oui;Oui;Oui;Oui
+239;M;Sciences;L1;Souvent;D'accord;Ni d'accord ni pas d'accord;D'accord;Ni d'accord ni pas d'accord;Tout à fait d'accord;Pas d'accord;10.9;9.1;Non;Non;Non;Oui;Oui;Non
+240;M;Médecine;M1;Toujours;Tout à fait d'accord;Ni d'accord ni pas d'accord;Tout à fait d'accord;Pas du tout d'accord;Ni d'accord ni pas d'accord;Tout à fait d'accord;17.8;9.88;Non;Oui;Non;Non;Non;Oui

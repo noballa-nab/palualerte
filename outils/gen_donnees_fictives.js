@@ -113,3 +113,11 @@ const pg = [];
     pg.push([`P${String(pg.length + 1).padStart(3, '0')}`, st, `${st.slice(0, 1)}${g}`, (wg * (0.9 + 0.2 * rnd())).toFixed(3), sexe, ag, eau, rnd() < 1 / (1 + Math.exp(-lp)) ? 'Oui' : 'Non']); } } });
 fs.writeFileSync(path.join(ROOT, 'tests', 'donnees_enquete_peu_grappes_fictives.csv'), ['id;strate;grappe;poids;sexe;age_groupe;source_eau;moustiquaire'].concat(pg.map(r => r.join(';'))).join('\n') + '\n');
 console.log(`donnees_enquete_peu_grappes_fictives.csv : ${pg.length} lignes (tests/)`);
+
+/* Étape D4b : exemple Éducation du projet guidé, plus 5 items de connaissances notés Oui / Non (score CAP fictif).
+   Sert à vérifier que SPSS et Stata recalculent les variables dérivées (score d'échelle, score CAP et niveaux, indice composite et quintiles) */
+s = 20261228;
+{ const src = fs.readFileSync(path.join(ROOT, 'outils', 'exemples', 'exemple_education_fictif.csv'), 'utf8').replace(/^\ufeff/, '').trim().split(/\r?\n/);
+  const out = [src[0] + ';cap1;cap2;cap3;cap4;cap5'].concat(src.slice(1).map(l => { const lat = nrm(); return l + ';' + [0.4, 0.1, -0.2, 0.6, 0].map(b => rnd() < 1 / (1 + Math.exp(-(b + 0.9 * lat))) ? 'Oui' : 'Non').join(';'); }));
+  fs.writeFileSync(path.join(ROOT, 'tests', 'donnees_education_cap_fictives.csv'), out.join('\n') + '\n');
+  console.log(`donnees_education_cap_fictives.csv : ${out.length - 1} lignes (tests/)`); }
