@@ -8,9 +8,15 @@ note <- function(res, msg) { if (res) { ok <<- ok + 1; cat("RÉUSSI :", msg, "\n
 for (cas in list.dirs(racine, recursive = FALSE)) {
   nom <- basename(cas); att <- fromJSON(file.path(cas, "attendu.json"), simplifyVector = FALSE)
   old <- setwd(cas); env <- new.env(); grDevices::pdf(NULL)
-  err <- tryCatch({ capture.output(sys.source("analyse.R", envir = env, keep.source = FALSE)); NULL }, error = function(e) conditionMessage(e))
+  # Avis de dépréciation (ggplot2 et autres paquets du « lifecycle ») : tous affichés, puis recensés
+  op <- options(lifecycle_verbosity = "warning"); dep <- character(0)
+  err <- tryCatch({ withCallingHandlers(capture.output(sys.source("analyse.R", envir = env, keep.source = FALSE)),
+      warning = function(w) { m <- conditionMessage(w); if (grepl("deprecat|d.pr.ci|obsol|was translated to|defunct|superseded", m, ignore.case = TRUE)) dep <<- c(dep, m); invokeRestart("muffleWarning") },
+      message = function(m) { s <- conditionMessage(m); if (grepl("deprecat|d.pr.ci|obsol|was translated to|defunct|superseded", s, ignore.case = TRUE)) { dep <<- c(dep, s); invokeRestart("muffleMessage") } }); NULL },
+    error = function(e) conditionMessage(e)); options(op)
   grDevices::dev.off(); setwd(old)
   note(is.null(err), sprintf("%s : analyse.R exécuté sans erreur%s", nom, if (is.null(err)) "" else paste0(" (", err, ")")))
+  note(!length(dep), sprintf("%s : aucun avis de dépréciation%s", nom, if (length(dep)) paste0(" (", paste(head(unique(trimws(dep)), 2), collapse = " | "), ")") else ""))
   if (!is.null(err)) next
   for (lab in names(att$tabs)) {
     attendu <- att$tabs[[lab]]; obtenu <- env$TAB[[lab]]

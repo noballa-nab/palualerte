@@ -15,6 +15,10 @@ nom_fichier <- function(lab) gsub("^_+|_+$", "", gsub("[^A-Za-z0-9]+", "_", lab)
 png_dpi <- function(f) { b <- readBin(f, "raw", file.info(f)$size); i <- grepRaw("pHYs", b, fixed = TRUE)
   if (!length(i)) return(NA); v <- b[(i + 4):(i + 7)]; sum(as.integer(v) * 256^(3:0)) * 0.0254 }
 RSCRIPT <- file.path(R.home("bin"), if (.Platform$OS.type == "windows") "Rscript.exe" else "Rscript")
+# Dépréciations (ggplot2 et autres paquets du « lifecycle ») : un profil R temporaire les fait toutes afficher, même les plus discrètes,
+# puis la sortie d'erreur de Rscript ne doit contenir aucun message de dépréciation
+PROFIL <- tempfile(fileext = ".R"); writeLines('options(lifecycle_verbosity = "warning")', PROFIL); Sys.setenv(R_PROFILE_USER = PROFIL)
+DEPREC <- "deprecat|d.pr.ci|obsol|was translated to|defunct|superseded"
 for (cas in list.dirs(racine, recursive = FALSE)) {
   dc <- file.path(cas, "complet"); if (!file.exists(file.path(dc, "analyse_complete.R"))) next
   nom <- basename(cas); ncas <- ncas + 1; att <- fromJSON(file.path(cas, "attendu.json"), simplifyVector = FALSE)
@@ -22,6 +26,8 @@ for (cas in list.dirs(racine, recursive = FALSE)) {
   st <- system2(RSCRIPT, shQuote(normalizePath(file.path(dc, "analyse_complete.R"))), stdout = file.path(dc, "rscript_sortie.txt"), stderr = file.path(dc, "rscript_erreurs.txt"))
   note(st == 0, sprintf("%s : Rscript analyse_complete.R terminé sans erreur%s", nom, if (st == 0) "" else paste0(" (", paste(tail(readLines(file.path(dc, "rscript_erreurs.txt"), warn = FALSE), 3), collapse = " | "), ")")))
   S <- file.path(dc, "sortie_R"); if (st != 0) next
+  av <- grep(DEPREC, readLines(file.path(dc, "rscript_erreurs.txt"), encoding = "UTF-8", warn = FALSE), value = TRUE, ignore.case = TRUE)
+  note(!length(av), sprintf("%s : aucun message de dépréciation pendant Rscript%s", nom, if (length(av)) paste0(" (", paste(head(unique(av), 2), collapse = " | "), ")") else ""))
   note(!file.exists(file.path(dc, "Rplots.pdf")), sprintf("%s : aucun fichier Rplots.pdf laissé dans le dossier", nom))
   sep <- if (grepl("_en$", nom)) "," else ";"
   for (lab in names(att$tabs)) {

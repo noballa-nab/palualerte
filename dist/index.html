@@ -27825,7 +27825,7 @@ function rcModel(r, T, F) { const M = r.M, m = r.m, o = r.o, out = [], lin = m.f
     '    lig[[length(lig) + 1]] <- c(et[j], cell_e(effet(cr$b[j], cr$se[j], cr$q, uu, LIN), ne, cr$dl), p_m(cr$p[j], ne, cr$dl), cell_e(ea, ne, aj$dl), p_m(aj$p[k], ne, aj$dl))',
     '    if (!ne && all(is.finite(ea))) FO <- rbind(FO, data.frame(t = paste0(v$lab, " : ", et[j]), e = ea[1], lo = ea[2], hi = ea[3])) } }',
     `t1 <- as.data.frame(do.call(rbind, lig), stringsAsFactors = FALSE); names(t1) <- ${rVec(r.head.map(rTxt))}`, rcTabStore('t1', T).trim());
-  if (F && !lin) out.push(`fig <- ggplot(FO, aes(e, factor(t, levels = rev(t)))) + geom_vline(xintercept = 1, colour = "grey45") + geom_errorbarh(aes(xmin = lo, xmax = hi), height = 0.2, colour = "${COL.main}") + geom_point(shape = 15, size = 2.5, colour = "${COL.main}") +`,
+  if (F && !lin) out.push(`fig <- ggplot(FO, aes(e, factor(t, levels = rev(t)))) + geom_vline(xintercept = 1, colour = "grey45") + geom_errorbar(aes(xmin = lo, xmax = hi), width = 0.2, orientation = "y", colour = "${COL.main}") + geom_point(shape = 15, size = 2.5, colour = "${COL.main}") +`,
     `  scale_x_log10() + labs(x = ${rQ(rTxt(r.xl))}, y = NULL) + theme_rapport`, rcFigStore('fig', F).trim());
   // Aucun intervalle calculable (séparation, ou aucun degré de liberté avec le plan de sondage) : pas de figure à tracer
   if (F && !lin) { const i = out.findIndex(s => s.startsWith('fig <- ggplot(FO,')); out[i] = `if (is.null(FO)) cat(${rQ(L('Aucun intervalle de confiance calculable : pas de figure.', 'No computable confidence interval: no figure.'))}, "\\n") else {\n` + out[i]; out[out.length - 1] += '\n}'; }
@@ -27864,7 +27864,7 @@ function rcOrd(r, T, F) { const C = r.C, D = C.design, Y = r.Y, out = [];
     '      if (is.null(br)) rep("", J) else fr_signe(exp(u * br$seuils[k, ]), 2), "") } }',
     `t1 <- as.data.frame(do.call(rbind, lig), stringsAsFactors = FALSE); names(t1) <- ${rVec(r.head.map(rTxt))}`, rcTabStore('t1', T).trim());
   if (F) out.push(`FO <- data.frame(t = names(b), e = exp(b), lo = exp(b - qnorm(0.975) * se), hi = exp(b + qnorm(0.975) * se))`,
-    `fig <- ggplot(FO, aes(e, factor(t, levels = rev(t)))) + geom_vline(xintercept = 1, colour = "grey45") + geom_errorbarh(aes(xmin = lo, xmax = hi), height = 0.2, colour = "${COL.main}") + geom_point(shape = 15, size = 2.5, colour = "${COL.main}") + scale_x_log10() + labs(x = ${rQ(L('Rapport de cotes cumulé ajusté (échelle log)', 'Adjusted cumulative odds ratio (log scale)'))}, y = NULL) + theme_rapport`, rcFigStore('fig', F).trim());
+    `fig <- ggplot(FO, aes(e, factor(t, levels = rev(t)))) + geom_vline(xintercept = 1, colour = "grey45") + geom_errorbar(aes(xmin = lo, xmax = hi), width = 0.2, orientation = "y", colour = "${COL.main}") + geom_point(shape = 15, size = 2.5, colour = "${COL.main}") + scale_x_log10() + labs(x = ${rQ(L('Rapport de cotes cumulé ajusté (échelle log)', 'Adjusted cumulative odds ratio (log scale)'))}, y = NULL) + theme_rapport`, rcFigStore('fig', F).trim());
   return out.join('\n') + '\n'; }
 
 /* ===== Étape D2 : analyse stratifiée de Mantel-Haenszel (OR de Woolf par strate, OR brut, OR commun, Breslow-Day avec correction de Tarone) ===== */
