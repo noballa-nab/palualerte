@@ -182,6 +182,7 @@ function ssBivTest(X, q, o) { const c = q.c, t = q.test || {}, lig = acadLab(c),
   const P = L('p', 'p'), ok = `!missing(${xv}) & !missing(${y})`, two = (cat && q.lv.length === 2) || !cat;
   // Groupes comparés : modalités de X (Y quantitative), ou Y = 0 / 1 (X quantitative)
   const grp = cat ? xv : SS_YB, val = cat ? y : xv, gA = cat ? 2 : 1, gB = cat ? 1 : 0;
+  if (t.name === 'wald') { ssBivSvyTest(X, q, o); return; }
   switch (t.name) {
     case 'chi2': X.sps.push(`CROSSTABS /TABLES=${xv} BY ${y} /STATISTICS=CHISQ /CELLS=COUNT ROW.`); X.do.push(`tabulate ${xv} ${y}, chi2 row`);
       ssCmp(X, lig, L('khi-deux', 'chi-square'), 'r(chi2)', t.stat); ssCmp(X, lig, L('ddl', 'df'), '(r(r)-1)*(r(c)-1)', t.df); ssCmp(X, lig, P, 'r(p)', t.p);
@@ -273,10 +274,11 @@ function ssPost(X, q, test, val, grp, lig) { const G = q.groups, K = G.length, l
     `SUMMARIZE /TABLES=g1 g2 z p p_holm /FORMAT=LIST NOCASENUM NOTOTAL /CELLS=NONE /TITLE=${spQ(`${X.tag} : ${L('comparaisons de Dunn, p ajustées par Holm', 'Dunn comparisons, Holm-adjusted p')}`)}.`, 'DATASET ACTIVATE donnees.', 'DATASET CLOSE dn_.');
   pairs.forEach(([i, j], k) => { const e = dn[k], nm = `${lab(i)} - ${lab(j)}`; ssSpss(X, nm, 'z Dunn', e.z); ssSpss(X, nm, L('p Dunn ajustée (Holm)', 'Dunn adjusted p (Holm)'), e.pAdj); }); }
 // Tableau de synthèse : un test par variable explicative
-function ssBivSynth(X, r) { const o = r.o; ssBivY(X, o); r.B.res.filter(q => !q.skip && q.test).forEach(q => ssBivTest(X, q, o)); }
+function ssBivSynth(X, r) { const o = r.o; ssBivY(X, o); if (o.S) ssSvy(X, o.S); r.B.res.filter(q => !q.skip && q.test).forEach(q => ssBivTest(X, q, o)); }
 // Point d'une variable : effectifs et pourcentages par modalité (Y binaire), ou description de chaque groupe (Y ou X quantitative)
 function ssBivDetail(X, r) { const q = r.R, o = r.o, c = q.c, bin = o.yType === 'bin';
-  ssMcPrep(X, c);
+  ssMcPrep(X, c); if (o.S) ssSvy(X, o.S);
+  if (o.S && q.kind === 'cat' && bin) { ssBivSvyDetail(X, q, o); return; }
   if (q.kind === 'cat' && bin) { ssCode(X, c, 'x_c', q.lv.map(l => ({ raw: [l], lab: bVal(c, l) })), null);
     X.sps.push(ssC(L('Valeurs du rapport', 'Report values') + ' : ' + q.rows.map(w => `${ssLab(bVal(c, w.l))} ${w.ev}/${w.n} (${ssPct(w.p)} %)`).join(' ; ')), `CROSSTABS /TABLES=x_c BY ${SS_YB} /CELLS=COUNT ROW.`);
     spsWilson(X, `AGGREGATE /OUTFILE=ic_ /BREAK=x_c /k=SUM(${SS_YB}) /n=NU(${SS_YB}).`, ssWilsonTitle(X), 'x_c');
@@ -569,6 +571,100 @@ function ssDerived(X) { const D = X.D, cols = (D.cols || []).filter(rcComputed);
   cols.filter(c => !done.has(c.key)).forEach(c => { const s = L(`${ssLab(acadLab(c))} : variable calculée par PaluAlerte non recalculée ici ; voir analyse_complete.R`, `${ssLab(acadLab(c))}: variable computed by PaluAlerte not recomputed here; see analyse_complete.R`); X.sps.push(ssC(s)); X.do.push(stC(s)); X.exp.push({ tag: X.tag, lig: ssLab(acadLab(c)), mes: 'absente', v: NaN, manque: true }); });
   X.sps.push('EXECUTE.', ''); X.do.push(''); X.tag = tag0; }
 
+/* ----- Étape D4c : enquêtes pondérées (plan de sondage : poids, grappes, strates) ----- */
+// Degrés de liberté d'un sous-groupe (domaine), comme degf() du package survey sur le plan restreint (subset) et comme PaluAlerte :
+// grappes moins strates parmi les observations du sous-groupe (sans grappe : chaque observation est une grappe)
+function ssDf(S, ids) { const C = new Set(), H = new Set(); ids.forEach(i => { const h = S.st ? S.st[i] : '1'; C.add(h + '|' + (S.cl ? S.cl[i] : 'o' + i)); H.add(h); }); return C.size - H.size; }
+const ssPlanIds = S => { const n = (S.w || S.cl || S.st).length, out = []; for (let i = 0; i < n; i++) if ((!S.w || (Number.isFinite(S.w[i]) && S.w[i] > 0)) && (!S.cl || S.cl[i])) out.push(i); return out; };
+// Plan de sondage, une fois par fichier : poids w_ (observations sans poids positif ou sans grappe hors du plan), grappe g_, strate s_
+function ssSvy(X, S) { if (X.svyOn) return; X.svyOn = true; const D = X.D, n = S.names || {}, col = nm => nm ? D.cols.find(c => c.name === nm) : null, cw = col(n.w), cc = col(n.cl), cs = col(n.st);
+  const s = L(`Plan de sondage : poids ${cw ? `« ${ssLab(cw.name)} »${n.dhs ? ' / 1 000 000' : ''}` : 'égaux à 1'}, grappes ${cc ? `« ${ssLab(cc.name)} »` : 'absentes (chaque observation est une unité primaire)'}, strates ${cs ? `« ${ssLab(cs.name)} »` : 'absentes'} ; observations sans poids positif${cc ? ' ou sans grappe' : ''} hors du plan, comme dans PaluAlerte et R. Estimation sur domaine : le plan entier est gardé et le calcul porte sur le sous-groupe (subpop dans Stata, SUBPOP ou DOMAIN dans SPSS, subset() dans R)`,
+    `Survey design: weights ${cw ? `"${ssLab(cw.name)}"${n.dhs ? ' / 1,000,000' : ''}` : 'equal to 1'}, clusters ${cc ? `"${ssLab(cc.name)}"` : 'none (each observation is a primary unit)'}, strata ${cs ? `"${ssLab(cs.name)}"` : 'none'}; observations without a positive weight${cc ? ' or without a cluster' : ''} outside the design, as in PaluAlerte and R. Domain estimation: the whole design is kept and the computation is restricted to the subgroup (subpop in Stata, SUBPOP or DOMAIN in SPSS, subset() in R)`);
+  const sv = (h, v) => h ? `COMPUTE ${v} = ${X.v(h)}.` : `COMPUTE ${v} = ${v === 'g_' ? 'LTRIM(STRING($CASENUM, F12.0))' : '"1"'}.`;
+  X.sps.push('', ssC(s), 'COMPUTE w_ = 1.', ...(cw ? ['COMPUTE w_ = $SYSMIS.', `IF (${X.v(cw)} <> "") w_ = NUMBER(REPLACE(REPLACE(${X.v(cw)}, " ", ""), ",", ".", 1), F40)${n.dhs ? ' / 1000000' : ''}.`] : []), 'IF NOT (w_ > 0) w_ = $SYSMIS.',
+    'STRING g_ s_ (A1000).', sv(cc, 'g_'), sv(cs, 's_'), ...(cc ? ['IF (g_ = "") w_ = $SYSMIS.'] : []), 'COMPUTE plan_ = NOT SYSMIS(w_).', 'EXECUTE.',
+    ssC(L('Fichier de plan de Complex Samples écrit dans le dossier courant ; estimateur de la variance : tirage avec remise des unités primaires (linéarisation), comme R et le rapport ; effet de plan par rapport à un tirage simple avec remise (SRSESTIMATOR TYPE=WR), comme svymean(deff = "replace")', 'Complex Samples plan file written in the current folder; variance estimator: with-replacement sampling of primary units (linearisation), as in R and the report; design effect relative to simple random sampling with replacement (SRSESTIMATOR TYPE=WR), as svymean(deff = "replace")')),
+    `CSPLAN ANALYSIS /PLAN FILE='plan_palualerte.csaplan' /PLANVARS ANALYSISWEIGHT=w_ /SRSESTIMATOR TYPE=WR /DESIGN STRATA=s_ CLUSTER=g_ /ESTIMATOR TYPE=WR.`, '');
+  const st = (h, v) => h ? `quietly generate strL ${v} = ${X.v(h)}` : `quietly generate strL ${v} = ${v === 'g_' ? 'string(_n)' : '"1"'}`;
+  X.do.push('', stC(s), 'capture drop w_ g_ s_ plan_', cw ? `quietly generate double w_ = real(subinstr(subinstr(${X.v(cw)}, " ", "", .), ",", ".", 1))${n.dhs ? ' / 1e6' : ''}` : 'quietly generate double w_ = 1', 'quietly replace w_ = . if !(w_ > 0)',
+    st(cc, 'g_'), st(cs, 's_'), ...(cc ? ['quietly replace w_ = . if g_ == ""'] : []), 'quietly generate byte plan_ = !missing(w_)',
+    stC(L('singleunit(certainty) : une strate à une seule grappe ne contribue pas à la variance, comme options(survey.lonely.psu = "certainty") dans R et comme le rapport', 'singleunit(certainty): a stratum with a single cluster does not contribute to the variance, as options(survey.lonely.psu = "certainty") in R and as the report')),
+    'svyset g_ [pweight = w_], strata(s_) singleunit(certainty)',
+    stC(L('ddl_dom : degrés de liberté d\'un sous-groupe = grappes - strates parmi ses observations, comme degf() de R sur le plan restreint (subset) et comme le rapport ; Stata, par défaut, prend ceux du plan entier : ils sont imposés par l\'option dof()', 'ddl_dom: degrees of freedom of a subgroup = clusters - strata among its observations, as R\'s degf() on the restricted design (subset) and as the report; Stata by default uses those of the whole design: they are set with the dof() option')),
+    'capture program drop ddl_dom', 'program define ddl_dom, rclass', '  syntax [if]', '  marksample tu', '  tempvar t h', '  quietly egen `t\' = tag(s_ g_) if `tu\' & plan_', '  quietly egen `h\' = tag(s_) if `tu\' & plan_',
+    '  quietly count if `t\' == 1', '  local c = r(N)', '  quietly count if `h\' == 1', '  return scalar df = `c\' - r(N)', 'end', ''); }
+// Colonnes de SPSS : degrés de liberté du plan entier (pas de ceux du sous-groupe) ; IC comparés seulement quand les deux coïncident
+const ssSpDfNote = X => ssC(L('Tests de Wald de SPSS : TYPE=CHISQUARE donne W = q × F, F étant celui du rapport et de R (W / q) ; TYPE=F donnerait le F ajusté (d - q + 1) / (d q) × W', 'SPSS Wald tests: TYPE=CHISQUARE gives W = q × F, F being that of the report and R (W / q); TYPE=F would give the adjusted F (d - q + 1) / (d q) × W')) + '\n' + ssC(L('SPSS Complex Samples prend les degrés de liberté du plan entier (grappes - strates) ; R, Stata (dof()) et le rapport, ceux du sous-groupe, et pour un modèle, grappes - strates + 1 - paramètres (svyglm) : IC et valeurs p de SPSS comparés seulement quand ces nombres coïncident ; proportions, erreurs types, coefficients et statistiques F toujours comparés', 'SPSS Complex Samples uses the degrees of freedom of the whole design (clusters - strata); R, Stata (dof()) and the report use those of the subgroup, and for a model clusters - strata + 1 - parameters (svyglm): SPSS CIs and p values compared only when these numbers coincide; proportions, standard errors, coefficients and F statistics always compared'));
+// Avertissement attendu de SPSS quand il reste moins d'un degré de liberté (le vérificateur ne l'accepte que dans un point qui porte cette mention)
+const ssSpSing = () => ssC(L('Avertissement attendu : matrice de covariance singulière (trop peu de grappes pour le nombre de paramètres), c\'est le cas « non calculable » du rapport et de R', 'Expected warning: singular covariance matrix (too few clusters for the number of parameters), the "not computable" case of the report and R'));
+// Variable qualitative pondérée : proportion, IC logit (loi de Student), effet de plan (tirage simple avec remise dans le sous-groupe), n effectif
+function ssQualSvy(X, r) { const c = r.c, S = r.S, nm = 'c_' + X.v(c).slice(0, 26), lv = r.rows.filter(q => q.raw !== r.oth).map(q => ({ raw: ssRawOf(r, q.raw), lab: q.m })), rows = r.rows;
+  ssSvy(X, S); const other = r.keep && rows.some(q => q.raw === r.oth) ? r.oth : null, K = ssCode(X, c, nm, lv, other), N = r.N, ids = r.ids || [], dD = ssDf(S, ids), dF = ssDf(S, ssPlanIds(S)), wor = rows.some(q => q.wor);
+  const rv = L('Valeurs du rapport', 'Report values') + ' : ' + rows.map(q => `${ssLab(q.m)} ${ssNum(q.n, 0)} (${ssPct(q.p)} % ; IC ${ssPct(q.lo)}–${ssPct(q.hi)} ; ${L('effet de plan', 'design effect')} ${ssNum(q.deff, 3)})`).join(' ; ');
+  X.sps.push(ssC(rv), ssSpDfNote(X), 'COMPUTE dom_ = plan_ AND NOT MISSING(' + nm + ').', 'FORMATS dom_ (F1.0).',
+    `CSTABULATE /PLAN FILE='plan_palualerte.csaplan' /TABLES VARIABLES=${nm} /SUBPOP TABLE=dom_ /CELLS TABLEPCT /STATISTICS SE CIN(95) DEFF COUNT /MISSING SCOPE=TABLE CLASSMISSING=EXCLUDE.`);
+  X.do.push(stC(rv), `ddl_dom if !missing(${nm})`, 'local d = max(1, r(df))', `svy, subpop(if !missing(${nm})) dof(\`d'): proportion ${nm}`, 'matrix T = r(table)',
+    stC(L('estat effects, srssubpop : tirage simple avec remise dans le sous-groupe, comme svymean(deff = "replace") et le rapport', 'estat effects, srssubpop: simple random sampling with replacement within the subgroup, as svymean(deff = "replace") and the report')), 'estat effects, srssubpop', 'matrix DE = r(deffsub)');
+  ssCmp(X, L('Total', 'Total'), L('ddl', 'df'), 'e(df_r)', Math.max(1, dD));
+  if (wor) { const s = L('Taille de la population déclarée : effet de plan du rapport par rapport à un tirage sans remise (svymean(deff = TRUE)), non comparé ici', 'Declared population size: report design effect relative to sampling without replacement (svymean(deff = TRUE)), not compared here'); X.sps.push(ssC(s)); X.do.push(stC(s)); }
+  rows.forEach((q, j) => { const lg = ssLab(q.m), J = j + 1;
+    X.do.push(`quietly count if ${nm} == ${J} & plan_`); ssCmp(X, lg, 'n', 'r(N)', q.n); ssCmp(X, lg, '%', `100 * T[1, ${J}]`, 100 * q.p); ssCmp(X, lg, L('ET', 'SE'), `100 * T[2, ${J}]`, 100 * q.se);
+    ssCmp(X, lg, L('IC bas', 'CI low'), `100 * T[5, ${J}]`, 100 * q.lo); ssCmp(X, lg, L('IC haut', 'CI high'), `100 * T[6, ${J}]`, 100 * q.hi);
+    ssSpss(X, lg, 'n', q.n); ssSpss(X, lg, '%', 100 * q.p); ssSpss(X, lg, L('ET', 'SE'), 100 * q.se, { tol: 1e-4 });
+    if (dD === dF) { ssSpss(X, lg, L('IC bas', 'CI low'), 100 * q.lo); ssSpss(X, lg, L('IC haut', 'CI high'), 100 * q.hi); }
+    if (!wor && Number.isFinite(q.deff)) { ssCmp(X, lg, L('effet de plan', 'design effect'), `DE[1, ${J}]`, q.deff); ssCmp(X, lg, L('n effectif', 'effective n'), `${N} / DE[1, ${J}]`, N / q.deff); ssSpss(X, lg, L('effet de plan', 'design effect'), q.deff, { tol: 1e-3 }); } });
+  X.do.push(`quietly count if !missing(${nm}) & plan_`); ssCmp(X, L('Total', 'Total'), 'n', 'r(N)', N); ssSpss(X, L('Total', 'Total'), 'n', N); }
+// Croisement pondéré : variable dépendante et observations du plan ; indicatrices de X (référence = première modalité)
+function ssBivSvyPrep(X, q, o) { const c = q.c, bin = o.yType === 'bin', cat = q.kind === 'cat', y = bin ? SS_YB : SS_YN, xv = cat ? 'x_c' : 'x_n', d = [];
+  if (cat) q.lv.slice(1).forEach((l, i) => { const nm = `xd_${i + 2}`; d.push(nm); X.sps.push(`COMPUTE ${nm} = (x_c = ${i + 2}).`); X.do.push(`capture drop ${nm}`, `quietly generate byte ${nm} = (x_c == ${i + 2}) if !missing(x_c)`); });
+  X.sps.push(`COMPUTE okb_ = plan_ AND NOT MISSING(${xv}) AND NOT MISSING(${y}).`, 'FORMATS okb_ (F1.0).'); X.do.push('capture drop okb_', `quietly generate byte okb_ = plan_ & !missing(${xv}, ${y})`);
+  return { y, xv, d: cat ? d : [xv] }; }
+// Test de Wald du croisement pondéré (svyglm, puis regTermTest dans R) : F = W / q, ddl (q, grappes - strates + 1 - paramètres)
+function ssBivSvyTest(X, q, o) { const c = q.c, t = q.test, lig = acadLab(c), bin = o.yType === 'bin', cat = q.kind === 'cat', { y, d } = ssBivSvyPrep(X, q, o), P = d.length + 1, low = !!t.dfLow;
+  const cmd = bin ? 'logit' : 'regress', opt = bin ? ', tolerance(1e-10) ltolerance(1e-12)' : '', spc = bin ? `CSLOGISTIC ${y}(LOW) WITH ${d.join(' ')}` : `CSGLM ${y} WITH ${d.join(' ')}`;
+  if (low) X.sps.push(ssSpSing());
+  X.sps.push(ssSpDfNote(X), `${spc} /PLAN FILE='plan_palualerte.csaplan' /DOMAIN VARIABLE=okb_(1) /MODEL ${d.join(' ')} /INTERCEPT INCLUDE=YES /STATISTICS PARAMETER SE TTEST /TEST TYPE=CHISQUARE PADJUST=LSD /MISSING CLASSMISSING=EXCLUDE.`);
+  X.do.push(stC(L(`Modèle pondéré (${bin ? 'logistique' : 'linéaire'}) sur le sous-groupe ; ddl = grappes - strates + 1 - ${P} paramètres, comme svyglm${low ? ' ; ici moins de 1 : valeurs p et IC non calculables, comme dans R et le rapport (coefficients et erreurs types comparés)' : ''}`, `Weighted ${bin ? 'logistic' : 'linear'} model on the subgroup; df = clusters - strata + 1 - ${P} parameters, as svyglm${low ? '; here below 1: p values and CIs not computable, as in R and the report (coefficients and standard errors compared)' : ''}`)),
+    'ddl_dom if okb_', `local d = r(df) + 1 - ${P}`, `svy, subpop(okb_)${low ? '' : " dof(`d')"}: ${cmd} ${y} ${d.join(' ')}${opt}`);
+  if (cat && bin) q.rows.forEach((w, k) => { if (!k || w.sep || !Number.isFinite(w.or)) return; const v = d[k - 1], lg = ssLab(bVal(c, w.l)), b = Math.log(w.or), qt = low ? NaN : tInv975(t.df2), se = low ? NaN : (Math.log(w.orHi) - b) / qt;
+    ssCmp(X, lg, 'b', `_b[${v}]`, b); ssSpss(X, lg, 'b', b, { tol: 1e-5 });
+    if (!low) { ssCmp(X, lg, L('ET', 'SE'), `_se[${v}]`, se); ssCmp(X, lg, 'OR', `exp(_b[${v}])`, w.or); ssCmp(X, lg, L('IC bas', 'CI low'), `exp(_b[${v}] - invttail(e(df_r), 0.025) * _se[${v}])`, w.orLo); ssCmp(X, lg, L('IC haut', 'CI high'), `exp(_b[${v}] + invttail(e(df_r), 0.025) * _se[${v}])`, w.orHi); ssSpss(X, lg, L('ET', 'SE'), se, { tol: 1e-4 }); } });
+  if (!cat && bin) { ssCmp(X, lig, 'b', `_b[${d[0]}]`, q.b); ssCmp(X, lig, L('ET', 'SE'), `_se[${d[0]}]`, q.sb); ssSpss(X, lig, 'b', q.b, { tol: 1e-5 }); ssSpss(X, lig, L('ET', 'SE'), q.sb, { tol: 1e-4 }); }
+  if (low) return;
+  X.do.push(stC(L('Test de Wald non ajusté (nosvyadjust) : F = W / q, comme regTermTest de R et le rapport', 'Unadjusted Wald test (nosvyadjust): F = W / q, as R\'s regTermTest and the report')), `test ${d.join(' ')}, nosvyadjust`);
+  if (Number.isFinite(t.stat)) { ssCmp(X, lig, 'F', 'r(F)', t.stat); ssCmp(X, lig, L('ddl2', 'df2'), 'r(df_r)', t.df2); ssSpss(X, lig, L('khi-deux de Wald (q × F)', 'Wald chi-square (q × F)'), t.stat * t.df, { tol: 1e-4 }); }
+  ssCmp(X, lig, 'p', 'r(p)', t.p); }
+// Proportions pondérées de chaque modalité (Y binaire) : moyenne pondérée de y sur le sous-groupe, IC logit à grappes - strates du sous-groupe ddl
+function ssBivSvyDetail(X, q, o) { const c = q.c;
+  ssCode(X, c, 'x_c', q.lv.map(l => ({ raw: [l], lab: bVal(c, l) })), null); X.sps.push(`COMPUTE okb_ = plan_ AND NOT MISSING(x_c) AND NOT MISSING(${SS_YB}).`, 'FORMATS okb_ (F1.0).'); X.do.push('capture drop okb_', `quietly generate byte okb_ = plan_ & !missing(x_c, ${SS_YB})`);
+  const rv = L('Valeurs du rapport', 'Report values') + ' : ' + q.rows.map(w => `${ssLab(bVal(c, w.l))} ${w.ev}/${w.n} (${ssPct(w.p)} % ; IC ${ssPct(w.lo)}–${ssPct(w.hi)})`).join(' ; ');
+  X.sps.push(ssC(rv), ssSpDfNote(X), `CSTABULATE /PLAN FILE='plan_palualerte.csaplan' /TABLES VARIABLES=x_c BY ${SS_YB} /SUBPOP TABLE=okb_ /CELLS ROWPCT /STATISTICS SE CIN(95) COUNT /MISSING SCOPE=TABLE CLASSMISSING=EXCLUDE.`);
+  X.do.push(stC(rv), stC(L('IC logit, comme svyciprop(method = "logit") de R : logit(p) ± t × ET / (p (1 - p)), t à grappes - strates du sous-groupe ddl', 'Logit CI, as R\'s svyciprop(method = "logit"): logit(p) ± t × SE / (p (1 - p)), t with clusters - strata of the subgroup df')));
+  q.rows.forEach((w, j) => { const lg = ssLab(bVal(c, w.l)), J = j + 1, inner = w.p > 0 && w.p < 1;
+    X.do.push(`ddl_dom if okb_ & x_c == ${J}`, 'local d = max(1, r(df))', `quietly svy, subpop(if okb_ & x_c == ${J}) dof(\`d'): mean ${SS_YB}`, `local p = _b[${SS_YB}]`, `local s = _se[${SS_YB}]`, "local e = invttail(`d', 0.025) * `s' / (`p' * (1 - `p'))");
+    ssCmp(X, lg, '%', '100 * `p\'', 100 * w.p); ssSpss(X, lg, '%', 100 * w.p); if (Number.isFinite(w.se)) { ssCmp(X, lg, L('ET', 'SE'), '100 * `s\'', 100 * w.se); ssSpss(X, lg, L('ET', 'SE'), 100 * w.se, { tol: 1e-4 }); }
+    if (inner) { ssCmp(X, lg, L('IC bas', 'CI low'), "100 * invlogit(logit(`p') - `e')", 100 * w.lo); ssCmp(X, lg, L('IC haut', 'CI high'), "100 * invlogit(logit(`p') + `e')", 100 * w.hi); }
+    X.do.push(`quietly count if okb_ & x_c == ${J}`); ssCmp(X, lg, 'n', 'r(N)', w.n); ssSpss(X, lg, 'n', w.n); }); }
+// Modèle multivarié pondéré : svy, subpop() ; ddl = grappes - strates + 1 - paramètres (svyglm) ; effets bruts sur les mêmes observations
+function ssModelSvy(X, r) { const M = r.M, m = r.m, o = r.o, D = M.design, bin = o.fam === 'binomial', poi = m.fam === 'poisson', S = o.S;
+  const y = bin ? SS_YB : SS_YN; ssBivY(X, { Y: o.Y, yType: bin ? 'bin' : 'num', ev: o.ev, yLab: o.yLab, evLab: o.evLab, nonLab: o.nonLab || (() => L('Non', 'No')) }); ssSvy(X, S);
+  const { vars, groups, labs } = ssDesign(X, D, y), B = m.fit, P = vars.length + 1, low = !!B.dfLow, cmd = bin ? 'logit' : poi ? 'poisson' : 'regress', opt = bin || poi ? ', tolerance(1e-10) ltolerance(1e-12)' : '', kind = bin ? L('logistique', 'logistic') : poi ? 'Poisson' : L('linéaire', 'linear');
+  X.sps.push('COMPUTE ok_ = ok_ AND plan_.', 'FORMATS ok_ (F1.0).'); X.do.push('quietly replace ok_ = ok_ & plan_');
+  const s = L(`Modèle ${kind} pondéré ; n = ${M.n} observations complètes du plan ; ddl = grappes - strates + 1 - ${P} paramètres, comme svyglm${low ? ' ; ici moins de 1 : valeurs p et IC non calculables, comme dans R et le rapport (coefficients et erreurs types comparés)' : ''} ; coefficients sur l'échelle du modèle`, `Weighted ${kind} model; n = ${M.n} complete observations of the design; df = clusters - strata + 1 - ${P} parameters, as svyglm${low ? '; here below 1: p values and CIs not computable, as in R and the report (coefficients and standard errors compared)' : ''}; coefficients on the model scale`);
+  X.sps.push(ssC(s), ssSpDfNote(X)); if (low || groups.some((g, j) => { const c0 = m.crude[groups.slice(0, j).reduce((a, h) => a + h.length, 0)]; return !c0 || !Number.isFinite(c0.p); })) X.sps.push(ssSpSing()); X.do.push(stC(s), 'ddl_dom if ok_', 'local dd = r(df)');
+  const spCmd = v => bin ? `CSLOGISTIC ${y}(LOW) WITH ${v.join(' ')} /PLAN FILE='plan_palualerte.csaplan' /DOMAIN VARIABLE=ok_(1) /MODEL ${v.join(' ')} /INTERCEPT INCLUDE=YES /STATISTICS PARAMETER SE TTEST /TEST TYPE=CHISQUARE PADJUST=LSD /MISSING CLASSMISSING=EXCLUDE.`
+    : poi ? ssC(L('Poisson pondéré : pas de procédure Complex Samples dans SPSS 26 (CSGLM est linéaire, CSLOGISTIC logistique) ; voir Stata ou analyse_complete.R', 'Weighted Poisson: no Complex Samples procedure in SPSS 26 (CSGLM is linear, CSLOGISTIC logistic); see Stata or analyse_complete.R'))
+    : `CSGLM ${y} WITH ${v.join(' ')} /PLAN FILE='plan_palualerte.csaplan' /DOMAIN VARIABLE=ok_(1) /MODEL ${v.join(' ')} /INTERCEPT INCLUDE=YES /STATISTICS PARAMETER SE TTEST /TEST TYPE=CHISQUARE PADJUST=LSD /MISSING CLASSMISSING=EXCLUDE.`;
+  const ne = k => M.sep && M.sep.has(k), cmp = (lg, v, b, se, p, sp) => { ssCmp(X, lg, 'b', `_b[${v}]`, b, { tol: 1e-6 * Math.max(1, Math.abs(b)) }); ssCmp(X, lg, L('ET', 'SE'), `_se[${v}]`, se, { tol: 1e-5 * se });
+    if (Number.isFinite(p)) ssCmp(X, lg, 'p', `2 * ttail(e(df_r), abs(_b[${v}] / _se[${v}]))`, p, { tol: 1e-5 * Math.max(p, 1e-6) });
+    if (sp) { ssSpss(X, lg, 'b', b, { tol: 1e-5 * Math.max(1, Math.abs(b)) }); ssSpss(X, lg, L('ET', 'SE'), se, { tol: 1e-4 * se }); } };
+  X.sps.push(ssC(L('Modèle ajusté', 'Adjusted model')), spCmd(vars)); X.do.push(stC(L('Modèle ajusté', 'Adjusted model')), `local d = \`dd' + 1 - ${P}`, `svy, subpop(ok_)${low ? '' : " dof(`d')"}: ${cmd} ${y} ${vars.join(' ')}${opt}`);
+  if (!low) ssCmp(X, L('modèle ajusté', 'adjusted model'), L('ddl', 'df'), 'e(df_r)', B.dfD);
+  vars.forEach((v, k) => { if (!ne(k)) cmp(`${labs[k]} (${L('ajusté', 'adjusted')})`, v, B.beta[k + 1], B.se[k + 1], low ? NaN : B.pval[k + 1], !poi); });
+  X.sps.push(ssC(L('Effets bruts : une variable à la fois, mêmes observations', 'Crude effects: one variable at a time, same observations'))); X.do.push(stC(L('Effets bruts : une variable à la fois, mêmes observations', 'Crude effects: one variable at a time, same observations')));
+  let k0 = 0; groups.forEach(g => { const c0 = m.crude[k0], lw = !c0 || !Number.isFinite(c0.p); X.sps.push(spCmd(g)); X.do.push(`local d = \`dd' + 1 - ${g.length + 1}`, `quietly svy, subpop(ok_)${lw ? '' : " dof(`d')"}: ${cmd} ${y} ${g.join(' ')}${opt}`);
+    g.forEach((v, i) => { const k = k0 + i, c = m.crude[k]; if (ne(k) || !c) return; cmp(`${labs[k]} (${L('brut', 'crude')})`, v, c.b, c.se, lw ? NaN : c.p, !poi); }); k0 += g.length; }); }
+
 /* ----- Assemblage ----- */
 const SS_LATER = { model: 'D4b', ord: 'D4b', mh: 'D4b', pair: 'D4b', scale: 'D4b' };
 function ssBuild(rep) { const X = ssCtx(rep); ssHead(X); ssDerived(X);
@@ -577,7 +673,9 @@ function ssBuild(rep) { const X = ssCtx(rep); ssHead(X); ssDerived(X);
     const h = `---- ${p.num ? p.num + ' ' : ''}${ssLab(p.h)}${ref ? ` (${ref})` : ''} ----`; X.sps.push(ssC(h)); X.do.push(stC(h));
     const later = (k, why) => { const s = L(`Point traité à l'étape ${k}${why ? ' (' + why + ')' : ''} : voir analyse_complete.R`, `Point handled in step ${k}${why ? ' (' + why + ')' : ''}: see analyse_complete.R`); X.sps.push(ssC(s)); X.do.push(stC(s)); };
     try { if (!r) { if (!ssCap(X, p.pt.id)) { const s = /:qc|audit|controle/i.test(String(p.pt.id)) || !p.pt.id ? L('Contrôle des données : décisions de l\'audit appliquées à la lecture des données (début du fichier)', 'Data check: audit decisions applied when reading the data (start of the file)') : L('Point sans calcul à refaire : voir le rapport et analyse_complete.R', 'Point with no computation to redo: see the report and analyse_complete.R'); X.sps.push(ssC(s)); X.do.push(stC(s)); } }
-      else if ((r.S && r.k === 'qual') || (r.o && r.o.S)) later('D4c', L('enquête pondérée', 'weighted survey'));
+      else if (r.S && r.k === 'qual') ssQualSvy(X, r);
+      else if (r.o && r.o.S && r.k === 'model' && (r.m.nb || r.m.robust)) later('D4c', L('enquête pondérée', 'weighted survey'));
+      else if (r.o && r.o.S && r.k === 'model') ssModelSvy(X, r);
       else if (r.k === 'qual') ssQual(X, r);
       else if (r.k === 'multi') ssMulti(X, r);
       else if (r.k === 'quant') { if (p.pt.table) ssQuant(X, r, r.name); else { const s = L('Statistiques dans le tableau descriptif de synthèse', 'Statistics in the summary descriptive table'); X.sps.push(ssC(s)); X.do.push(stC(s)); } }

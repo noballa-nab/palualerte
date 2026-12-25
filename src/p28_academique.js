@@ -81,7 +81,7 @@ function acadIntBar(id, x, name, med) { const lo = Math.min(...x), hi = Math.max
 const acadPoint = o => Object.assign({ level: 3, resultats: [], prudence: [], table: null, fig: null, def: 'table', procs: [], refs: [] }, o);
 // Proportion d'une modalité : Wilson, ou pondérée selon le plan de sondage
 function acadProp(ids, hit, S) { const n = ids.filter(hit).length, N = ids.length;
-  if (S) { const sp = svyDeff(ids.map(i => hit(i) ? 1 : 0), ids.map(i => S.w ? S.w[i] : 1), S.cl ? ids.map(i => S.cl[i]) : null, S.st ? ids.map(i => S.st[i]) : null, S.N, svyPadOf(S, ids)); return { n, p: sp.p, lo: sp.lo, hi: sp.hi, deff: sp.deff, wor: sp.wor, N: sp.N }; }
+  if (S) { const sp = svyDeff(ids.map(i => hit(i) ? 1 : 0), ids.map(i => S.w ? S.w[i] : 1), S.cl ? ids.map(i => S.cl[i]) : null, S.st ? ids.map(i => S.st[i]) : null, S.N, svyPadOf(S, ids)); return { n, p: sp.p, lo: sp.lo, hi: sp.hi, se: sp.se, deff: sp.deff, wor: sp.wor, N: sp.N }; }
   const [lo, hi] = wilson(n, N); return { n, p: n / N, lo, hi }; }
 const acadIds = (raw, S) => raw.map((_, i) => i).filter(i => aFilled(raw[i]) && (!S || ((!S.w || Number.isFinite(S.w[i])) && (!S.cl || S.cl[i]))));
 const acadMissNote = m => m ? L(`Données manquantes : ${fmt(m, 0)} (exclues).`, `Missing data: ${fmt(m, 0)} (excluded).`) : '';
@@ -124,7 +124,7 @@ function ptDescQual(c, o = {}) { const fr = aFr(), S = o.svy || null, raw = c.ra
     table: { caption: cap, head: [name].concat(S ? [L('n (non pondéré)', 'n (unweighted)'), L('% (pondéré)', '% (weighted)')] : ['n', '%'], [L('IC 95 %', '95% CI')], S ? [L('Effet de plan', 'Design effect'), L('n effectif', 'Effective n')] : []), rows, note },
     fig: { id, caption: cap + (S ? L(' ; pourcentages pondérés', '; weighted percentages') : ''), html: acadFigBox(id, Math.max(150, 30 * st.length + 70)), make: () => acadBarH(id, st, o.nm || acadLab(c), null, !!S) },
     ord: all.length >= 2 && all.length <= 15 ? { k: norm(c.key), levels: all, on: false } : null,
-    r: { k: 'qual', c, S, N, rows: st.map(q => ({ raw: q.raw, m: q.m, n: q.n, p: q.p, lo: q.lo, hi: q.hi })), keep: keep ? [...keep] : null, oth: OTH, head: [name].concat(S ? [L('n (non pondéré)', 'n (unweighted)'), L('% (pondéré)', '% (weighted)')] : ['n', '%'], [L('IC 95 %', '95% CI')], S ? [L('Effet de plan', 'Design effect'), L('n effectif', 'Effective n')] : []) },
+    r: { k: 'qual', c, S, N, ids: S ? ids : null, rows: st.map(q => ({ raw: q.raw, m: q.m, n: q.n, p: q.p, lo: q.lo, hi: q.hi, se: q.se, deff: q.deff, wor: q.wor })), keep: keep ? [...keep] : null, oth: OTH, head: [name].concat(S ? [L('n (non pondéré)', 'n (unweighted)'), L('% (pondéré)', '% (weighted)')] : ['n', '%'], [L('IC 95 %', '95% CI')], S ? [L('Effet de plan', 'Design effect'), L('n effectif', 'Effective n')] : []) },
     procs: [S ? 'freqSvy' : 'freq'].concat(DI.procs), refs: [S ? 'lumley' : 'wilson'].concat(DI.procs.length ? ['kish65'] : []) }); }
 
 // § 5.2 Ordre d'une variable ordonnée : échelle reconnue (Likert, fréquence, niveau…), type « ordinale » du projet, ou ordre choisi par l'utilisateur
@@ -163,7 +163,7 @@ function ptDescOrd(c, info, o = {}) { const fr = aFr(), S = o.svy || null, { lev
   return acadPoint({ id: (o.pre || 'ac') + ':' + c.key, titre: o.titre || name, level: o.level || 3, resultats: [r1, DI.txt].filter(Boolean), def: 'table',
     table: { caption: cap, head: [name].concat(S ? [L('n (non pondéré)', 'n (unweighted)'), L('% (pondéré)', '% (weighted)')] : ['n', '%'], [L('IC 95 %', '95% CI'), S ? L('% cumulé (pondéré)', 'Cumulative % (weighted)') : L('% cumulé', 'Cumulative %')], S ? [L('Effet de plan', 'Design effect'), L('n effectif', 'Effective n')] : []), rows, note },
     fig: { id, caption: cap + L(' ; modalités dans l\'ordre de l\'échelle', '; categories in scale order') + (S ? L(' ; pourcentages pondérés', '; weighted percentages') : ''), html: acadFigBox(id, Math.max(150, 30 * k + 70)), make: () => acadBarH(id, st, acadLab(c), acadSeq(k), !!S) },
-    ord: { k: info.k, levels, on: true }, r: { k: 'qual', c, S, cum: true, map: rcMap(c.raw, lab), N, rows: st.map((q, j) => ({ raw: levels[j], m: q.m, n: q.n, p: q.p, lo: q.lo, hi: q.hi })), colors: acadSeq(k), head: [name].concat(S ? [L('n (non pondéré)', 'n (unweighted)'), L('% (pondéré)', '% (weighted)')] : ['n', '%'], [L('IC 95 %', '95% CI'), S ? L('% cumulé (pondéré)', 'Cumulative % (weighted)') : L('% cumulé', 'Cumulative %')], S ? [L('Effet de plan', 'Design effect'), L('n effectif', 'Effective n')] : []) },
+    ord: { k: info.k, levels, on: true }, r: { k: 'qual', c, S, cum: true, map: rcMap(c.raw, lab), N, ids: S ? ids : null, rows: st.map((q, j) => ({ raw: levels[j], m: q.m, n: q.n, p: q.p, lo: q.lo, hi: q.hi, se: q.se, deff: q.deff, wor: q.wor })), colors: acadSeq(k), head: [name].concat(S ? [L('n (non pondéré)', 'n (unweighted)'), L('% (pondéré)', '% (weighted)')] : ['n', '%'], [L('IC 95 %', '95% CI'), S ? L('% cumulé (pondéré)', 'Cumulative % (weighted)') : L('% cumulé', 'Cumulative %')], S ? [L('Effet de plan', 'Design effect'), L('n effectif', 'Effective n')] : []) },
     procs: ['ord', S ? 'freqSvy' : 'freq'].concat(DI.procs), refs: [S ? 'lumley' : 'wilson'].concat(DI.procs.length ? ['kish65'] : []) }); }
 
 // § 5.3 Questions à choix multiple : (a) une colonne de codes séparés par des espaces (Kobo select_multiple) ;

@@ -67,7 +67,7 @@ for i, b in enumerate(blocs):
     except Exception as e: err = str(e)
     try: spss.Submit("OMSEND TAG='b%d'." % i)
     except Exception: pass
-    res.append({'tete': b.split('\n', 1)[0], 'xml': f, 'err': err})
+    res.append({'tete': b.split('\n', 1)[0], 'xml': f, 'err': err, 'sing': ('Avertissement attendu : matrice de covariance singuli' in b) or ('Expected warning: singular covariance matrix' in b)})
 json.dump(res, open('blocs.json', 'w', encoding='utf-8'))
 spss.StopSPSS()
 '''
@@ -81,7 +81,10 @@ def nombres(f):
             try: out.append(float(el.get('number')))
             except ValueError: pass
         if t == 'pivotTable' and el.get('subType') == 'Warnings':
-            warn.append(' '.join(x.get('text', '') for x in el.iter() if x.tag.split('}')[-1] == 'cell')[:200])
+            txt = ' '.join(x.get('text', '') for x in el.iter() if x.tag.split('}')[-1] == 'cell')
+            # note affichée par chaque procédure Complex Samples (cohérence du fichier de plan non vérifiée) : information, pas un défaut
+            if not re.sub(r'This procedure does not check the consistency of the working data file with the plan file\.[^.]*\.', '', txt).strip(): continue
+            warn.append(txt[:200])
         if t == 'textBlock' or t == 'text':
             if el.text and re.search(r'(?i)error #|erreur n°', el.text): warn.append(el.text.strip()[:200])
     return out, warn
@@ -96,7 +99,10 @@ def spss_cas(cas, nom, att):
         B = json.load(open(os.path.join(d, 'blocs.json'), encoding='utf-8'))
         errs = [b['tete'][:70] + ' : ' + b['err'][:120] for b in B if b['err']]; nums = []; warns = []
         for b in B:
-            n, w = nombres(b['xml']); nums.append((b['tete'], n)); warns += [b['tete'][:60] + ' : ' + x for x in w]
+            n, w = nombres(b['xml']); nums.append((b['tete'], n))
+            # point annoncé comme « non calculable » (moins d'un degré de liberté) : matrice de covariance singulière attendue, et seulement là
+            if b.get('sing'): w = [x for x in w if 'design-based covariance matrix is singular' not in x]
+            warns += [b['tete'][:60] + ' : ' + x for x in w]
     except Exception as e:
         note(False, f'{nom} : SPSS n\'a pas pu exécuter analyse.sps ({e})'); return
     finally: shutil.rmtree(d, ignore_errors=True)

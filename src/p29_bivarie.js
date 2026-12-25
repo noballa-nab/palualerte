@@ -83,8 +83,8 @@ function acadBivStats(o) { // o : { Y, yv, yType ('bin' | 'num'), ev, Xs, S: { w
       if (lv0.length > 12) return res.push({ c, skip: true, nLev: lv0.length });
       const lv = lv0, at = i => String(c.raw[i]).trim(), ids2 = ids.filter(i => lv.includes(at(i))), r = { c, kind: 'cat', lv, n: ids2.length };
       if (bin) { r.rows = lv.map(l => { const il = ids2.filter(i => at(i) === l), ev = il.filter(i => yv[i] === 1).length, n = il.length;
-          let p = ev / n, lo, hi; if (S) { const sp = svyProp(il.map(i => yv[i]), il.map(W), S.cl ? il.map(i => S.cl[i]) : null, S.st ? il.map(i => S.st[i]) : null, svyPadOf(S, il)); p = sp.p; lo = sp.lo; hi = sp.hi; } else [lo, hi] = wilson(ev, n);
-          return { l, n, ev, non: n - ev, p, lo, hi }; });
+          let p = ev / n, lo, hi, se; if (S) { const sp = svyProp(il.map(i => yv[i]), il.map(W), S.cl ? il.map(i => S.cl[i]) : null, S.st ? il.map(i => S.st[i]) : null, svyPadOf(S, il)); p = sp.p; lo = sp.lo; hi = sp.hi; se = sp.se; } else [lo, hi] = wilson(ev, n);
+          return { l, n, ev, non: n - ev, p, lo, hi, se }; });
         // Variable ordonnée de plus de deux modalités (échelle, quintiles…) : test de tendance de Cochran-Armitage, scores 1, 2, 3…
         if (!S && lv.length >= 3 && acadOrd(c)) { r.trend = cochranArmitage(r.rows.map(q => q.ev), r.rows.map(q => q.n)); procs.add('trend'); refs.add('cochran54'); refs.add('armitage'); }
         const tab = r.rows.map(q => [q.ev, q.non]), f = fit(ids2.map(i => [1].concat(lv.slice(1).map(l => at(i) === l ? 1 : 0))), ids2.map(i => yv[i]), ids2, 'binomial'), q = qOf(f);
