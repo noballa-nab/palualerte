@@ -60,7 +60,8 @@ const GRAB = () => { const approx = [], rep = window.__REP, CN = capNums(rep), c
   rep.sections.forEach(s => s.blocks.forEach(b => { if (!b.table) return; const lab = (LANG === 'fr' ? 'Tableau ' : 'Table ') + CN.T[t++].lab, pt = b._pid && rep._rPts && rep._rPts[b._pid];
     if (pt && pt.r && rcPoint(pt, null, null)) { tabs[lab] = b.table.rows.map(r => r.map(clean)); if (pt.r.k === 'bivSynth') tabs[lab].forEach((r, i) => { if (r.some(x => /\^c$/.test(x))) approx.push([lab, i + 1]); }); } }));
   const pk = rcPackData(rep);  // étape D3 : script complet et fichier de données du paquet
-  return { approx, tabs, complet: rcComplete(rep), pack: pk && { name: pk.name, text: pk.text }, code: rcScript(rep), annexe: !!rep.sections.find(s => s._k === 'rcode' && s.blocks.length > 2), titre: (rep.sections.find(s => s._k === 'rcode') || {}).title || '', data: window.__DATA || null }; };
+  const ss = typeof ssBuild === 'function' ? ssBuild(rep) : null;  // étape D4 : syntaxe SPSS, do-file Stata et valeurs attendues
+  return { approx, tabs, ss, complet: rcComplete(rep), pack: pk && { name: pk.name, text: pk.text }, code: rcScript(rep), annexe: !!rep.sections.find(s => s._k === 'rcode' && s.blocks.length > 2), titre: (rep.sections.find(s => s._k === 'rcode') || {}).title || '', data: window.__DATA || null }; };
 
 (async () => { let ws, ok = true; try {
   let tgt; for (let k = 0; k < 50 && !tgt; k++) { await sleep(200); try { tgt = (await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json()).find(t => t.type === 'page'); } catch (e) { } }
@@ -81,6 +82,8 @@ const GRAB = () => { const approx = [], rep = window.__REP, CN = capNums(rep), c
     const TXT = C.expect ? await ev("(document.querySelector('#xOut') || document.body).innerText.replace(/\\s+/g, ' ')", false) : '', textes = (C.expect || []).map(s => ({ s, ok: TXT.includes(s) }));
     if (C.file) fs.copyFileSync(path.join(__dirname, C.file), path.join(dir, C.file)); else if (G.data) fs.writeFileSync(path.join(dir, G.data.name), G.data.text);
     fs.writeFileSync(path.join(dir, 'analyse.R'), G.code);
+    for (const f of ['analyse.sps', 'analyse.do', 'attendu_ss.json']) fs.rmSync(path.join(dir, f), { force: true });
+    if (G.ss) { fs.writeFileSync(path.join(dir, 'analyse.sps'), G.ss.sps); fs.writeFileSync(path.join(dir, 'analyse.do'), G.ss.do); fs.writeFileSync(path.join(dir, 'attendu_ss.json'), JSON.stringify(G.ss.exp, null, 1)); }
     // Étape D3 : paquet « Analyse complète R » (script et fichier de données), exécuté par Rscript dans verifier_sortie_R.R
     const dc = path.join(dir, 'complet'); fs.rmSync(dc, { recursive: true, force: true }); fs.rmSync(path.join(dir, 'paquet.zip'), { force: true });
     // Paquet ZIP produit par le bouton lui-même (analyse libre : « Analyse complète R (ZIP) » ; projet : « Reproduire dans R »), téléchargement intercepté
