@@ -47,7 +47,7 @@ function ssHead(X) { const { rep, Dd, D, N, fr } = X, fn = Dd ? Dd.name : 'donne
     ssC(L(`Gardez ce fichier dans le dossier de « ${fn} ». Si SPSS ne trouve pas le fichier, retirez l'astérisque de la ligne CD ci-dessous et indiquez ce dossier`, `Keep this file in the folder of "${fn}". If SPSS cannot find the file, remove the asterisk of the CD line below and give that folder`)),
     '* CD "C:/chemin/du/dossier".',
     ssC(L('PRESERVE et RESTORE (à la fin) : le point décimal n\'est imposé que pendant cette syntaxe, vos réglages sont ensuite rétablis', 'PRESERVE and RESTORE (at the end): the decimal point is set only while this syntax runs, your settings are then restored')),
-    'PRESERVE.', 'SET DECIMAL=DOT.', '',
+    'PRESERVE.', 'SET DECIMAL=DOT MXLOOP=100000.', ssC(L('Réglages rétablis à la fin du fichier (RESTORE)', 'Settings restored at the end of the file (RESTORE)')), '',
     ssC(L('1. Lecture des données : toutes les colonnes en texte, comme dans PaluAlerte', '1. Reading the data: every column as text, as in PaluAlerte')),
     `GET DATA /TYPE=TXT /FILE=${spQ(fn)} /ENCODING='UTF8' /ARRANGEMENT=DELIMITED /DELCASE=LINE /FIRSTCASE=2 /DELIMITERS=${spQ(del === '\t' ? '\\t' : del)} /QUALIFIER='"'`,
     '  /VARIABLES=' + vars.map(n => `${n} A1000`).join(' ') + '.',
@@ -153,12 +153,13 @@ function ssQuant(X, r, lig) { const c = r.c, nm = 'n_' + X.v(c).slice(0, 26), d 
   if (mc) { X.do.push('local k = 0', 'while binomial(_N, `k\', 0.5) < 0.025 {', '  local ++k', '}', 'local k = max(1, `k\')');
     ssCmp(X, lig, L('IC bas médiane', 'median CI low'), `${nm}[\`k']`, mc.lo); ssCmp(X, lig, L('IC haut médiane', 'median CI high'), `${nm}[_N - \`k' + 1]`, mc.hi); }
   X.do.push('restore');
-  // Shapiro-Wilk de Stata (swilk) : autre version de l'algorithme de Royston et autre traitement des ex aequo que R, SPSS et le rapport.
-  // Tolérance : W à 0,001 et p à 0,1 (p très sensible à W près de 0,5) si les valeurs se répètent peu (aucun ex aequo : sur un indice de 240 valeurs dont 220 distinctes, R donne W = 0,9746 et swilk 0,9838 sur les mêmes valeurs) et n ≥ 50 ;
-  // sinon W à 0,1 seulement (écarts observés jusqu'à 0,08), p non comparé.
-  if (sw) { const xs = c.raw.map(numv).filter(Number.isFinite), few = new Set(xs).size === xs.length && xs.length >= 50;
-    X.do.push(stC(L('Shapiro-Wilk : swilk utilise une autre version de l\'algorithme de Royston et traite autrement les ex aequo que R, SPSS et le rapport ; W et p peuvent donc différer un peu, et nettement quand des valeurs se répètent (variable entière, échelle). Ce n\'est pas une erreur : la valeur de référence est celle du rapport, identique dans SPSS.', 'Shapiro-Wilk: swilk uses another version of Royston\'s algorithm and handles ties differently from R, SPSS and the report; W and p may therefore differ slightly, and clearly when values are repeated (integer variable, scale). This is not an error: the reference value is that of the report, identical in SPSS.')), `swilk ${nm}`);
-    ssCmp(X, lig, 'W (swilk)', 'r(W)', sw.W, { tol: few ? 0.001 : 0.1 }); if (few) ssCmp(X, lig, L('p Shapiro-Wilk (swilk)', 'Shapiro-Wilk p (swilk)'), 'r(p)', sw.p, { tol: 0.1 }); }
+  // Shapiro-Wilk : PaluAlerte, R (shapiro.test) et SPSS suivent l'algorithme AS R94 de Royston (1995). Le swilk de Stata emploie les mêmes
+  // coefficients approchés, mais remplace par défaut les rangs des ex aequo par leur rang moyen ; l'option noties l'en empêche et rend W et p de R.
+  // swilk n'accepte que 4 ≤ n ≤ 2000 (shapiro.test : 3 ≤ n ≤ 5000).
+  if (sw) { const xs = c.raw.map(numv).filter(Number.isFinite);
+    if (xs.length >= 4 && xs.length <= 2000) { X.do.push(stC(L('Shapiro-Wilk : option noties, pour suivre l\'algorithme AS R94 de Royston (1995) comme R, SPSS et le rapport ; sans elle, swilk donne aux ex aequo leur rang moyen, et W et p diffèrent dès que des valeurs se répètent.', 'Shapiro-Wilk: noties option, to follow Royston\'s AS R94 algorithm (1995) as R, SPSS and the report do; without it, swilk gives ties their average rank, and W and p differ as soon as values are repeated.')), `swilk ${nm}, noties`);
+      ssCmp(X, lig, 'W (swilk)', 'r(W)', sw.W); ssCmp(X, lig, L('p Shapiro-Wilk (swilk)', 'Shapiro-Wilk p (swilk)'), 'r(p)', sw.p, { tol: 1e-6 }); }
+    else X.do.push(stC(L(`Shapiro-Wilk : swilk n'accepte que 4 à 2000 observations (n = ${xs.length}) ; voir le rapport ou analyse_complete.R.`, `Shapiro-Wilk: swilk only accepts 4 to 2000 observations (n = ${xs.length}); see the report or analyse_complete.R.`))); }
   [['n', d.n], [L('moyenne', 'mean'), d.mean], [L('ET', 'SD'), d.sd], ['min', d.min], ['max', d.max], ['G1', d.skew], ['G2', d.kurt], ['Q1', d.q1], ['Q3', d.q3]].forEach(([m, v]) => ssSpss(X, lig, m, v));
   if (mc) { ssSpss(X, lig, L('IC bas médiane', 'median CI low'), mc.lo); ssSpss(X, lig, L('IC haut médiane', 'median CI high'), mc.hi); }
   if (sw) { ssSpss(X, lig, 'W', sw.W, { tol: 1e-4 }); ssSpss(X, lig, L('p Shapiro-Wilk', 'Shapiro-Wilk p'), sw.p, { tol: 0.002 }); } }
@@ -173,7 +174,7 @@ function ssBivY(X, o) { const n = X.v(o.Y);
 function ssMwNoCC(a, b) { const n1 = a.length, n2 = b.length, N = n1 + n2, { r, ties } = ranks(a.concat(b)), R1 = r.slice(0, n1).reduce((s, v) => s + v, 0), U = R1 - n1 * (n1 + 1) / 2, mu = n1 * n2 / 2, s2 = n1 * n2 / 12 * ((N + 1) - ties / (N * (N - 1))), z = (U - mu) / Math.sqrt(s2);
   return { U, Umin: Math.min(U, n1 * n2 - U), z: Math.abs(z), p: 2 * (1 - normCdf(Math.abs(z))) }; }
 function ssBivTest(X, q, o) { const c = q.c, t = q.test || {}, lig = acadLab(c), bin = o.yType === 'bin', cat = q.kind === 'cat';
-  if (c._mc) { X.sps.push(ssC(`${ssLab(lig)} : ${L('option de choix multiple : traitée à l\'étape D4b ; voir analyse_complete.R', 'multiple-choice option: handled in step D4b; see analyse_complete.R')}`)); X.do.push(stC(`${ssLab(lig)} : ${L('option de choix multiple : traitée à l\'étape D4b ; voir analyse_complete.R', 'multiple-choice option: handled in step D4b; see analyse_complete.R')}`)); return; }
+  ssMcPrep(X, c);
   const xv = cat ? 'x_c' : 'x_n', y = bin ? SS_YB : SS_YN;
   if (cat) ssCode(X, c, xv, q.lv.map(l => ({ raw: [l], lab: bVal(c, l) })), null); else ssNumVar(X, c, xv);
   const rv = L('Valeurs du rapport', 'Report values') + ` (${ssLab(lig)}) : ${{ chi2: L('khi-deux', 'chi-square'), fisher: L('test exact de Fisher', 'Fisher exact test'), ffh: 'Fisher-Freeman-Halton', t: L('t de Welch', 'Welch t'), mw: 'Mann-Whitney', welchA: L('ANOVA de Welch', 'Welch ANOVA'), kw: 'Kruskal-Wallis', pearson: 'Pearson', spearman: 'Spearman' }[t.name] || t.name}${Number.isFinite(t.stat) ? ' = ' + ssNum(t.stat, 2) : ''}${Number.isFinite(t.df) ? ` (${L('ddl', 'df')} ${ssNum(t.df, t.df % 1 ? 2 : 0)}${Number.isFinite(t.df2) ? ' ; ' + ssNum(t.df2, 2) : ''})` : ''} ; p = ${ssNum(t.p, 4)}`;
@@ -220,13 +221,62 @@ function ssBivTest(X, q, o) { const c = q.c, t = q.test || {}, lig = acadLab(c),
     case 'spearman': { const rr = q.eff && q.eff.v; X.sps.push(`NONPAR CORR /VARIABLES=${xv} ${y} /PRINT=SPEARMAN TWOTAIL NOSIG.`); X.do.push(`spearman ${xv} ${y}`);
       ssCmp(X, lig, 'rho', 'r(rho)', rr); ssCmp(X, lig, P, 'r(p)', t.p); ssSpss(X, lig, 'rho', rr); ssSpss(X, lig, P, t.p); break; }
     default: X.sps.push(ssC(L('Test non traduit à cette étape : voir analyse_complete.R', 'Test not translated at this step: see analyse_complete.R'))); X.do.push(stC(L('Test non traduit à cette étape : voir analyse_complete.R', 'Test not translated at this step: see analyse_complete.R'))); }
-  if (q.trend) { X.sps.push(ssC(L('Test de tendance de Cochran-Armitage : étape D4b ; voir analyse_complete.R', 'Cochran-Armitage trend test: step D4b; see analyse_complete.R'))); X.do.push(stC(L('Test de tendance de Cochran-Armitage : étape D4b ; voir analyse_complete.R', 'Cochran-Armitage trend test: step D4b; see analyse_complete.R'))); }
-  if (q.post) { X.sps.push(ssC(L('Comparaisons deux à deux (Games-Howell ou Dunn) : étape D4b ; voir analyse_complete.R', 'Pairwise comparisons (Games-Howell or Dunn): step D4b; see analyse_complete.R'))); X.do.push(stC(L('Comparaisons deux à deux (Games-Howell ou Dunn) : étape D4b ; voir analyse_complete.R', 'Pairwise comparisons (Games-Howell or Dunn): step D4b; see analyse_complete.R'))); } }
+  if (q.trend) ssTrend(X, q, xv, y, lig);
+  if (q.post) ssPost(X, q, t.name, val, grp, lig); }
+// Option d'une question à choix multiple : variable texte Oui / Non construite comme dans PaluAlerte (colonne par option, ou réponses séparées par des espaces, virgules ou points-virgules)
+function ssMcPrep(X, c) { if (!c || !c._mc || X.N.has(c.key)) return; const g = c._mc, nm = `mc_${(X.mcN = (X.mcN || 0) + 1)}`, yes = L('Oui', 'Yes'), no = L('Non', 'No'), opt = String(c._opt);
+  const d = L(`Option « ${ssLab(opt)} » de la question « ${ssLab(c.name.split(' : ')[0])} » : ${yes} si l'option est cochée, ${no} sinon, vide si la question est sans réponse`, `Option "${ssLab(opt)}" of the question "${ssLab(c.name.split(' : ')[0])}": ${yes} if the option is ticked, ${no} otherwise, empty if the question is unanswered`);
+  X.sps.push(ssC(d), `STRING ${nm} (A3).`); X.do.push(stC(d), `capture drop ${nm}`);
+  if (g.kind === 'b') { const s = X.v(g.optCol[c._opt]);
+    X.sps.push(`IF (${s} <> "") ${nm} = ${spQ(no)}.`, `IF (${s} <> "" & ANY(LOWER(${s}), "1", "true", "vrai", "oui", "yes")) ${nm} = ${spQ(yes)}.`);
+    X.do.push(`quietly generate str3 ${nm} = cond(${s} == "", "", cond(inlist(lower(${s}), "1", "true", "vrai", "oui", "yes"), ${stQ(yes)}, ${stQ(no)}))`); }
+  else { const s = X.v(g.col);
+    X.sps.push(`IF (${s} <> "") ${nm} = ${spQ(no)}.`, `IF (${s} <> "" & CHAR.INDEX(CONCAT(" ", RTRIM(REPLACE(REPLACE(${s}, ",", " "), ";", " ")), " "), ${spQ(' ' + opt + ' ')}) > 0) ${nm} = ${spQ(yes)}.`);
+    X.do.push(`quietly generate str3 ${nm} = cond(${s} == "", "", cond(strpos(" " + subinstr(subinstr(${s}, ",", " ", .), ";", " ", .) + " ", ${stQ(' ' + opt + ' ')}) > 0, ${stQ(yes)}, ${stQ(no)}))`); }
+  X.sps.push(`VARIABLE LABELS ${nm} ${spQ(ssLab(c.name))}.`); X.do.push(`label variable ${nm} ${stQ(ssLab(c.name))}`); X.N.set(c.key, nm); }
+// Test de tendance de Cochran-Armitage (scores 1, 2, 3… dans l'ordre des modalités) : formule dans Stata ; SPSS donne le khi-deux linéaire par linéaire, égal à (N - 1) / N fois la statistique
+function ssTrend(X, q, xv, y, lig) { const tr = q.trend, N = q.rows.reduce((s, w) => s + w.n, 0), m = L('tendance', 'trend'), lbl = (N - 1) / N * tr.stat;
+  const s = L(`Test de tendance de Cochran-Armitage (scores 1 à ${q.lv.length}) : rapport khi-deux = ${ssNum(tr.stat, 2)} ; p = ${ssNum(tr.p, 4)}`, `Cochran-Armitage trend test (scores 1 to ${q.lv.length}): report chi-square = ${ssNum(tr.stat, 2)}; p = ${ssNum(tr.p, 4)}`);
+  X.sps.push(ssC(s), ssC(L(`SPSS : ligne « Association linéaire par linéaire » du tableau des khi-deux, égale à (N - 1) / N × statistique de Cochran-Armitage (N = ${N}), soit ${ssNum(lbl, 4)}`, `SPSS: "Linear-by-Linear Association" row of the chi-square table, equal to (N - 1) / N × Cochran-Armitage statistic (N = ${N}), i.e. ${ssNum(lbl, 4)}`)),
+    `CROSSTABS /TABLES=${xv} BY ${y} /STATISTICS=CHISQ /CELLS=COUNT.`);
+  X.do.push(stC(s), stC(L('Stata 16 n\'a pas de commande native : statistique calculée par sa formule (Armitage, 1955)', 'Stata 16 has no native command: statistic computed from its formula (Armitage, 1955)')),
+    'preserve', `quietly keep if !missing(${xv}) & !missing(${y})`, `collapse (sum) ev = ${y} (count) n = ${y}, by(${xv})`, 'quietly summarize n', 'local N = r(sum)', 'quietly summarize ev', 'local pb = r(sum) / `N\'',
+    `quietly generate double ns = n * ${xv}`, 'quietly summarize ns', 'local sb = r(sum) / `N\'', `quietly generate double tt = ev * (${xv} - \`sb')`, `quietly generate double vv = n * (${xv} - \`sb')^2`,
+    'quietly summarize tt', 'local T = r(sum)', 'quietly summarize vv', 'local ca = (`T\')^2 / (`pb\' * (1 - `pb\') * r(sum))', 'restore');
+  ssCmp(X, lig, m, '`ca\'', tr.stat); ssCmp(X, lig, `${m} p`, 'chi2tail(1, `ca\')', tr.p);
+  ssSpss(X, lig, L('linéaire par linéaire', 'linear-by-linear'), lbl); ssSpss(X, lig, L('p linéaire par linéaire', 'linear-by-linear p'), chi2Sf(lbl, 1)); }
+// Comparaisons deux à deux après une ANOVA de Welch (Games-Howell) ou un test de Kruskal-Wallis (Dunn, p ajustées par Holm)
+function ssPost(X, q, test, val, grp, lig) { const G = q.groups, K = G.length, lab = k => ssLab(bVal(q.c, q.lv[k])), pairs = []; for (let i = 0; i < K; i++) for (let j = i + 1; j < K; j++) pairs.push([i, j]);
+  if (test === 'welchA') { const gh = gamesHowell(G.map(g => g.v), q.lv);
+    X.sps.push(ssC(L('Comparaisons deux à deux de Games-Howell', 'Games-Howell pairwise comparisons')), `ONEWAY ${val} BY ${grp} /POSTHOC=GH ALPHA(0.05).`);
+    X.do.push(stC(L('Comparaisons deux à deux de Games-Howell (Games et Howell, 1976) : pas de commande native dans Stata 16 ; formule, avec la loi du range studentisé (tukeyprob)', 'Games-Howell pairwise comparisons (Games and Howell, 1976): no native command in Stata 16; formula, with the studentized range distribution (tukeyprob)')),
+      'preserve', `quietly keep if !missing(${val}) & !missing(${grp})`, `collapse (count) n = ${val} (mean) m = ${val} (sd) s = ${val}, by(${grp})`, `sort ${grp}`);
+    pairs.forEach(([i, j], k) => { const e = gh[k], nm = `${lab(i)} - ${lab(j)}`;
+      X.do.push(`local vi = s[${i + 1}]^2 / n[${i + 1}]`, `local vj = s[${j + 1}]^2 / n[${j + 1}]`, `local q = abs(m[${i + 1}] - m[${j + 1}]) / sqrt((\`vi' + \`vj') / 2)`, `local df = (\`vi' + \`vj')^2 / (\`vi'^2 / (n[${i + 1}] - 1) + \`vj'^2 / (n[${j + 1}] - 1))`, `local p${k + 1} = max(0, 1 - tukeyprob(${K}, \`df', \`q'))`);
+      ssCmp(X, nm, 'p Games-Howell', `\`p${k + 1}'`, e.p, { tol: 1e-6 }); ssSpss(X, nm, 'p Games-Howell', e.p, { tol: 1e-4 }); });
+    X.do.push('restore'); return; }
+  const dn = dunnHolm(G.map(g => g.v), q.lv), M = pairs.length;
+  const s = L('Comparaisons deux à deux de Dunn (1964) : z des rangs moyens avec correction des ex aequo, puis p ajustées par la méthode de Holm (1979) ; pas de commande native : formule', 'Dunn (1964) pairwise comparisons: z of mean ranks with tie correction, then p adjusted by Holm\'s method (1979); no native command: formula');
+  X.do.push(stC(s), 'preserve', `quietly keep if !missing(${val}) & !missing(${grp})`, `egen double r_ = rank(${val})`, 'quietly count', 'local N = r(N)', `bysort ${val}: generate double t_ = _N`, 'quietly generate double tt_ = (t_^3 - t_) / t_', 'quietly summarize tt_', 'local T = r(sum)',
+    "local s2 = `N' * (`N' + 1) / 12 - `T' / (12 * (`N' - 1))", `collapse (mean) mr = r_ (count) n = r_, by(${grp})`, `sort ${grp}`, `matrix P = J(1, ${M}, .)`);
+  pairs.forEach(([i, j], k) => X.do.push(`local z${k + 1} = (mr[${i + 1}] - mr[${j + 1}]) / sqrt(\`s2' * (1 / n[${i + 1}] + 1 / n[${j + 1}]))`, `matrix P[1, ${k + 1}] = 2 * normal(-abs(\`z${k + 1}'))`));
+  X.do.push('mata: p = st_matrix("P")\'; m = rows(p); o = order(p, 1); a = J(m, 1, .); mx = 0; for (i = 1; i <= m; i++) { v = min((1, (m - i + 1) * p[o[i]])); if (v > mx) mx = v; a[o[i]] = mx; }; st_matrix("PA", a\')', 'restore');
+  pairs.forEach(([i, j], k) => { const e = dn[k], nm = `${lab(i)} - ${lab(j)}`; ssCmp(X, nm, 'z Dunn', `\`z${k + 1}'`, e.z); ssCmp(X, nm, L('p Dunn ajustée (Holm)', 'Dunn adjusted p (Holm)'), `PA[1, ${k + 1}]`, e.pAdj); });
+  // SPSS : rangs moyens par groupe et constante des ex aequo dans un jeu agrégé, puis z, p et Holm par la procédure MATRIX
+  X.sps.push(ssC(s), 'DATASET COPY dn_.', 'DATASET ACTIVATE dn_.', `SELECT IF NOT MISSING(${val}) AND NOT MISSING(${grp}).`, `RANK VARIABLES=${val} (A) /RANK INTO r_ /TIES=MEAN /PRINT=NO.`,
+    'AGGREGATE /OUTFILE=* MODE=ADDVARIABLES /n_tot=N.', `AGGREGATE /OUTFILE=* MODE=ADDVARIABLES /BREAK=${val} /t_=N.`, 'COMPUTE tt_ = (t_ ** 3 - t_) / t_.', 'AGGREGATE /OUTFILE=* MODE=ADDVARIABLES /t_tot=SUM(tt_).',
+    `AGGREGATE /OUTFILE=* /BREAK=${grp} /mr=MEAN(r_) /n=N /nt=FIRST(n_tot) /tt=FIRST(t_tot).`, `SORT CASES BY ${grp}.`, 'MATRIX.', 'GET G /VARIABLES=mr n nt tt.', 'COMPUTE N = G(1, 3).', 'COMPUTE s2 = N * (N + 1) / 12 - G(1, 4) / (12 * (N - 1)).',
+    `COMPUTE R = MAKE(${M}, 4, 0).`, ...pairs.map(([i, j], k) => `COMPUTE R(${k + 1}, 1:2) = {${i + 1}, ${j + 1}}.`),
+    `LOOP k = 1 TO ${M}.`, 'COMPUTE i = R(k, 1).', 'COMPUTE j = R(k, 2).', 'COMPUTE R(k, 3) = (G(i, 1) - G(j, 1)) / SQRT(s2 * (1 / G(i, 2) + 1 / G(j, 2))).', 'COMPUTE R(k, 4) = 2 * (1 - CDFNORM(ABS(R(k, 3)))).', 'END LOOP.',
+    'COMPUTE p = R(:, 4).', 'COMPUTE B = p.', 'COMPUTE A = p.', `LOOP k = 1 TO ${M}.`, `COMPUTE B(k) = MMIN({1, (${M} - CSUM(p < p(k))) * p(k)}).`, 'END LOOP.',
+    `LOOP k = 1 TO ${M}.`, 'COMPUTE A(k) = MMAX(B &* (p <= p(k))).', 'END LOOP.', 'SAVE {R, A} /OUTFILE=* /VARIABLES=g1 g2 z p p_holm.', 'END MATRIX.',
+    `SUMMARIZE /TABLES=g1 g2 z p p_holm /FORMAT=LIST NOCASENUM NOTOTAL /CELLS=NONE /TITLE=${spQ(`${X.tag} : ${L('comparaisons de Dunn, p ajustées par Holm', 'Dunn comparisons, Holm-adjusted p')}`)}.`, 'DATASET ACTIVATE donnees.', 'DATASET CLOSE dn_.');
+  pairs.forEach(([i, j], k) => { const e = dn[k], nm = `${lab(i)} - ${lab(j)}`; ssSpss(X, nm, 'z Dunn', e.z); ssSpss(X, nm, L('p Dunn ajustée (Holm)', 'Dunn adjusted p (Holm)'), e.pAdj); }); }
 // Tableau de synthèse : un test par variable explicative
 function ssBivSynth(X, r) { const o = r.o; ssBivY(X, o); r.B.res.filter(q => !q.skip && q.test).forEach(q => ssBivTest(X, q, o)); }
 // Point d'une variable : effectifs et pourcentages par modalité (Y binaire), ou description de chaque groupe (Y ou X quantitative)
 function ssBivDetail(X, r) { const q = r.R, o = r.o, c = q.c, bin = o.yType === 'bin';
-  if (c._mc) return ssBivTest(X, q, o);
+  ssMcPrep(X, c);
   if (q.kind === 'cat' && bin) { ssCode(X, c, 'x_c', q.lv.map(l => ({ raw: [l], lab: bVal(c, l) })), null);
     X.sps.push(ssC(L('Valeurs du rapport', 'Report values') + ' : ' + q.rows.map(w => `${ssLab(bVal(c, w.l))} ${w.ev}/${w.n} (${ssPct(w.p)} %)`).join(' ; ')), `CROSSTABS /TABLES=x_c BY ${SS_YB} /CELLS=COUNT ROW.`);
     spsWilson(X, `AGGREGATE /OUTFILE=ic_ /BREAK=x_c /k=SUM(${SS_YB}) /n=NU(${SS_YB}).`, ssWilsonTitle(X), 'x_c');
@@ -245,6 +295,195 @@ function ssBivDetail(X, r) { const q = r.R, o = r.o, c = q.c, bin = o.yType === 
   X.do.push(stC(rv), `tabstat ${val}, by(${grp}) statistics(n mean sd p50 min max)`);
   G.forEach(g => { X.do.push(`quietly summarize ${val} if ${grp} == ${g.code}, detail`);
     [['n', 'r(N)', g.d.n], [L('moyenne', 'mean'), 'r(mean)', g.d.mean], [L('ET', 'SD'), 'r(sd)', g.d.sd], [L('médiane', 'median'), 'r(p50)', g.d.median]].forEach(([m, e, v]) => { ssCmp(X, g.lab, m, e, v); ssSpss(X, g.lab, m, v); }); }); }
+
+/* ----- Étape D4b : modèles multivariés (logistique, Poisson à variance robuste, Poisson, binomiale négative, linéaire avec ou sans erreurs types HC3) ----- */
+// Variables d'un modèle : une indicatrice 0/1 par modalité autre que la référence, ou la variable continue ; ok_ = 1 pour une observation complète
+function ssDesign(X, D, y) { const vars = [], groups = [], labs = [];
+  D.forEach((d, j) => { const g = []; ssMcPrep(X, d.c);
+    if (d.cat) { const cv = `m${j + 1}`, L0 = [d.ref].concat(d.lv); ssCode(X, d.c, cv, L0.map(l => ({ raw: [l], lab: bVal(d.c, l) })), null);
+      d.lv.forEach((l, i) => { const nm = `m${j + 1}_${i + 2}`, lb = ssLab(`${acadLab(d.c)} : ${bVal(d.c, l)}`);
+        X.sps.push(`COMPUTE ${nm} = (${cv} = ${i + 2}).`, `VARIABLE LABELS ${nm} ${spQ(lb)}.`); X.do.push(`capture drop ${nm}`, `quietly generate byte ${nm} = (${cv} == ${i + 2}) if !missing(${cv})`, `label variable ${nm} ${stQ(lb)}`); g.push(nm); labs.push(lb); }); }
+    else { const nm = `m${j + 1}`; ssNumVar(X, d.c, nm); g.push(nm); labs.push(ssLab(acadLab(d.c))); }
+    groups.push(g); vars.push(...g); });
+  const all = [y].concat(vars);
+  X.sps.push(`COMPUTE ok_ = (NMISS(${all.join(', ')}) = 0).`); X.do.push('capture drop ok_', `quietly generate byte ok_ = !missing(${all.join(', ')})`);
+  return { vars, groups, labs }; }
+function ssModel(X, r) { const M = r.M, m = r.m, o = r.o, D = M.design, bin = o.fam === 'binomial', lin = m.fam === 'gaussian' && !m.robust, nb = !!m.nb, rob = !!m.robust, hc3 = !!m.hc3;
+  const y = bin ? SS_YB : SS_YN; ssBivY(X, { Y: o.Y, yType: bin ? 'bin' : 'num', ev: o.ev, yLab: o.yLab, evLab: o.evLab, nonLab: o.nonLab || (() => L('Non', 'No')) });
+  const { vars, groups, labs } = ssDesign(X, D, y), kind = rob ? L('Poisson à variance robuste (HC0)', 'Poisson with robust variance (HC0)') : bin ? L('logistique', 'logistic') : nb ? L('binomiale négative', 'negative binomial') : m.fam === 'poisson' ? 'Poisson' : hc3 ? L('linéaire, erreurs types HC3', 'linear, HC3 standard errors') : L('linéaire', 'linear');
+  const s = L(`Modèle ${kind} ; n = ${M.n} observations complètes ; coefficients comparés sur l'échelle du modèle (log, ou unité de la variable pour le modèle linéaire), avant exponentiation`, `${kind} model; n = ${M.n} complete observations; coefficients compared on the model scale (log, or variable unit for the linear model), before exponentiation`);
+  X.sps.push(ssC(s), 'FILTER BY ok_.'); X.do.push(stC(s));
+  // Stata : commande, erreurs types (HC0 = erreur robuste de Stata × racine((N - 1) / N), Stata appliquant le facteur N / (N - 1)) et valeur p
+  const stCmd = v => rob ? `poisson ${y} ${v.join(' ')} if ok_, vce(robust)` : bin ? `logit ${y} ${v.join(' ')} if ok_` : nb ? `nbreg ${y} ${v.join(' ')} if ok_` : m.fam === 'poisson' ? `poisson ${y} ${v.join(' ')} if ok_` : `regress ${y} ${v.join(' ')} if ok_${hc3 ? ', vce(hc3)' : ''}`;
+  const se = v => rob ? `(_se[${v}] * sqrt((e(N) - 1) / e(N)))` : `_se[${v}]`, pv = v => lin || hc3 ? `2 * ttail(e(df_r), abs(_b[${v}] / ${se(v)}))` : `2 * normal(-abs(_b[${v}] / ${se(v)}))`;
+  if (rob) X.do.push(stC(L('vce(robust) de Stata multiplie la variance robuste par N / (N - 1) ; le rapport et R (sandwich, HC0) ne le font pas : erreur type ramenée à HC0 ci-dessous', 'Stata\'s vce(robust) multiplies the robust variance by N / (N - 1); the report and R (sandwich, HC0) do not: standard error brought back to HC0 below')));
+  if (nb) X.do.push(stC(L('Binomiale négative : thêta = 1 / alpha de Stata, estimé par maximum de vraisemblance comme MASS::glm.nb', 'Negative binomial: theta = 1 / Stata\'s alpha, estimated by maximum likelihood as MASS::glm.nb')));
+  // SPSS : GENLIN (logistique, Poisson, binomiale négative), REGRESSION (linéaire), UNIANOVA (linéaire, HC3)
+  const spCmd = v => lin && !hc3 ? `REGRESSION /MISSING=LISTWISE /STATISTICS=COEFF /DEPENDENT=${y} /METHOD=ENTER ${v.join(' ')}.`
+    : bin && !rob ? `LOGISTIC REGRESSION VARIABLES ${y} /METHOD=ENTER ${v.join(' ')} /CRITERIA=ITERATE(100) BCON(0) LCON(0) CUT(.5).`
+    : hc3 ? `UNIANOVA ${y} WITH ${v.join(' ')} /METHOD=SSTYPE(3) /INTERCEPT=INCLUDE /PRINT=PARAMETER /ROBUST=HC3 /DESIGN=${v.join(' ')}.`
+    : `GENLIN ${y}${bin ? ' (REFERENCE=FIRST)' : ''} WITH ${v.join(' ')} /MODEL ${v.join(' ')} INTERCEPT=YES DISTRIBUTION=${bin && !rob ? 'BINOMIAL LINK=LOGIT' : nb ? 'NEGBIN(MLE) LINK=LOG' : 'POISSON LINK=LOG'} /CRITERIA METHOD=FISHER(1) SCALE=1 COVB=${rob ? 'ROBUST' : 'MODEL'} MAXITERATIONS=200 PCONVERGE=1E-006 (ABSOLUTE) SINGULAR=1E-012 CILEVEL=95 CITYPE=WALD LIKELIHOOD=FULL /PRINT SOLUTION.`;
+  const ne = k => !rob && M.sep && M.sep.has(k), B = m.fit;
+  X.sps.push(ssC(L('Modèle ajusté', 'Adjusted model')), spCmd(vars)); X.do.push(stC(L('Modèle ajusté', 'Adjusted model')), stCmd(vars));
+  if (nb && Number.isFinite(m.nb)) { const a = 1 / m.nb, s2 = L(`Erreurs types : comme MASS::glm.nb et le rapport, information attendue à thêta fixé (thêta estimé = ${ssNum(m.nb, 6)}, alpha = 1 / thêta = ${ssNum(a, 8)}) ; nbreg et NEGBIN(MLE) estiment alpha avec les coefficients et donnent des erreurs types un peu différentes`, `Standard errors: as MASS::glm.nb and the report, expected information at fixed theta (estimated theta = ${ssNum(m.nb, 6)}, alpha = 1 / theta = ${ssNum(a, 8)}); nbreg and NEGBIN(MLE) estimate alpha together with the coefficients and give slightly different standard errors`);
+    ssCmp(X, L('modèle ajusté', 'adjusted model'), L('thêta', 'theta'), '1 / e(alpha)', m.nb, { tol: 1e-5 * m.nb }); X.do.push(stC(s2), 'local a_nb = e(alpha)', `glm ${y} ${vars.join(' ')} if ok_, family(nbinomial \`a_nb') link(log) irls ltolerance(1e-14) iterate(500)`);
+    X.sps.push(ssC(L('Binomiale négative : coefficients et paramètre alpha (ligne « Negative binomial ») comparés au rapport ; GENLIN calcule les erreurs types par l\'information observée, même à alpha fixé, alors que MASS::glm.nb et le rapport emploient l\'information attendue : écart de l\'ordre de 1 % sur les erreurs types et les valeurs p, non comparées ici', 'Negative binomial: coefficients and alpha parameter ("Negative binomial" row) compared with the report; GENLIN computes standard errors from the observed information, even at fixed alpha, whereas MASS::glm.nb and the report use the expected information: a difference of about 1% in standard errors and p values, not compared here'))); ssSpss(X, L('modèle ajusté', 'adjusted model'), 'alpha', a, { tol: 1e-4 * a }); }
+  vars.forEach((v, k) => { if (ne(k)) return; const lg = `${labs[k]} (${L('ajusté', 'adjusted')})`;
+    ssCmp(X, lg, 'b', `_b[${v}]`, B.beta[k + 1], { tol: 1e-6 * Math.max(1, Math.abs(B.beta[k + 1])) }); ssCmp(X, lg, L('ET', 'SE'), se(v), B.se[k + 1], { tol: 1e-5 * B.se[k + 1] }); ssCmp(X, lg, 'p', pv(v), B.pval[k + 1], { tol: 1e-5 * Math.max(B.pval[k + 1], 1e-6) });
+    ssSpss(X, lg, 'b', B.beta[k + 1], { tol: 1e-5 * Math.max(1, Math.abs(B.beta[k + 1])) }); if (!nb) ssSpss(X, lg, L('ET', 'SE'), B.se[k + 1], { tol: 1e-4 * B.se[k + 1] }); });
+  // Effets bruts : une variable à la fois, sur les mêmes observations (binomiale négative : Poisson, comme le rapport)
+  const crudeSt = v => nb ? `poisson ${y} ${v.join(' ')} if ok_` : stCmd(v), crudeSp = v => nb ? spCmd(v).replace('NEGBIN(MLE)', 'POISSON') : spCmd(v);
+  X.sps.push(ssC(L('Effets bruts : une variable à la fois, mêmes observations', 'Crude effects: one variable at a time, same observations'))); X.do.push(stC(L('Effets bruts : une variable à la fois, mêmes observations', 'Crude effects: one variable at a time, same observations')));
+  let k0 = 0; groups.forEach(g => { X.sps.push(crudeSp(g)); X.do.push('quietly ' + crudeSt(g));
+    g.forEach((v, i) => { const k = k0 + i, c = m.crude[k]; if (ne(k) || !c) return; const lg = `${labs[k]} (${L('brut', 'crude')})`;
+      ssCmp(X, lg, 'b', `_b[${v}]`, c.b, { tol: 1e-6 * Math.max(1, Math.abs(c.b)) }); ssCmp(X, lg, L('ET', 'SE'), se(v), c.se, { tol: 1e-5 * c.se }); ssCmp(X, lg, 'p', pv(v), c.p, { tol: 1e-5 * Math.max(c.p, 1e-6) });
+      ssSpss(X, lg, 'b', c.b, { tol: 1e-5 * Math.max(1, Math.abs(c.b)) }); ssSpss(X, lg, L('ET', 'SE'), c.se, { tol: 1e-4 * c.se }); }); k0 += g.length; });
+  X.sps.push('FILTER OFF.'); }
+
+/* ----- Étape D4b : régression logistique ordinale (cotes proportionnelles) ----- */
+function ssOrd(X, r) { const C = r.C, Y = r.Y, K = r.lvY.length; if (!C || C.empty) return;
+  X.sps.push(ssC(L(`Variable dépendante ordonnée « ${ssLab(r.yLab)} » codée 1 à ${K} : ${r.lvY.map((l, k) => `${k + 1} = ${ssLab(r.num ? l : bVal(Y, l))}`).join(', ')}`, `Ordered outcome "${ssLab(r.yLab)}" coded 1 to ${K}: ${r.lvY.map((l, k) => `${k + 1} = ${ssLab(r.num ? l : bVal(Y, l))}`).join(', ')}`)));
+  X.do.push(stC(L(`Variable dépendante ordonnée codée 1 à ${K}`, `Ordered outcome coded 1 to ${K}`)));
+  if (r.num) { ssNumVar(X, Y, 'y_v'); X.sps.push(`RECODE y_v ${r.lvY.map((l, k) => `(${l}=${k + 1})`).join(' ')} (ELSE=SYSMIS) INTO y_o.`); X.do.push('capture drop y_o', 'quietly generate y_o = .', ...r.lvY.map((l, k) => `quietly replace y_o = ${k + 1} if y_v == ${l}`)); }
+  else ssCode(X, Y, 'y_o', r.lvY.map(l => ({ raw: [l], lab: bVal(Y, l) })), null);
+  const { vars, labs } = ssDesign(X, C.design, 'y_o'), f = C.fit;
+  const s = L(`Régression logistique ordinale (cotes proportionnelles), n = ${C.n} : logit P(Y ≤ j) = seuil j - xβ, comme MASS::polr, ologit et PLUM ; le test de Brant n'a pas de commande native (voir analyse_complete.R) ; les colonnes « Y > j » du rapport sont les régressions logistiques binaires successives, refaites ici`, `Ordinal logistic regression (proportional odds), n = ${C.n}: logit P(Y ≤ j) = threshold j - xβ, as MASS::polr, ologit and PLUM; the Brant test has no native command (see analyse_complete.R); the "Y > j" columns of the report are the successive binary logistic regressions, redone here`);
+  X.sps.push(ssC(s), ssC(L('PLUM calcule les erreurs types par l\'information attendue (score de Fisher), MASS::polr, ologit et le rapport par l\'information observée : écart de l\'ordre de 0,3 % sur les erreurs types et les valeurs p, non comparées ici ; coefficients et seuils comparés', 'PLUM computes standard errors from the expected information (Fisher scoring), MASS::polr, ologit and the report from the observed information: a difference of about 0.3% in standard errors and p values, not compared here; coefficients and thresholds compared')), 'FILTER BY ok_.', `PLUM y_o WITH ${vars.join(' ')} /LINK=LOGIT /CRITERIA=MXITER(200) PCONVERGE(1.0E-10) /PRINT=PARAMETER SUMMARY TPARALLEL.`); X.do.push(stC(s), `ologit y_o ${vars.join(' ')} if ok_`);
+  vars.forEach((v, k) => { const e = C.eff[k]; if (e && e.ne) return;
+    ssCmp(X, labs[k], 'b', `_b[${v}]`, f.beta[k], { tol: 1e-5 * Math.max(1, Math.abs(f.beta[k])) }); ssCmp(X, labs[k], L('ET', 'SE'), `_se[${v}]`, f.se[k], { tol: 1e-4 * f.se[k] }); ssCmp(X, labs[k], 'p', `2 * normal(-abs(_b[${v}] / _se[${v}]))`, f.pval[k], { tol: 1e-4 * Math.max(f.pval[k], 1e-6) });
+    ssSpss(X, labs[k], 'b', f.beta[k], { tol: 1e-4 * Math.max(1, Math.abs(f.beta[k])) }); });
+  f.theta.forEach((th, j) => { ssCmp(X, L('seuil ', 'threshold ') + (j + 1), 'b', `_b[/cut${j + 1}]`, th, { tol: 1e-5 * Math.max(1, Math.abs(th)) }); ssSpss(X, L('seuil ', 'threshold ') + (j + 1), 'b', th, { tol: 1e-4 * Math.max(1, Math.abs(th)) }); });
+  if (C.br && C.br.cut && C.br.cut.length) { X.sps.push(ssC(L('Régressions logistiques binaires successives (Y > j)', 'Successive binary logistic regressions (Y > j)'))); X.do.push(stC(L('Régressions logistiques binaires successives (Y > j)', 'Successive binary logistic regressions (Y > j)')));
+    C.br.cut.forEach((cu, j) => { X.sps.push(`COMPUTE y_gt = (y_o > ${j + 1}).`, `LOGISTIC REGRESSION VARIABLES y_gt /METHOD=ENTER ${vars.join(' ')} /CRITERIA=ITERATE(100) BCON(0) LCON(0) CUT(.5).`); X.do.push('capture drop y_gt', `quietly generate byte y_gt = (y_o > ${j + 1}) if !missing(y_o)`, `logit y_gt ${vars.join(' ')} if ok_`);
+      vars.forEach((v, k) => { const e = C.eff[k]; if (e && e.ne) return; const lg = `${labs[k]} (Y > ${j + 1})`; ssCmp(X, lg, 'b', `_b[${v}]`, cu.beta[k], { tol: 1e-5 * Math.max(1, Math.abs(cu.beta[k])) }); ssSpss(X, lg, 'b', cu.beta[k], { tol: 1e-4 * Math.max(1, Math.abs(cu.beta[k])) }); }); }); }
+  X.sps.push('FILTER OFF.'); }
+
+/* ----- Étape D4b : analyse stratifiée de Mantel-Haenszel ----- */
+function ssMH(X, r) { const C = r.C, o = r.o; if (!C || C.few) return; const { ex, st } = C.P, R = C.r, sv = C.strata.map(q => q.s);
+  ssBivY(X, { Y: o.Y, yType: 'bin', ev: o.ev, yLab: o.yLab, evLab: o.evLab, nonLab: o.nonLab || (() => L('Non', 'No')) }); ssMcPrep(X, ex); ssMcPrep(X, st);
+  const e = X.v(ex);
+  X.sps.push(ssC(L(`Exposition codée 1 = ${ssLab(bVal(ex, C.E1))}, 2 = ${ssLab(bVal(ex, C.E0))} (référence) ; événement codé 1 = ${ssLab(o.evLab())}, 2 = ${ssLab((o.nonLab || (() => 'Non'))())} : l'OR de SPSS est alors celui du rapport`, `Exposure coded 1 = ${ssLab(bVal(ex, C.E1))}, 2 = ${ssLab(bVal(ex, C.E0))} (reference); event coded 1 = ${ssLab(o.evLab())}, 2 = ${ssLab((o.nonLab || (() => 'No'))())}: SPSS's OR is then that of the report`)),
+    `RECODE ${e} (${spQ(C.E1)}=1) (${spQ(C.E0)}=2) (ELSE=SYSMIS) INTO e_mh.`, `COMPUTE y_mh = 2 - ${SS_YB}.`, `VALUE LABELS e_mh 1 ${spQ(ssLab(bVal(ex, C.E1)))} 2 ${spQ(ssLab(bVal(ex, C.E0)))} /y_mh 1 ${spQ(ssLab(o.evLab()))} 2 ${spQ(ssLab((o.nonLab || (() => L('Non', 'No')))()))}.`);
+  X.do.push(stC(L(`Exposition : 1 = ${ssLab(bVal(ex, C.E1))}, 0 = ${ssLab(bVal(ex, C.E0))} (référence)`, `Exposure: 1 = ${ssLab(bVal(ex, C.E1))}, 0 = ${ssLab(bVal(ex, C.E0))} (reference)`)), 'capture drop e_mh', `quietly generate byte e_mh = 1 if ${e} == ${stQ(C.E1)}`, `quietly replace e_mh = 0 if ${e} == ${stQ(C.E0)}`);
+  ssCode(X, st, 's_mh', sv.map(l => ({ raw: [l], lab: bVal(st, l) })), null);
+  X.sps.push('COMPUTE ok_ = (NMISS(e_mh, y_mh, s_mh) = 0).', 'FILTER BY ok_.', 'CROSSTABS /TABLES=e_mh BY y_mh BY s_mh /STATISTICS=RISK CMH(1) /CELLS=COUNT ROW.', 'CROSSTABS /TABLES=e_mh BY y_mh /STATISTICS=RISK /CELLS=COUNT ROW.', 'FILTER OFF.');
+  X.do.push('capture drop ok_', `quietly generate byte ok_ = !missing(e_mh, ${SS_YB}, s_mh)`, stC(L('OR de chaque strate et OR brut : IC de Woolf (option woolf), comme le rapport', 'Stratum and crude ORs: Woolf CI (woolf option), as in the report')));
+  const or3 = (lig, w) => { if (!Number.isFinite(w.or)) return; ssCmp(X, lig, 'OR', 'r(or)', w.or); ssCmp(X, lig, L('IC bas', 'CI low'), 'r(lb_or)', w.lo); ssCmp(X, lig, L('IC haut', 'CI high'), 'r(ub_or)', w.hi); [['OR', w.or], [L('IC bas', 'CI low'), w.lo], [L('IC haut', 'CI high'), w.hi]].forEach(([m, v]) => ssSpss(X, lig, m, v)); };
+  C.strata.forEach((q, k) => { X.do.push(`cc ${SS_YB} e_mh if ok_ & s_mh == ${k + 1}, woolf`); or3(ssLab(bVal(st, q.s)), R.woolf[k]); });
+  X.do.push(`cc ${SS_YB} e_mh if ok_, woolf`); or3(L('Ensemble (OR brut)', 'Overall (crude OR)'), R.crude);
+  X.do.push(stC(L('OR de Mantel-Haenszel (IC de Robins, Breslow et Greenland), test de Breslow-Day et correction de Tarone', 'Mantel-Haenszel OR (Robins, Breslow and Greenland CI), Breslow-Day test and Tarone\'s correction')), `cc ${SS_YB} e_mh if ok_, by(s_mh) bd tarone`);
+  const mh = L('OR de Mantel-Haenszel', 'Mantel-Haenszel OR');
+  ssCmp(X, mh, 'OR', 'r(or)', R.or); ssCmp(X, mh, L('IC bas', 'CI low'), 'r(lb_or)', R.lo); ssCmp(X, mh, L('IC haut', 'CI high'), 'r(ub_or)', R.hi); ssCmp(X, 'Breslow-Day', L('khi-deux', 'chi-square'), 'r(chi2_bd)', R.bd.stat); ssCmp(X, 'Tarone', L('khi-deux', 'chi-square'), 'r(chi2_t)', R.bd.tarone);
+  [['OR', R.or], [L('IC bas', 'CI low'), R.lo], [L('IC haut', 'CI high'), R.hi]].forEach(([m, v]) => ssSpss(X, mh, m, v)); ssSpss(X, 'Breslow-Day', L('khi-deux', 'chi-square'), R.bd.stat); ssSpss(X, 'Tarone', L('khi-deux', 'chi-square'), R.bd.tarone); ssSpss(X, 'Tarone', 'p', R.bd.p);
+  ssSpss(X, 'Mantel-Haenszel', L('khi-deux corrigé', 'corrected chi-square'), R.chi); ssSpss(X, 'Mantel-Haenszel', 'p', R.p); }
+
+/* ----- Étape D4b : données appariées (avant-après, concordance de deux sources) ----- */
+// Paires complètes, dans une copie des données : deux colonnes (format large) ; ou identifiant + temps + mesure (format long : première ligne gardée
+// pour un même identifiant et un même temps, puis une ligne par identifiant) ; mesures pa et pb (nombres), ou codes ca et cb (modalités 1 à k)
+function ssPairData(X, p, lv) { const D = X.D, col = n => D.cols.find(c => c.name === n), q = s => X.v(col(s)), num = p.num;
+  X.sps.push('DATASET COPY pr_.', 'DATASET ACTIVATE pr_.'); X.do.push('preserve');
+  if (p.src === 'long') { const id = q(p.idName), tm = q(p.tName), v = X.v(p.cA);
+    const s = L(`Format long : identifiant « ${ssLab(p.idName)} », temps « ${ssLab(p.tName)} » (${ssLab(p.t0)}, puis ${ssLab(p.t1)}), mesure « ${ssLab(p.cA.name)} » ; première ligne gardée pour un même identifiant et un même temps`, `Long format: identifier "${ssLab(p.idName)}", time "${ssLab(p.tName)}" (${ssLab(p.t0)}, then ${ssLab(p.t1)}), measurement "${ssLab(p.cA.name)}"; first row kept for the same identifier and time`);
+    X.sps.push(ssC(s), `SELECT IF (${id} <> "" AND (${tm} = ${spQ(p.t0)} OR ${tm} = ${spQ(p.t1)})).`, 'COMPUTE o_ = $CASENUM.', `SORT CASES BY ${id} ${tm} o_.`, `MATCH FILES /FILE=* /FIRST=f_ /BY ${id} ${tm}.`, 'SELECT IF f_ = 1.', `COMPUTE tt_ = 1 + (${tm} = ${spQ(p.t1)}).`,
+      `STRING m_ (A1000).`, `COMPUTE m_ = ${v}.`, `MATCH FILES /FILE=* /KEEP=${id} tt_ m_.`, `SORT CASES BY ${id} tt_.`, 'FORMATS tt_ (F1.0).', `CASESTOVARS /ID=${id} /INDEX=tt_ /GROUPBY=VARIABLE.`, 'RENAME VARIABLES (m_.1 m_.2 = pa_s pb_s).');
+    X.do.push(stC(s), `quietly keep if ${id} != "" & inlist(${tm}, ${stQ(p.t0)}, ${stQ(p.t1)})`, 'quietly generate long o_ = _n', `bysort ${id} ${tm} (o_): keep if _n == 1`, `quietly generate byte tt_ = 1 + (${tm} == ${stQ(p.t1)})`,
+      `keep ${id} tt_ ${v}`, `rename ${v} m_`, `quietly reshape wide m_, i(${id}) j(tt_)`, 'capture confirm variable m_1', 'if _rc quietly generate strL m_1 = ""', 'capture confirm variable m_2', 'if _rc quietly generate strL m_2 = ""', 'rename (m_1 m_2) (pa_s pb_s)'); }
+  else { const a = X.v(p.cA), b = X.v(p.cB); X.sps.push('STRING pa_s pb_s (A1000).', `COMPUTE pa_s = ${a}.`, `COMPUTE pb_s = ${b}.`); X.do.push(`generate strL pa_s = ${a}`, `generate strL pb_s = ${b}`); }
+  if (num) { ['pa', 'pb'].forEach(v => { X.sps.push(`COMPUTE ${v} = $SYSMIS.`, `IF (${v}_s <> "") ${v} = NUMBER(REPLACE(REPLACE(${v}_s, " ", ""), ",", ".", 1), F40).`); X.do.push(`quietly generate double ${v} = real(subinstr(subinstr(${v}_s, " ", "", .), ",", ".", 1))`); });
+    X.sps.push('SELECT IF NOT SYSMIS(pa) AND NOT SYSMIS(pb).', 'EXECUTE.'); X.do.push('quietly keep if !missing(pa, pb)'); }
+  else { ['ca', 'cb'].forEach((v, h) => { const s = h ? 'pb_s' : 'pa_s'; X.sps.push(`RECODE ${s} ${lv.map((l, k) => `(${spQ(l)}=${k + 1})`).join(' ')} (ELSE=SYSMIS) INTO ${v}.`, `VALUE LABELS ${v} ${lv.map((l, k) => `${k + 1} ${spQ(ssLab(acadVal(p.cA, l)))}`).join(' ')}.`);
+      X.do.push(`quietly generate ${v} = .`, ...lv.map((l, k) => `quietly replace ${v} = ${k + 1} if ${s} == ${stQ(l)}`)); });
+    X.sps.push('SELECT IF NOT SYSMIS(ca) AND NOT SYSMIS(cb).', 'EXECUTE.'); X.do.push('quietly keep if !missing(ca, cb)'); }
+  X.do.push('quietly count'); ssCmp(X, L('paires complètes', 'complete pairs'), 'n', 'r(N)', p.a.length); }
+const ssPairEnd = X => { X.sps.push('DATASET ACTIVATE donnees.', 'DATASET CLOSE pr_.'); X.do.push('restore'); };
+function ssPair(X, r) { const p = r.p, lv = r.lv, n = p.a.length, kind = p.type === 'conc' ? L('concordance', 'agreement') : L('avant-après', 'before-after');
+  X.sps.push(ssC(L(`Données appariées (${kind}) : ${ssLab(p.la)} et ${ssLab(p.lb)} ; ${n} paires complètes`, `Paired data (${kind}): ${ssLab(p.la)} and ${ssLab(p.lb)}; ${n} complete pairs`))); X.do.push(stC(L(`Données appariées (${kind}) : ${n} paires complètes`, `Paired data (${kind}): ${n} complete pairs`)));
+  ssPairData(X, p, lv);
+  if (p.type === 'evol' && !p.num && lv.length === 2) { const tab = prXtab(p, lv), m = mcnemarTest(tab), lg = 'McNemar';
+    X.sps.push(`CROSSTABS /TABLES=ca BY cb /STATISTICS=MCNEMAR /CELLS=COUNT.`); X.do.push('quietly generate byte a01 = (ca == 2)', 'quietly generate byte b01 = (cb == 2)', stC(L('mcc : ligne « Exact McNemar significance probability » ; khi-deux avec correction de continuité calculé ensuite', 'mcc: "Exact McNemar significance probability" row; chi-square with continuity correction computed next')), 'mcc a01 b01',
+      'quietly count if ca == 1 & cb == 2', 'local nb = r(N)', 'quietly count if ca == 2 & cb == 1', 'local nc = r(N)');
+    X.do.push(stC(L('p exacte calculée par la loi binomiale : la valeur de mcc (1 - Binomial()) perd sa précision quand elle est très petite', 'exact p computed from the binomial distribution: the mcc value (1 - Binomial()) loses precision when it is very small'))); ssCmp(X, lg, L('p exacte', 'exact p'), 'min(1, 2 * binomial(`nb\' + `nc\', min(`nb\', `nc\'), 0.5))', m.pEx); ssSpss(X, lg, L('p exacte', 'exact p'), m.pEx);
+    ssCmp(X, lg, L('khi-deux corrigé', 'corrected chi-square'), '(abs(`nb\' - `nc\') - 1)^2 / (`nb\' + `nc\')', m.stat); ssCmp(X, lg, L('p du khi-deux corrigé', 'corrected chi-square p'), 'chi2tail(1, (abs(`nb\' - `nc\') - 1)^2 / (`nb\' + `nc\'))', m.pChi);
+    X.do.push(stC(L(`Le rapport retient ${m.exact ? 'le test exact (moins de 25 paires discordantes)' : 'le khi-deux corrigé (au moins 25 paires discordantes)'}`, `The report uses ${m.exact ? 'the exact test (fewer than 25 discordant pairs)' : 'the corrected chi-square (at least 25 discordant pairs)'}`))); }
+  else if (p.type === 'evol' && !p.num) { const s = stuartMaxwell(prXtab(p, lv)), k = lv.length;
+    X.do.push('symmetry ca cb'); ssCmp(X, 'Stuart-Maxwell', L('khi-deux', 'chi-square'), 'r(chi2_sm)', s.stat); ssCmp(X, 'Stuart-Maxwell', 'p', 'r(p_sm)', s.p);
+    X.sps.push(ssC(L('Test de Stuart-Maxwell : pas de commande native dans SPSS 26 ; formule (procédure MATRIX), sur le tableau croisé des paires', 'Stuart-Maxwell test: no native command in SPSS 26; formula (MATRIX procedure), on the cross-table of pairs')), 'CROSSTABS /TABLES=ca BY cb /CELLS=COUNT.',
+      'MATRIX.', 'GET A /VARIABLES=ca cb.', `COMPUTE kk = {${[...Array(k).keys()].map(i => i + 1).join(', ')}}.`, 'COMPUTE un = MAKE(NROW(A), 1, 1).', `COMPUTE Ia = (A(:, 1) * MAKE(1, ${k}, 1) = un * kk).`, `COMPUTE Ib = (A(:, 2) * MAKE(1, ${k}, 1) = un * kk).`, 'COMPUTE TB = T(Ia) * Ib.', 'COMPUTE nr = RSUM(TB).', 'COMPUTE nc = T(CSUM(TB)).',
+      `COMPUTE d = nr(1:${k - 1}) - nc(1:${k - 1}).`, `COMPUTE V = -(TB(1:${k - 1}, 1:${k - 1}) + T(TB(1:${k - 1}, 1:${k - 1}))).`, `LOOP i = 1 TO ${k - 1}.`, 'COMPUTE V(i, i) = nr(i) + nc(i) - 2 * TB(i, i).', 'END LOOP.',
+      'COMPUTE chi2 = T(d) * INV(V) * d.', `COMPUTE res = {chi2, ${k - 1}, 1 - CHICDF(chi2, ${k - 1})}.`, 'SAVE res /OUTFILE=* /VARIABLES=khi2 ddl p.', 'END MATRIX.',
+      `SUMMARIZE /TABLES=khi2 ddl p /FORMAT=LIST NOCASENUM NOTOTAL /CELLS=NONE /TITLE=${spQ(`${X.tag} : Stuart-Maxwell`)}.`);
+    ssSpss(X, 'Stuart-Maxwell', L('khi-deux', 'chi-square'), s.stat); ssSpss(X, 'Stuart-Maxwell', 'p', s.p); ssPairEnd(X); return; }
+  else if (p.type === 'evol') { const d = p.a.map((x, i) => p.b[i] - x), dd = describe(d); let np = Math.abs(dd.skew) > 1; if (!np && n < 15) { const sw = shapiroWilk(d); np = !!(sw && sw.p < 0.05); }
+    X.sps.push('COMPUTE d_ = pb - pa.'); X.do.push('quietly generate double d_ = pb - pa');
+    if (!np) { const tt = pairedT(p.a, p.b), lg = L('t apparié', 'paired t');
+      X.sps.push(`T-TEST PAIRS=pb WITH pa (PAIRED) /CRITERIA=CI(.95).`); X.do.push('ttest pb == pa');
+      ssCmp(X, lg, 't', 'r(t)', tt.t); ssCmp(X, lg, L('ddl', 'df'), 'r(df_t)', tt.df); ssCmp(X, lg, 'p', 'r(p)', tt.p); ssCmp(X, lg, L('différence moyenne', 'mean difference'), 'r(mu_1) - r(mu_2)', tt.md);
+      [['t', tt.t], ['p', tt.p], [L('différence moyenne', 'mean difference'), tt.md], [L('IC bas', 'CI low'), tt.lo], [L('IC haut', 'CI high'), tt.hi]].forEach(([m, v]) => ssSpss(X, lg, m, v)); }
+    else { const w = wilcoxonSigned(p.a, p.b), nz = d.map(rnd9).filter(v => v !== 0), { r: rk, ties } = ranks(nz.map(Math.abs)), m0 = nz.length, mu = m0 * (m0 + 1) / 4, s2 = m0 * (m0 + 1) * (2 * m0 + 1) / 24 - ties / 48, V9 = nz.reduce((s, v, i) => s + (v > 0 ? rk[i] : 0), 0), zU = (V9 - mu) / Math.sqrt(s2), lg = 'Wilcoxon'; if (Math.abs(V9 - w.V) > 1e-9) throw new Error('Wilcoxon : V');
+      X.sps.push(ssC(L('SPSS n\'applique pas la correction de continuité : z et p comparés aux valeurs sans correction ; le rapport et R l\'appliquent', 'SPSS applies no continuity correction: z and p compared with uncorrected values; the report and R apply it')), ssC(L('SPSS reconnaît comme ex aequo les différences égales à l\'arrondi machine près, comme le rapport et R (différences arrondies à 9 décimales)', 'SPSS treats as ties differences equal up to machine rounding, as do the report and R (differences rounded to 9 decimals)')), 'NPAR TESTS /WILCOXON=pb WITH pa (PAIRED).');
+      X.do.push(stC(L('signrank : différences nulles retirées avant le test, comme le rapport et R ; z et p avec la correction de continuité calculés ensuite (signrank ne l\'applique pas)', 'signrank: zero differences removed before the test, as in the report and R; z and p with the continuity correction computed next (signrank does not apply it)')),
+        stC(L('Différences arrondies à 9 décimales avant le classement, comme le rapport : 1,2 et 1,2000000000000002 sont des ex aequo', 'Differences rounded to 9 decimals before ranking, as in the report: 1.2 and 1.2000000000000002 are ties')), 'quietly replace d_ = round(d_, 1e-9)', 'signrank d_ = 0 if d_ != 0', 'local V = r(sum_pos)', 'local mu = (r(N_pos) + r(N_neg)) * (r(N_pos) + r(N_neg) + 1) / 4', "local zc = (`V' - `mu' - 0.5 * sign(`V' - `mu')) / sqrt(r(Var_a))");
+      ssCmp(X, lg, 'V', '`V\'', w.V); ssCmp(X, lg, 'p', '2 * normal(-abs(`zc\'))', w.p); ssSpss(X, lg, L('z sans correction', 'z without correction'), -Math.abs(zU), { abs: true }); ssSpss(X, lg, L('p sans correction', 'p without correction'), 2 * (1 - normCdf(Math.abs(zU)))); } }
+  else if (!p.num) { const tab = prXtab(p, lv), ks = cohenKappa(tab), kw = r.ord ? cohenKappa(tab, 'quad') : null, lg = 'Kappa';
+    X.sps.push('CROSSTABS /TABLES=ca BY cb /STATISTICS=KAPPA /CELLS=COUNT.'); X.do.push('kap ca cb');
+    ssCmp(X, lg, 'kappa', 'r(kappa)', ks.kappa); ssCmp(X, lg, L('accord observé', 'observed agreement'), 'r(prop_o)', ks.agree); ssCmp(X, lg, 'z', 'r(z)', ks.z); ssSpss(X, lg, 'kappa', ks.kappa);
+    if (kw) { const lw = L('Kappa pondéré (poids quadratiques)', 'Weighted kappa (quadratic weights)'); X.sps.push(ssC(L('Kappa pondéré : pas de commande native dans SPSS 26 (il existe à partir de la version 27) ; voir Stata ou analyse_complete.R', 'Weighted kappa: no native command in SPSS 26 (available from version 27); see Stata or analyse_complete.R')));
+      X.do.push(stC(L('Poids quadratiques w2 : 1 - ((i - j) / (k - 1))^2, comme le rapport', 'Quadratic weights w2: 1 - ((i - j) / (k - 1))^2, as in the report')), 'kap ca cb, wgt(w2)'); ssCmp(X, lw, 'kappa', 'r(kappa)', kw.kappa); ssCmp(X, lw, 'z', 'r(z)', kw.z); } }
+  else { const ic = iccTwoWay(p.a, p.b), ba = blandAltman(p.a, p.b), C = r.C;
+    X.sps.push(`RELIABILITY /VARIABLES=pa pb /SCALE('icc') ALL /MODEL=ALPHA /ICC=MODEL(RANDOM) TYPE(ABSOLUTE) CIN=95 TESTVAL=0.`); if (C) X.sps.push(`RELIABILITY /VARIABLES=pa pb /SCALE('icc') ALL /MODEL=ALPHA /ICC=MODEL(RANDOM) TYPE(CONSISTENCY) CIN=95 TESTVAL=0.`);
+    X.sps.push('COMPUTE d_ = pa - pb.', 'DESCRIPTIVES VARIABLES=d_ /STATISTICS=MEAN STDDEV.');
+    [['ICC(A,1)', ic.A]].concat(C ? [['ICC(C,1)', ic.C]] : []).forEach(([lg, e]) => [['ICC', e.icc], [L('IC bas', 'CI low'), e.lo], [L('IC haut', 'CI high'), e.hi]].forEach(([m, v]) => ssSpss(X, lg, m, v)));
+    ssSpss(X, 'Bland-Altman', L('biais moyen', 'mean bias'), ba.bias); ssSpss(X, 'Bland-Altman', L('ET des différences', 'SD of differences'), ba.sd);
+    X.do.push('quietly generate long id_ = _n', 'quietly generate double y_1 = pa', 'quietly generate double y_2 = pb', 'quietly generate double d_ = pa - pb', 'quietly reshape long y_, i(id_) j(source)',
+      stC(L('ICC(A,1) : modèle à deux facteurs aléatoires, accord absolu, mesure unique', 'ICC(A,1): two-way random effects, absolute agreement, single measurement')), 'icc y_ id_ source, absolute');
+    [['ICC', 'r(icc_i)', ic.A.icc], [L('IC bas', 'CI low'), 'r(icc_i_lb)', ic.A.lo], [L('IC haut', 'CI high'), 'r(icc_i_ub)', ic.A.hi]].forEach(([m, e, v]) => ssCmp(X, 'ICC(A,1)', m, e, v));
+    if (C) { X.do.push('icc y_ id_ source, consistency'); [['ICC', 'r(icc_i)', ic.C.icc], [L('IC bas', 'CI low'), 'r(icc_i_lb)', ic.C.lo], [L('IC haut', 'CI high'), 'r(icc_i_ub)', ic.C.hi]].forEach(([m, e, v]) => ssCmp(X, 'ICC(C,1)', m, e, v)); }
+    X.do.push(stC(L('Bland-Altman (1986, 1999) : biais = moyenne des différences, limites = biais ± 1,96 ET ; IC par la loi de Student', 'Bland-Altman (1986, 1999): bias = mean difference, limits = bias ± 1.96 SD; CIs from Student\'s distribution')), 'quietly summarize d_ if source == 1', 'local n = r(N)', 'local b = r(mean)', 'local s = r(sd)', 'local q = invttail(`n\' - 1, 0.025)', 'local z = invnormal(0.975)');
+    [[L('biais moyen', 'mean bias'), '`b\'', ba.bias], [L('IC bas du biais', 'bias CI low'), '`b\' - `q\' * `s\' / sqrt(`n\')', ba.biasCI[0]], [L('IC haut du biais', 'bias CI high'), '`b\' + `q\' * `s\' / sqrt(`n\')', ba.biasCI[1]],
+      [L('limite inférieure', 'lower limit'), '`b\' - `z\' * `s\'', ba.lo], [L('IC bas de la limite inférieure', 'lower limit CI low'), '`b\' - `z\' * `s\' - `q\' * `s\' * sqrt(3 / `n\')', ba.loCI[0]], [L('IC haut de la limite supérieure', 'upper limit CI high'), '`b\' + `z\' * `s\' + `q\' * `s\' * sqrt(3 / `n\')', ba.hiCI[1]]].forEach(([m, e, v]) => ssCmp(X, 'Bland-Altman', m, e, v)); }
+  ssPairEnd(X); }
+
+/* ----- Étape D4b : cohérence interne d'une échelle (alpha de Cronbach, IC de Feldt, corrélations item-reste, alpha sans l'item) ----- */
+function ssScale(X, r) { const keys = r.items.map(it => it.c.key), e = (X.D.scales || []).find(s => s.cols.length === keys.length && s.cols.every((c, j) => c.key === keys[j])); if (!e || !e.cr) return;
+  const cr = e.cr, k = keys.length, it = j => `sc_${j + 1}`, IL = keys.map((_, j) => it(j)), idx = !!e.idx, [fl, fh] = alphaFeldt(cr.alpha, cr.n, cr.k), nm = ssLab(e.nom);
+  const s = L(`Échelle « ${nm} » : ${k} items${idx ? ' (composantes de l\'indice, valeurs brutes)' : ''}, items inversés (minimum + maximum ${idx ? 'des observations complètes' : 'observés'} - x), répondants ayant répondu à tous les items (n = ${cr.n})`, `Scale "${nm}": ${k} items${idx ? ' (index components, raw values)' : ''}, reversed items (${idx ? 'complete-observation' : 'observed'} minimum + maximum - x), respondents who answered all items (n = ${cr.n})`);
+  X.sps.push(ssC(s)); X.do.push(stC(s));
+  e.cols.forEach((c, j) => ssItem(X, c, idx ? idxValues(c) : c.v, it(j)));
+  if (idx) { X.sps.push(`DO IF NMISS(${IL.join(', ')}) > 0.`, ...IL.map(v => `COMPUTE ${v} = $SYSMIS.`), 'END IF.'); X.do.push(...IL.map(v => `quietly replace ${v} = . if missing(${IL.join(', ')})`)); }
+  const rv = idx ? e.idx.rev : e.cols.map(c => e.rev.includes(c.name));
+  e.cols.forEach((c, j) => { if (!rv[j]) return; X.sps.push(`AGGREGATE /OUTFILE=* MODE=ADDVARIABLES /mn_=MIN(${it(j)}) /mx_=MAX(${it(j)}).`, `COMPUTE ${it(j)} = mn_ + mx_ - ${it(j)}.`, 'EXECUTE.', 'DELETE VARIABLES mn_ mx_.'); X.do.push(`quietly summarize ${it(j)}, meanonly`, `quietly replace ${it(j)} = r(min) + r(max) - ${it(j)}`); });
+  X.sps.push(`RELIABILITY /VARIABLES=${IL.join(' ')} /SCALE(${spQ(nm.slice(0, 60))}) ALL /MODEL=ALPHA /SUMMARY=TOTAL.`);
+  X.do.push(stC(L('alpha : options asis (aucun item retourné automatiquement) et casewise (répondants complets), comme le rapport', 'alpha: asis (no item reversed automatically) and casewise (complete respondents) options, as in the report')), `alpha ${IL.join(' ')}, asis casewise item`, 'matrix IR = r(ItemRestCorr)', 'matrix AD = r(Alpha)', 'local a = r(alpha)', 'quietly count if !missing(' + IL.join(', ') + ')', 'local n = r(N)');
+  const A = L('alpha de Cronbach', "Cronbach's alpha");
+  ssCmp(X, nm, A, '`a\'', cr.alpha); ssCmp(X, nm, 'n', '`n\'', cr.n); ssCmp(X, nm, L('IC bas de Feldt', 'Feldt CI low'), `1 - (1 - \`a') * invF(\`n' - 1, (\`n' - 1) * ${k - 1}, 0.975)`, fl); ssCmp(X, nm, L('IC haut de Feldt', 'Feldt CI high'), `1 - (1 - \`a') * invF(\`n' - 1, (\`n' - 1) * ${k - 1}, 0.025)`, fh);
+  ssSpss(X, nm, A, cr.alpha);
+  cr.items.forEach((q, j) => { const lg = ssLab(acadLab(e.cols[j])); ssCmp(X, lg, L('corrélation item-reste', 'item-rest correlation'), `IR[1, ${j + 1}]`, q.r); ssSpss(X, lg, L('corrélation item-reste', 'item-rest correlation'), q.r);
+    if (k > 2 && Number.isFinite(q.alphaDel)) { ssCmp(X, lg, L('alpha sans l\'item', 'alpha if item deleted'), `AD[1, ${j + 1}]`, q.alphaDel); ssSpss(X, lg, L('alpha sans l\'item', 'alpha if item deleted'), q.alphaDel); } }); }
+
+/* ----- Étape D4b : score CAP (niveaux et items), à partir des variables recalculées au § 3 ----- */
+function ssCap(X, id) { const m = String(id).match(/:(cap|capItems):(.+)$/), D = X.D, s = m ? (D.scales || []).findIndex(e => e.cap && e.key === m[2]) : -1; if (s < 0) return false;
+  const e = D.scales[s], C = e.cap, sc = D.cols.find(c => c.key === e.key), lv = D.cols.find(c => c.key === e.lk), nm = ssLab(e.nom), it = j => `it${s + 1}_${j + 1}`, IL = e.cols.map((_, j) => it(j));
+  if (m[1] === 'cap') { const pct = C.pct.filter(Number.isFinite), N = pct.length, d = describe(pct), n = X.v(sc), nl = X.v(lv);
+    X.sps.push(ssC(L(`Score CAP « ${nm} » (variables ${n} et ${nl} recalculées au § 3) : ${N} répondants ayant répondu aux ${C.k} items`, `KAP score "${nm}" (variables ${n} and ${nl} recomputed in § 3): ${N} respondents who answered all ${C.k} items`)), `DESCRIPTIVES VARIABLES=${n} /STATISTICS=MEAN STDDEV MIN MAX.`, `EXAMINE VARIABLES=${n} /PLOT=NONE /STATISTICS=DESCRIPTIVES /PERCENTILES(25,50,75)=HAVERAGE.`, `FREQUENCIES VARIABLES=${nl}.`);
+    X.do.push(stC(L(`Score CAP « ${nm} » : ${N} répondants`, `KAP score "${nm}": ${N} respondents`)), `summarize ${n}, detail`);
+    [['n', 'r(N)', N], [L('moyenne', 'mean'), 'r(mean)', d.mean], [L('ET', 'SD'), 'r(sd)', d.sd], [L('médiane', 'median'), 'r(p50)', d.median]].forEach(([q, ex, v]) => { ssCmp(X, nm, q, ex, v); ssSpss(X, nm, q, v); });
+    C.labs.forEach((l, i) => { const k = C.lvl.filter(v => v === i + 1).length, [lo, hi] = wilson(k, N), lg = ssLab(l);
+      X.do.push('capture drop l_', `quietly generate byte l_ = (${nl} == ${stQ(l)}) if !missing(${n})`, 'quietly ci proportions l_, wilson');
+      X.sps.push(`COMPUTE l_ = $SYSMIS.`, `IF NOT SYSMIS(${n}) l_ = (${nl} = ${spQ(l)}).`, `COMPUTE lev_ = ${i + 1}.`, `VALUE LABELS lev_ ${i + 1} ${spQ(lg)}.`);
+      spsWilson(X, 'AGGREGATE /OUTFILE=ic_ /BREAK=lev_ /k=SUM(l_) /n=NU(l_).', ssWilsonTitle(X), 'lev_');
+      [['n', 'r(N) * r(proportion)', k], ['%', '100 * r(proportion)', 100 * k / N], [L('IC bas', 'CI low'), '100 * r(lb)', 100 * lo], [L('IC haut', 'CI high'), '100 * r(ub)', 100 * hi]].forEach(([q, ex, v]) => { ssCmp(X, lg, q, ex, v); ssSpss(X, lg, q, v); }); });
+    X.sps.push('DELETE VARIABLES l_ lev_.'); X.do.push('drop l_'); return true; }
+  // Items : n et % de bonnes réponses (items inversés : 1 - x, comme au § 3), corrélation item-reste et alpha sans l'item
+  const cr = e.cr, M = C.M;
+  X.sps.push(ssC(L(`Items du score CAP « ${nm} » (variables ${IL.join(', ')} du § 3 ; bonne réponse = 1)`, `Items of the KAP score "${nm}" (variables ${IL.join(', ')} of § 3; correct answer = 1)`)), `DESCRIPTIVES VARIABLES=${IL.join(' ')} /STATISTICS=MEAN.`);
+  X.do.push(stC(L(`Items du score CAP « ${nm} » (bonne réponse = 1)`, `Items of the KAP score "${nm}" (correct answer = 1)`)));
+  e.cols.forEach((c, j) => { const v = M.map(r => r[j]).filter(Number.isFinite), lg = ssLab(e.names[j]), pc = v.length ? 100 * v.reduce((a, b) => a + b, 0) / v.length : NaN;
+    X.do.push(`quietly summarize ${it(j)}`); ssCmp(X, lg, 'n', 'r(N)', v.length); ssCmp(X, lg, L('% bonnes réponses', '% correct'), '100 * r(mean)', pc); ssSpss(X, lg, 'n', v.length); ssSpss(X, lg, L('proportion de bonnes réponses', 'proportion correct'), pc / 100); });
+  if (cr) { X.sps.push(`RELIABILITY /VARIABLES=${IL.join(' ')} /SCALE(${spQ(nm.slice(0, 60))}) ALL /MODEL=ALPHA /SUMMARY=TOTAL.`); X.do.push(`alpha ${IL.join(' ')}, asis casewise item`, 'matrix IR = r(ItemRestCorr)', 'matrix AD = r(Alpha)');
+    ssCmp(X, nm, L('alpha de Cronbach', "Cronbach's alpha"), 'r(alpha)', cr.alpha); ssSpss(X, nm, L('alpha de Cronbach', "Cronbach's alpha"), cr.alpha);
+    cr.items.forEach((q, j) => { const lg = ssLab(e.names[j]); ssCmp(X, lg, L('corrélation item-reste', 'item-rest correlation'), `IR[1, ${j + 1}]`, q.r); ssSpss(X, lg, L('corrélation item-reste', 'item-rest correlation'), q.r);
+      if (e.cols.length > 2 && Number.isFinite(q.alphaDel)) { ssCmp(X, lg, L('alpha sans l\'item', 'alpha if item deleted'), `AD[1, ${j + 1}]`, q.alphaDel); ssSpss(X, lg, L('alpha sans l\'item', 'alpha if item deleted'), q.alphaDel); } }); }
+  return true; }
 
 /* ----- § 3 : variables calculées par PaluAlerte (scores d'échelle, score CAP et niveaux, indice composite et quintiles) -----
    Recalculées dans les deux logiciels à partir des colonnes du fichier, avec leur définition en commentaire ; contrôle : n, moyenne,
@@ -337,7 +576,7 @@ function ssBuild(rep) { const X = ssCtx(rep); ssHead(X); ssDerived(X);
     X.tag = p.nums.T || p.nums.F || `${p.num || ''} ${rTxt(p.h)}`.trim();
     const h = `---- ${p.num ? p.num + ' ' : ''}${ssLab(p.h)}${ref ? ` (${ref})` : ''} ----`; X.sps.push(ssC(h)); X.do.push(stC(h));
     const later = (k, why) => { const s = L(`Point traité à l'étape ${k}${why ? ' (' + why + ')' : ''} : voir analyse_complete.R`, `Point handled in step ${k}${why ? ' (' + why + ')' : ''}: see analyse_complete.R`); X.sps.push(ssC(s)); X.do.push(stC(s)); };
-    try { if (!r) { const s = L('Contrôle des données : décisions de l\'audit appliquées à la lecture des données (début du fichier)', 'Data check: audit decisions applied when reading the data (start of the file)'); X.sps.push(ssC(s)); X.do.push(stC(s)); }
+    try { if (!r) { if (!ssCap(X, p.pt.id)) { const s = /:qc|audit|controle/i.test(String(p.pt.id)) || !p.pt.id ? L('Contrôle des données : décisions de l\'audit appliquées à la lecture des données (début du fichier)', 'Data check: audit decisions applied when reading the data (start of the file)') : L('Point sans calcul à refaire : voir le rapport et analyse_complete.R', 'Point with no computation to redo: see the report and analyse_complete.R'); X.sps.push(ssC(s)); X.do.push(stC(s)); } }
       else if ((r.S && r.k === 'qual') || (r.o && r.o.S)) later('D4c', L('enquête pondérée', 'weighted survey'));
       else if (r.k === 'qual') ssQual(X, r);
       else if (r.k === 'multi') ssMulti(X, r);
@@ -345,6 +584,11 @@ function ssBuild(rep) { const X = ssCtx(rep); ssHead(X); ssDerived(X);
       else if (r.k === 'quantSynth') r.items.forEach(it => ssQuant(X, it, it.name));
       else if (r.k === 'bivSynth') ssBivSynth(X, r);
       else if (r.k === 'biv') ssBivDetail(X, r);
+      else if (r.k === 'model') ssModel(X, r);
+      else if (r.k === 'ord') ssOrd(X, r);
+      else if (r.k === 'mh') ssMH(X, r);
+      else if (r.k === 'pair') ssPair(X, r);
+      else if (r.k === 'scale') ssScale(X, r);
       else later(SS_LATER[r.k] || 'D4b'); }
     catch (e) { console.warn('SPSS/Stata', e); const s = L('Point non traduit (erreur) : voir analyse_complete.R', 'Point not translated (error): see analyse_complete.R'); X.sps.push(ssC(s)); X.do.push(stC(s)); }
     X.sps.push(''); X.do.push(''); });

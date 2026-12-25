@@ -121,3 +121,20 @@ s = 20261228;
   const out = [src[0] + ';cap1;cap2;cap3;cap4;cap5'].concat(src.slice(1).map(l => { const lat = nrm(); return l + ';' + [0.4, 0.1, -0.2, 0.6, 0].map(b => rnd() < 1 / (1 + Math.exp(-(b + 0.9 * lat))) ? 'Oui' : 'Non').join(';'); }));
   fs.writeFileSync(path.join(ROOT, 'tests', 'donnees_education_cap_fictives.csv'), out.join('\n') + '\n');
   console.log(`donnees_education_cap_fictives.csv : ${out.length - 1} lignes (tests/)`); }
+
+/* Étape D4b : pression artérielle systolique (mmHg, à peu près normale) dans trois centres fictifs aux moyennes et variances différentes :
+   exerce l'ANOVA de Welch et les comparaisons de Games-Howell */
+s = 20261229;
+{ const an = []; [['Centre A', 128, 9], ['Centre B', 134, 13], ['Centre C', 124, 16]].forEach(([c, m, sd]) => { for (let j = 0; j < 36; j++) an.push([`W${String(an.length + 1).padStart(3, '0')}`, c, rnd() < 0.5 ? 'Femme' : 'Homme', (m + sd * nrm()).toFixed(1)]); });
+  fs.writeFileSync(path.join(ROOT, 'tests', 'donnees_anova_fictives.csv'), ['id;centre;sexe;pas_mmhg'].concat(an.map(r => r.join(';'))).join('\n') + '\n');
+  console.log(`donnees_anova_fictives.csv : ${an.length} lignes (tests/)`); }
+
+/* Étape D4b : données appariées au format large (deux colonnes par mesure) : niveau à trois modalités avant et après (Stuart-Maxwell),
+   douleur très asymétrique avant et après (rangs signés de Wilcoxon), diagnostic de deux lecteurs à trois modalités non ordonnées (Kappa simple) */
+s = 20261230;
+{ const NV = ['Faible', 'Moyen', 'Élevé'], DG = ['Paludisme', 'Typhoïde', 'Autre'], out = [];
+  for (let i = 0; i < 80; i++) { const a = pick([0, 1, 2], [45, 35, 20]), b = Math.min(2, Math.max(0, a + (rnd() < 0.45 ? 1 : rnd() < 0.15 ? -1 : 0))), d0 = Math.round(10 * Math.exp(0.9 * nrm())) / 10, d1 = Math.max(0, Math.round(10 * (d0 - Math.exp(0.8 * nrm()) + 0.4)) / 10);
+    const g = pick([0, 1, 2], [50, 30, 20]), g2 = rnd() < 0.75 ? g : pick([0, 1, 2], [34, 33, 33]);
+    out.push([`L${String(i + 1).padStart(3, '0')}`, rnd() < 0.5 ? 'Femme' : 'Homme', NV[a], NV[b], d0.toFixed(1), d1.toFixed(1), DG[g], DG[g2]].join(';')); }
+  fs.writeFileSync(path.join(ROOT, 'tests', 'donnees_appariees_large_fictives.csv'), ['id;sexe;niveau_avant;niveau_apres;douleur_avant;douleur_apres;diag_lecteur1;diag_lecteur2'].concat(out).join('\n') + '\n');
+  console.log(`donnees_appariees_large_fictives.csv : ${out.length} lignes (tests/)`); }

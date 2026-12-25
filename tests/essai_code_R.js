@@ -38,8 +38,13 @@ const CASES = [
   // Étape D2 : données appariées en format long (McNemar, Kappa pondéré, t apparié ou Wilcoxon, ICC et Bland-Altman)
   { complet: true, nom: 'apparie_long_fr', file: 'donnees_appariees_long_fictives.csv', js: SURVEY('donnees_appariees_long_fictives.csv', F('donnees_appariees_long_fictives.csv'), 'score', '', { nat: 'rapport', xs: ['temps'],
     pairs: { on: {}, man: [], iccC: true, lg: { id: 'id', t: 'temps', first: 'Avant', m: { connaitsignes: 'evol', niveauconnaissance: 'conc', score: 'evol', attentemin: 'conc' } } } }) },
+  // Étape D4b : paires au format large (Stuart-Maxwell, rangs signés de Wilcoxon, Kappa simple à trois modalités)
+  { nom: 'apparie_large_fr', file: 'donnees_appariees_large_fictives.csv', js: SURVEY('donnees_appariees_large_fictives.csv', F('donnees_appariees_large_fictives.csv'), 'sexe', 'Femme', { nat: 'rapport', xs: ['niveau_avant'],
+    pairs: { on: {}, man: [['niveauavant', 'niveauapres', 'evol'], ['douleuravant', 'douleurapres', 'evol'], ['diaglecteur1', 'diaglecteur2', 'conc']], lg: {} } }) },
   // Étape D2 : petits effectifs (test exact de Fisher, Fisher-Freeman-Halton)
   // Kruskal-Wallis (délai très asymétrique, trois centres) et comparaisons de Dunn ajustées par Holm
+  // Étape D4b : ANOVA de Welch significative, puis comparaisons de Games-Howell
+  { nom: 'anova_welch_fr', file: 'donnees_anova_fictives.csv', js: SURVEY('donnees_anova_fictives.csv', F('donnees_anova_fictives.csv'), 'pas_mmhg', '', { nat: 'memoire', both: true }) },
   { nom: 'kruskal_fr', file: 'donnees_kruskal_fictives.csv', js: SURVEY('donnees_kruskal_fictives.csv', F('donnees_kruskal_fictives.csv'), 'delai_consultation_j', '', { nat: 'memoire', both: true }) },
   // Estimation sur domaine : le milieu urbain manque dans des grappes entières et dans la strate Sud
   { complet: true, nom: 'enquete_domaines_fr', file: 'donnees_enquete_domaines_fictives.csv', js: SURVEY('donnees_enquete_domaines_fictives.csv', F('donnees_enquete_domaines_fictives.csv'), 'moustiquaire', 'Oui', { nat: 'these', xs: ['milieu', 'sexe', 'age_groupe'], w: 'poids', cl: 'grappe', st: 'strate', both: true }) },

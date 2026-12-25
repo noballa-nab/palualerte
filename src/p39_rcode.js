@@ -72,7 +72,7 @@ function rcPreamble(rep, R, pk) { const fr = aFr(), Dd = rcData(rep), sep = Dd ?
     `DEC <- "${fr ? ',' : '.'}"; MIL <- "${fr ? '\\u202f' : ','}"; MANQUANT <- c("", "na", "n/a", ".", "nan", "-", "null", "nd", "ns", "#n/a")`,
     'manquant <- function(v) is.na(v) | tolower(trimws(v)) %in% MANQUANT',
     'nombre <- function(v) { v <- trimws(v); v[manquant(v)] <- NA; suppressWarnings(as.numeric(sub(",", ".", gsub("\\\\s", "", v), fixed = TRUE))) }',
-    'fr <- function(x, d = 0) vapply(x, function(v) { if (!is.finite(v)) return("\\u2013"); v <- signif(v, 12); y <- v * 10^d; if (abs(y - floor(y) - 0.5) < 1e-9) v <- ceiling(y) / 10^d',
+    'fr <- function(x, d = 0) vapply(x, function(v) { if (!is.finite(v)) return("\\u2013"); v <- signif(v, 12); y <- v * 10^d; if (abs(abs(y) - floor(abs(y)) - 0.5) < 1e-9) v <- sign(y) * ceiling(abs(y)) / 10^d',
     '  formatC(v, format = "f", digits = d, big.mark = MIL, decimal.mark = DEC) }, "")',
     'fr_signe <- function(x, d) sub("^-", "\\u2212", fr(x, d))',
     'ic_txt <- function(lo, hi, d = 1) paste0(fr(lo, d), " \\u2013 ", fr(hi, d))',
@@ -449,7 +449,7 @@ function rcPair(r, T, F) { const p = r.p, out = [rcPairData(p)], sc = aSemi();
       `fig <- ggplot(g, aes(p, factor(t, levels = rev(unique(t))), fill = factor(m, levels = rev(LIB)))) + geom_col(width = 0.6) + scale_fill_brewer(palette = "Blues", direction = -1) + labs(x = "%", y = NULL, fill = NULL) + theme_rapport`, rcFigStore('fig', F).trim()); }
   else if (p.type === 'evol') { const dk = r.dk, row = (lab, v) => `c(${rQ(lab)}, fr(length(${v})), paste0(fr_signe(mean(${v}), ${dk}), " \\u00b1 ", fr_signe(sd(${v}), ${dk})), cen(${v}, TRUE, ${dk}))`;
     out.push(`d <- b - a; sk <- asym(d); np <- isTRUE(abs(sk) > 1) || (length(d) < 15 && length(d) >= 3 && diff(range(d)) > 1e-10 && shapiro.test(d)$p.value < 0.05)  # ${L('règle appliquée aux différences', 'rule applied to the differences')}`,
-      `print(if (!np) t.test(b, a, paired = TRUE) else suppressWarnings(wilcox.test(b, a, paired = TRUE, exact = FALSE, correct = TRUE)))`,
+      `print(if (!np) t.test(b, a, paired = TRUE) else suppressWarnings(wilcox.test(round(b - a, 9), exact = FALSE, correct = TRUE)))  # ${L('différences arrondies à 9 décimales : vrais ex aequo reconnus malgré la virgule flottante', 'differences rounded to 9 decimals: true ties recognised despite floating point')}`,
       `t1 <- as.data.frame(rbind(${row(rTxt(p.ta), 'a')}, ${row(rTxt(p.tb), 'b')}, ${row(rTxt(L(`Différence (${p.tb} − ${p.ta})`, `Difference (${p.tb} − ${p.ta})`)), 'd')}), stringsAsFactors = FALSE)`); }
   else if (!p.num) { const ord = r.ord; out.push(`print(kappa_cohen(tab${ord ? ', quad = TRUE' : ''}))${ord ? '; print(kappa_cohen(tab))' : ''}`,
     `t1 <- as.data.frame(rbind(cbind(LIB, matrix(fr(tab), nrow(tab)), fr(rowSums(tab))), c(${rQ(L('Total', 'Total'))}, fr(colSums(tab)), fr(n))), stringsAsFactors = FALSE)`); }

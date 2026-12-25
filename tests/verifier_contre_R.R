@@ -306,10 +306,13 @@ test("B3a McNemar exact (40 premières lignes) : b + c, p exact, p khi-deux", c(
 sc <- numP(lk3$score_avant, lk3$score_apres); tt <- t.test(sc$b, sc$a, paired = TRUE); dd <- sc$b - sc$a
 test("B3a t apparié : n, moyenne, ET, t, ddl, p, IC, dz", c(length(dd), mean(dd), sd(dd), tt$statistic, tt$parameter, tt$p.value, tt$conf.int, mean(dd) / sd(dd)), P3$pt, 1e-9)
 # |z| tiré de la valeur p de R ; si p est trop petite pour être représentée (0), |z| est recalculé à partir du V de R (correction de continuité et des ex aequo)
-wsR <- function(a, b) { w <- wilcox.test(b, a, paired = TRUE, exact = FALSE, correct = TRUE); d <- (b - a)[b - a != 0]; n <- length(d); V <- unname(w$statistic)
+# différences arrondies à 9 décimales avant le classement (vrais ex aequo malgré la virgule flottante), comme PaluAlerte et SPSS
+wsR <- function(a, b) { d <- round(b - a, 9); w <- wilcox.test(d, exact = FALSE, correct = TRUE); d <- d[d != 0]; n <- length(d); V <- unname(w$statistic)
   z <- if (w$p.value > 1e-280) qnorm(w$p.value / 2, lower.tail = FALSE) else { nt <- table(rank(abs(d))); (abs(V - n * (n + 1) / 4) - 0.5) / sqrt(n * (n + 1) * (2 * n + 1) / 24 - sum(nt^3 - nt) / 48) }
   c(V, n, z, w$p.value, z / sqrt(n)) }
 test("B3a Wilcoxon signé (score, ex aequo) : V, n, |z|, p, r", wsR(sc$a, sc$b), abs(P3$ws), 1e-7)
+lg3 <- read.csv2("donnees_appariees_large_fictives.csv", encoding = "UTF-8", dec = ".", na.strings = "", colClasses = "character"); dl <- numP(lg3$douleur_avant, lg3$douleur_apres)
+test("D4b Wilcoxon signé (douleur à une décimale, ex aequo à l'arrondi machine près) : V, n, |z|, p, r", wsR(dl$a, dl$b), abs(P3$wd), 1e-7)
 at <- numP(lk3$attente_min_avant, lk3$attente_min_apres); test("B3a Wilcoxon signé (attente) : V, n, |z|, p, r", wsR(at$a, at$b), abs(P3$wa), 1e-7)
 kapR <- function(t, quad = FALSE) { k <- nrow(t); N <- sum(t); p <- t / N; pr <- rowSums(p); pc <- colSums(p); W <- if (quad) 1 - (outer(1:k, 1:k, "-") / (k - 1))^2 else diag(k)
   po <- sum(W * p); pe <- sum(W * outer(pr, pc)); ka <- (po - pe) / (1 - pe); wi <- as.vector(W %*% pc); wj <- as.vector(base::t(W) %*% pr)

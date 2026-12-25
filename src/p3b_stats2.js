@@ -360,8 +360,10 @@ function stuartMaxwell(tab0) { const keep = tab0.map((r, i) => r.reduce((s, v) =
 function pairedT(a, b) { const d = a.map((x, i) => b[i] - x), n = d.length, md = mean(d), s = sd(d), se = s / Math.sqrt(n), df = n - 1, t = md / se, q = tInv975(df);
   return { n, md, sd: s, t, df, p: tSf2(t, df), lo: md - q * se, hi: md + q * se, dz: md / s }; }
 // Wilcoxon signé (différences b − a ; différences nulles retirées) : approximation normale avec correction de continuité et correction
-// pour les ex aequo, comme wilcox.test(b, a, paired = TRUE, exact = FALSE) ; r = |Z| / √n
-function wilcoxonSigned(a, b) { const d0 = a.map((x, i) => b[i] - x), d = d0.filter(v => v !== 0), n = d.length, nz = d0.length - n;
+// pour les ex aequo, comme wilcox.test(round(b - a, 9), exact = FALSE) ; r = |Z| / √n. Différences arrondies à 9 décimales avant le classement :
+// sur des mesures décimales, 1,2 et 1,2000000000000002 (soustraction en virgule flottante) sont de vrais ex aequo (comme SPSS)
+const rnd9 = v => Math.round(v * 1e9) / 1e9;
+function wilcoxonSigned(a, b) { const d0 = a.map((x, i) => rnd9(b[i] - x)), d = d0.filter(v => v !== 0), n = d.length, nz = d0.length - n;
   if (!n) return { V: 0, n, nz, z: 0, p: 1, r: 0 };
   const { r, ties } = ranks(d.map(Math.abs)), V = d.reduce((s, v, i) => s + (v > 0 ? r[i] : 0), 0), mu = n * (n + 1) / 4, s2 = n * (n + 1) * (2 * n + 1) / 24 - ties / 48;
   const z = (V - mu - 0.5 * Math.sign(V - mu)) / Math.sqrt(s2); return { V, n, nz, z, p: Math.min(1, 2 * (1 - normCdf(Math.abs(z)))), r: Math.abs(z) / Math.sqrt(n) }; }
