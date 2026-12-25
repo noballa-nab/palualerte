@@ -85,6 +85,16 @@ for f in fichiers:
     test(f'{nom} : {len(lsecs)} section(s) en paysage, chacune avec un tableau et sans figure', all(rowsOf(s) and '<w:drawing>' not in s for s in lsecs))
     if nom.startswith(('these', 'memoire', 'article')): test(f'{nom} : aucune section en paysage ne contient seulement des tableaux d\'une ligne', not [s for s in lsecs if max(rowsOf(s) or [0]) <= 1], [rowsOf(s) for s in lsecs if max(rowsOf(s) or [0]) <= 1][:3])
     R['lsecs'] = len(lsecs)
+    if nom.startswith('article'):
+        tx = re.sub(r'<[^>]+>', '', doc).replace('&apos;', "'").replace('&quot;', '"').replace('&amp;', '&')
+        decl = {'article_fr': "Type d'étude déclaré : transversale analytique ; grille appliquée : STROBE.", 'article_corrige_fr': "Type d'étude déclaré : essai randomisé (corrigé par l'auteur) ; grille appliquée : CONSORT 2025."}[nom]
+        test(f'{nom} : Méthodes « Type d\'étude déclaré : … ; grille appliquée : … », une seule fois', tx.count(decl) == 1 and tx.count("Type d'étude déclaré") == 1, tx.count("Type d'étude déclaré"))
+    if nom == 'article_corrige_fr':
+        test(f'{nom} : correction d\'un clic : grille CONSORT, numéros 2025, phrase et référence de Hopewell et al.', 'Grille de rédaction : CONSORT' in tx and '4. Partage des données' in tx and '8. Participation des patients' in tx and 'recommandations CONSORT 2025' in tx and 'Hopewell S, Chan AW' in tx and 'recommandations STROBE pour' not in tx)
+        test(f'{nom} : analyses attendues pour un essai, manques rappelés dans la discussion', 'absentes de ce rapport' in tx and 'analyse en intention de traiter' in tx)
+    if nom == 'article_fr':
+        test(f'{nom} : analyses attendues pour une étude transversale analytique (type d\'étude déclaré)', 'Analyses attendues pour une étude de type' in tx and 'Transversale analytique' in tx)
+        test(f'{nom} : grille STROBE et phrase des Méthodes adaptée', 'Grille de rédaction : STROBE' in tx and 'La présentation suit les recommandations STROBE' in tx)
     if nom.startswith(('these', 'memoire', 'article')):
         cq = [c for c in re.findall(r'<w:t[^>]*>([^<]*)</w:t>', doc) if re.search(r'Description des variables quantitatives|Description of the quantitative variables', c)]
         c1 = len(re.findall(r'Description de (?:&#171;|«)', doc))

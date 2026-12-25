@@ -381,6 +381,8 @@ function acadRefresh(rep, early) { if (!rep || !rep.academic) return rep; ACAD_G
     s.blocks = out; });
   if (rep._masked && typeof maskSmall === 'function') maskSmall(rep);
   if (SG && !early) S.filter(s => s._k === 'sig').forEach(s => { s.blocks = acadSiglesBlocks(rep); });
+  // Étape C3d : grille et analyses attendues recalculées sur le texte final du rapport
+  if (!early && typeof etudeFinish === 'function') try { etudeFinish(rep); } catch (e) { console.warn(e); }
   return rep; }
 
 /* ===== Format thèse (étape C3a) ===== */
@@ -477,7 +479,7 @@ function acadBarHTML(rep) { const TH = acadIsThesis(rep), sel =(k, opts) => `<se
     : `<label>${L('Premier tableau', 'First table')} <input class="acSet" data-k="t0" type="number" min="1" style="width:64px" value="${esc(ACAD.t0 || 1)}"></label>
    <label>${L('Première figure', 'First figure')} <input class="acSet" data-k="f0" type="number" min="1" style="width:64px" value="${esc(ACAD.f0 || 1)}"></label>`}
    <label>${L('Réalisation (facultatif)', 'Prepared by (optional)')} <input class="acSet" data-k="real" type="text" style="width:170px" value="${esc(ACAD.real || '')}" placeholder="${L('ex. : M. Maomou, 2026', 'e.g. M. Maomou, 2026')}"></label>
-   <label>${L('Source des données', 'Data source')} <input class="acSrc" type="text" style="width:220px" value="${esc(rep && rep.srcFile ? (ACAD.srcBy || {})[rep.srcFile] || '' : '')}" placeholder="${esc(rep && rep.srcFile ? acadSrcText(rep.srcFile, '') : L('ex. : registre de la maternité, 2025', 'e.g. maternity register, 2025'))}"></label></div>
+   <label>${L('Source des données', 'Data source')} <input class="acSrc" type="text" style="width:220px" value="${esc(rep && rep.srcFile ? (ACAD.srcBy || {})[rep.srcFile] || '' : '')}" placeholder="${esc(rep && rep.srcFile ? acadSrcText(rep.srcFile, '') : L('ex. : registre de la maternité, 2025', 'e.g. maternity register, 2025'))}"></label>${typeof etudeFixHTML === 'function' ? etudeFixHTML(rep) : ''}</div>
    <span class="cap" style="margin:0">${L('Titre du rapport et titres des points modifiables (cliquez dessus) ; tableau ou figure au choix pour chaque point.', 'Report title and point titles are editable (click them); choose table or figure for each point.')}</span>${acadWantsSig(rep) ? acadSigHTML(rep) : ''}${acadVarsHTML(rep)}</div>`; }
 // Format thèse : sigles relevés automatiquement, et sigles ajoutés ou retirés par l'auteur
 function acadSigHTML(rep) { const n = acadSiglesList(rep).length;
@@ -495,6 +497,7 @@ const acadOrdList = el => [...el.closest('.acOrd').querySelectorAll('.acOrdItem'
 if (typeof document !== 'undefined' && document.addEventListener) {
   document.addEventListener('change', e => { const t = e.target; if (!t || !t.classList) return; const k = t.dataset && t.dataset.k;
     if (t.classList.contains('acSet')) { ACAD[k] = t.value; acadSave(); acadRerender(t); }
+    else if (t.classList.contains('acEtude')) { const r = acadRepOf(t); if (r && typeof etudeFixApply === 'function') { etudeFixApply(r, t.value); acadRerender(t); } }
     else if (t.classList.contains('acSig')) { ACAD.sig = t.value; ACAD_OPEN.add('sig'); acadSave(); acadRerender(t); }
     else if (t.classList.contains('acSrc')) { const rp = acadRepOf(t), fl = rp && rp.srcFile; if (fl) { const v = t.value.trim(); if (v) ACAD.srcBy[fl] = v; else delete ACAD.srcBy[fl]; acadSave(); acadRerender(t); } }
     else if (t.classList.contains('acShow')) { (ACAD.pt[t.dataset.pid] = ACAD.pt[t.dataset.pid] || {}).show = t.value; acadSave(); acadRerender(t); }
@@ -573,7 +576,8 @@ function acadSurvey(o) { // o : { DS, Y, yType, ev, Xs, Wc, Kc, Sc, pw, clu, stv
   const PRS = typeof acadPairs === 'function' ? acadPairs(o) : null; if (PRS) an.push(() => PRS.methods());
   an.push(L('Les données manquantes n\'ont pas été imputées : chaque description porte sur les observations renseignées pour la variable' + (o.fam ? ', et le modèle sur les cas complets.' : '.'), 'Missing data were not imputed: each description uses the observations available for the variable' + (o.fam ? ', and the model uses complete cases.' : '.')));
   if (tl.length || o.fam || o.biv || o.mdl) an.push(L('Le seuil de signification a été fixé à 5 % (tests bilatéraux).', 'The significance level was set at 5% (two-sided tests).'));
-  an.push(L('La présentation suit les recommandations STROBE pour les études observationnelles (von Elm et al., 2007).', 'Reporting follows the STROBE recommendations for observational studies (von Elm et al., 2007).')); refs.add('strobe');
+  // Étape C3d : recommandations selon le type d'étude déclaré (STROBE par défaut)
+  { const R = typeof etudeReportingSentence === 'function' ? etudeReportingSentence('enquete') : null; if (R) { an.push(R.p); refs.add(R.ref); } else { an.push(L('La présentation suit les recommandations STROBE pour les études observationnelles (von Elm et al., 2007).', 'Reporting follows the STROBE recommendations for observational studies (von Elm et al., 2007).')); refs.add('strobe'); } }
   const methods = acadMethodsSection({ nat: o.nat, design, pop, dict, analysis: () => acadDescMethods(acadProcs(desc()), SVY).concat(...an.map(x => typeof x === 'function' ? x() : [x])) });
   const intro = fr ? `L'échantillon comptait ${fmt(DS.n, 0)} observations. Pour chaque variable, la description porte sur les observations renseignées.` : `The sample included ${fmt(DS.n, 0)} observations. Each variable is described on the observations with data.`;
   const results = { title: L('Résultats', 'Results'), role: 'results', blocks: [], _src: (AUD ? [{ lazy: AUD.points }] : []).concat([{ h: L('Description de l\'échantillon', 'Description of the sample') }, { p: intro }, { lazy: desc }]).concat(idxPts ? [{ lazy: idxPts }] : [], o.biv ? o.biv.src : []).concat(o.mdl ? o.mdl.src : []).concat(PRS ? PRS.src : []) };

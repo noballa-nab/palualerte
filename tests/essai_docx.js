@@ -36,7 +36,9 @@ const CASES = [
       ACAD.tool = { l2: true }; const keep = labShow; labShow = (id, rep, p) => { window.__REP = rep; keep(id, rep, p); }; lab2x2(); labShow = keep; await wait(1500); window.__BOX = $('l2Res'); })()` }];
 CASES[1].js = CASES[0].js.replace("applyLang('fr')", "applyLang('en')");
 // Format article : un seul tableau descriptif des variables quantitatives (« Tableau 1 »), sans sigles ni annexes lettrées
-CASES.push({ nom: 'article_fr', lang: 'fr', js: CASES[0].js.replace("localStorage.removeItem('palu_acad');", "localStorage.removeItem('palu_acad'); localStorage.setItem('palu_frame', JSON.stringify({ type: 'article' }));") });
+CASES.push({ nom: 'article_fr', lang: 'fr', js: CASES[0].js.replace("localStorage.removeItem('palu_acad');", "localStorage.removeItem('palu_acad'); localStorage.setItem('palu_frame', JSON.stringify({ type: 'article', etude: 'trans_ana' }));") });
+// Étape C3d : type d'étude corrigé d'un clic dans la barre du rapport (transversale analytique → essai randomisé)
+CASES.push({ nom: 'article_corrige_fr', lang: 'fr', js: CASES[CASES.length - 1].js.replace("window.__REP = AREP;", "const s = document.querySelector('#xOut .acEtude'); s.value = 'essai'; s.dispatchEvent(new Event('change', { bubbles: true })); await wait(2500); window.__REP = AREP;") });
 CASES[4].js = CASES[0].js.replace("localStorage.removeItem('palu_acad');", "localStorage.removeItem('palu_acad'); localStorage.setItem('palu_frame', JSON.stringify({ type: 'memoire' }));");
 CASES[3].js = CASES[0].js.replace("localStorage.removeItem('palu_acad');", "localStorage.removeItem('palu_acad'); localStorage.setItem('palu_frame', JSON.stringify({ type: 'these' })); ACAD.chap = '3'; ACAD.real = 'M. Maomou, 2026'; ACAD.sig = 'CSU = centre de santé urbain';");
 
