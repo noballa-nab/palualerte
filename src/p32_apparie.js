@@ -44,7 +44,7 @@ function acadPairList(cols) { const P = aPr(), out = [], byK = k => cols.find(c 
       mC.raw.forEach((v, i) => { const id = String(idC.raw[i]).trim(), tt = String(tC.raw[i]).trim(); if (!aFilled(idC.raw[i]) || (tt !== t0 && tt !== t1)) return; const e = M.get(id) || {}, s = tt === t0 ? 'a' : 'b';
         if (s in e) { dup++; return; } e[s] = v; M.set(id, e); });
       const E = [...M.values()].filter(e => ok(mC, e.a) && ok(mC, e.b)), ta = acadVal(tC, t0), tb = acadVal(tC, t1);
-      out.push({ key: 'l__' + mk, type: t, num: B_NUM(mC), cA: mC, cB: mC, la: `${acadLab(mC)} (${ta})`, lb: `${acadLab(mC)} (${tb})`, stem: acadLab(mC), ta, tb, a: E.map(e => val(mC, e.a)), b: E.map(e => val(mC, e.b)), nMiss: M.size - E.length, dup, idName: idC.name, tName: tC.name, src: 'long' }); }); }
+      out.push({ key: 'l__' + mk, type: t, num: B_NUM(mC), cA: mC, cB: mC, la: `${acadLab(mC)} (${ta})`, lb: `${acadLab(mC)} (${tb})`, stem: acadLab(mC), ta, tb, t0, t1, a: E.map(e => val(mC, e.a)), b: E.map(e => val(mC, e.b)), nMiss: M.size - E.length, dup, idName: idC.name, tName: tC.name, src: 'long' }); }); }
   return out; }
 
 /* ===== Phrases et points ===== */
@@ -80,7 +80,7 @@ function prQualEvol(p, i) { const lv = prLevels(p), k = lv.length, n = p.a.lengt
       `The distribution of ${nm} ${prSig(s.p) ? 'differed' : 'did not differ significantly'} between ${esc(p.ta)} and ${esc(p.tb)}, over ${fmt(n, 0)} pairs (${st}); the largest change concerned ${V(lv[j])} (from ${aPc(pa[j])} to ${aPc(pb[j])}).`));
     why = L(`Test de Stuart-Maxwell, car les mesures sont appariées et la variable compte ${k} modalités (le test de McNemar ne s'applique qu'à deux).`, `Stuart-Maxwell test, because the measurements are paired and the variable has ${k} categories (the McNemar test applies only to two).`);
     procs.push('sm'); refs.push('stuart', 'maxwell'); pv = s.p; }
-  const rows = lv.map((l, q) => [esc(acadVal(p.cA, l)), `${fmt(Math.round(pa[q] * n), 0)} (${bF(100 * pa[q], 1)})`, `${fmt(Math.round(pb[q] * n), 0)} (${bF(100 * pb[q], 1)})`]).concat([[`<b>${L('Total', 'Total')}</b>`, `<b>${fmt(n, 0)}</b>`, `<b>${fmt(n, 0)}</b>`]]);
+  const rows = lv.map((l, q) => [esc(acadVal(p.cA, l)), `${fmt(Math.round(pa[q] * n), 0)} (${bF(aP100(pa[q]), 1)})`, `${fmt(Math.round(pb[q] * n), 0)} (${bF(aP100(pb[q]), 1)})`]).concat([[`<b>${L('Total', 'Total')}</b>`, `<b>${fmt(n, 0)}</b>`, `<b>${fmt(n, 0)}</b>`]]);
   const nd = tab.reduce((s, r, q) => s + r[q], 0), id = 'acPrF' + i, ord = !!acadOrd({ key: 'pair_' + p.key, type: p.cA.type, raw: p.a.concat(p.b) });
   return { res, why, prud, procs, refs, pv, def: 'table', table: { caption: `${prTitle(p)} (n = ${fmt(n, 0)} ${L('paires', 'pairs')})`, head: [esc(p.stem || p.la), `${esc(p.ta)} n (%)`, `${esc(p.tb)} n (%)`], rows,
     note: L(`Paires complètes seulement. ${fmt(nd, 0)} paires (${aPc(nd / n)}) avaient la même réponse aux deux temps.`, `Complete pairs only. ${fmt(nd, 0)} pairs (${aPc(nd / n)}) had the same answer at both times.`) },
@@ -143,7 +143,8 @@ function acadPairPoints(list) { return list.map((p, i) => { const n = p.a.length
   const prud = r.prud.slice(); if (p.type === 'evol' && !(r.pv < 0.05)) prud.push(L('L\'absence de changement significatif ne prouve pas l\'absence de changement (puissance limitée).', 'The absence of a significant change does not prove the absence of change (limited power).'));
   if (n < 30) prud.push(L(`Moins de 30 paires (n = ${fmt(n, 0)}) : estimation imprécise.`, `Fewer than 30 pairs (n = ${fmt(n, 0)}): imprecise estimate.`));
   if (p.dup) prud.push(L(`${fmt(p.dup, 0)} ligne(s) répétaient un identifiant au même temps : seule la première a été gardée.`, `${fmt(p.dup, 0)} row(s) repeated an identifier at the same time: only the first was kept.`));
-  return acadPoint(Object.assign(base, { resultats: r.res.concat([r.why]), prudence: prud, def: r.def, table: r.table, fig: r.fig, procs: r.procs.concat(p.src === 'long' ? ['long'] : []), refs: r.refs, _pair: { titre: prTitle(p), type: p.type, p: r.pv } })); }); }
+  const rr = { k: 'pair', p, lv: p.num ? null : prLevels(p), dk: bDec(p.num ? p.a.concat(p.b) : []), C: !!aPr().iccC, head: r.table && r.table.head, ord: !p.num && lvN >= 3 && !!acadOrd({ key: 'pair_' + p.key, type: p.cA.type, raw: p.a.concat(p.b) }) };
+  return acadPoint(Object.assign(base, { r: rr, resultats: r.res.concat([r.why]), prudence: prud, def: r.def, table: r.table, fig: r.fig, procs: r.procs.concat(p.src === 'long' ? ['long'] : []), refs: r.refs, _pair: { titre: prTitle(p), type: p.type, p: r.pv } })); }); }
 
 /* ===== Méthodes : seulement les procédures utilisées ===== */
 function acadPairMethods(pts, list) { const P = new Set(pts.flatMap(p => p.procs)), out = [], lg = list.find(p => p.src === 'long');

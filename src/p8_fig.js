@@ -64,13 +64,13 @@ function renderReportHTML(rep) { if (rep.academic && typeof acadRefresh === 'fun
   return h + '</div>'; }
 // Colonnes de texte (alignées à gauche à l'écran) : la majorité des cellules renseignées contient des mots (au moins 4 lettres) ; les colonnes de nombres restent à droite
 function tabTextCols(T) { const nc = T.head.length; return Array.from({ length: nc }, (_, j) => { const v = T.rows.map(r => stripTags(r[j] === undefined ? '' : String(r[j])).trim()).filter(s => s && s !== '–'); return j > 0 && v.length > 0 && v.filter(s => /[A-Za-zÀ-ÿ]{4,}/.test(s)).length > v.length / 2; }); }
-const stripTags = s => String(s).replace(/<sup>(.*?)<\/sup>/g, '^$1').replace(/<sub>(.*?)<\/sub>/g, '$1').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+const stripTags = s => String(s).replace(/<sup>(.*?)<\/sup>/g, '^$1').replace(/<sub>(.*?)<\/sub>/g, '$1').replace(/<\/?[a-zA-Z][^<>]*>/g, '').replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 // Texte HTML simple → suites de TextRun : gras, italique, exposant, indice et sauts de ligne conservés ; autres balises retirées
 const docxDecode = s => s.replace(/&nbsp;/g, '\u00a0').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16))).replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n)).replace(/&amp;/g, '&');
 function docxRuns(d, html, base = {}) { const out = []; let b = 0, it = 0, sup = 0, sub = 0;
-  String(html === undefined || html === null ? '' : html).replace(/<br\s*\/?>/gi, '\n').split(/(<[^>]+>)/).forEach(tok => { if (!tok) return;
-    // Une vraie balise se termine par « > » ; « < 0,001 » est du texte (sinon la valeur p disparaissait du Word)
-    if (tok[0] === '<' && tok[tok.length - 1] === '>') { const m = tok.match(/^<\s*(\/?)\s*([a-z0-9]+)/i); if (!m) return; const on = m[1] ? -1 : 1, tg = m[2].toLowerCase();
+  String(html === undefined || html === null ? '' : html).replace(/<br\s*\/?>/gi, '\n').split(/(<\/?[a-zA-Z][^<>]*>)/).forEach(tok => { if (!tok) return;
+    // Une vraie balise : « < » suivi d'une lettre ou de « / », puis « > » ; « < 0,001 » ou « p < 0,001 ; OR > 2 » restent du texte (étape D0)
+    if (/^<\/?[a-zA-Z][^<>]*>$/.test(tok)) { const m = tok.match(/^<\s*(\/?)\s*([a-z0-9]+)/i); if (!m) return; const on = m[1] ? -1 : 1, tg = m[2].toLowerCase();
       if (tg === 'b' || tg === 'strong') b = Math.max(0, b + on); else if (tg === 'i' || tg === 'em') it = Math.max(0, it + on); else if (tg === 'sup') sup = Math.max(0, sup + on); else if (tg === 'sub') sub = Math.max(0, sub + on); return; }
     docxDecode(tok).split('\n').forEach((s, k) => { if (!s && !k) return; out.push(new d.TextRun(Object.assign({}, base, { text: s, break: k ? 1 : undefined, bold: base.bold || b > 0 || undefined, italics: base.italics || it > 0 || undefined, superScript: sup > 0 || undefined, subScript: sub > 0 || undefined }))); }); });
   return out; }

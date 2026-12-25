@@ -13,25 +13,43 @@ const proc = spawn(CHROME, ['--headless=new', '--disable-gpu', '--no-first-run',
 
 // Enquête (onglet Analyse et rapport) : fichier, variable dépendante, variables explicatives (toutes), réglages
 const SURVEY = (file, csv, y, ylev, opt = {}) => `(async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); localStorage.removeItem('palu_acad'); localStorage.setItem('palu_frame', JSON.stringify({ type: '${opt.nat || 'these'}' }));
-  ACAD.rcode = '1'; applyLang('${opt.lang || 'fr'}'); await wait(300); goTab('vAnalyse'); loadDataset(${JSON.stringify(csv)}, '${file}', 'file'); await wait(300);
+  ACAD.rcode = '1'; ${opt.pr ? 'ACAD.mdl = { pr: true };' : ''} ${opt.mh ? `ACAD.mh = ${JSON.stringify(opt.mh)};` : ''} ${opt.pairs ? `ACAD.pairs = ${JSON.stringify(opt.pairs)};` : ''} applyLang('${opt.lang || 'fr'}'); await wait(300); goTab('vAnalyse'); loadDataset(${JSON.stringify(csv)}, '${file}', 'file'); await wait(300);
   const kOf = n => (DS.cols.find(c => c.name === n) || {}).key; $('xDesign').value = 'enquete'; $('xDesign').onchange(); $('xY').value = kOf('${y}'); $('xY').onchange(); ${ylev ? `$('xYlev').value = '${ylev}';` : ''}
   document.querySelectorAll('.xX').forEach(b => { if (!b.disabled) b.checked = ${opt.xs ? JSON.stringify(opt.xs) + '.map(kOf).includes(b.value)' : 'true'}; });
   ${opt.w ? `$('xW').value = kOf('${opt.w}'); $('xCl').value = kOf('${opt.cl}'); $('xSt').value = kOf('${opt.st}');` : ''}
-  AREP = anaSurvey(); showReport(AREP); await wait(2500); window.__REP = AREP; })()`;
+  AREP = anaSurvey(); showReport(AREP); await wait(2500);
+  ${opt.both ? `Object.keys(AREP._rPts || {}).filter(k => /^eb:/.test(k) && k !== 'eb:synthese').forEach(k => { ACAD.pt[k] = { show: 'both' }; }); showReport(AREP); await wait(2500);` : ''} window.__REP = AREP; })()`;
 const CASES = [
-  { nom: 'cesarienne_these_fr', file: 'donnees_cesarienne_fictives.csv', js: SURVEY('donnees_cesarienne_fictives.csv', F('donnees_cesarienne_fictives.csv'), 'indication_documentee', 'Oui') },
+  { nom: 'cesarienne_these_fr', file: 'donnees_cesarienne_fictives.csv', js: SURVEY('donnees_cesarienne_fictives.csv', F('donnees_cesarienne_fictives.csv'), 'indication_documentee', 'Oui', { both: true }) },
   { nom: 'cesarienne_rapport_en', file: 'donnees_cesarienne_fictives.csv', js: SURVEY('donnees_cesarienne_fictives.csv', F('donnees_cesarienne_fictives.csv'), 'indication_documentee', 'Oui', { nat: 'rapport', lang: 'en' }) },
-  { nom: 'likert_memoire_fr', file: 'donnees_likert_fictives.csv', js: SURVEY('donnees_likert_fictives.csv', F('donnees_likert_fictives.csv'), 'satisfaction', '', { nat: 'memoire', xs: ['age', 'zone', 'frequence_moustiquaire', 'raisons_absence', 'niveau_connaissance_avant', 'attente_min_avant'] }) },
-  { nom: 'enquete_ponderee_fr', file: 'donnees_enquete.csv', js: SURVEY('donnees_enquete.csv', F('donnees_enquete.csv'), 'y', '1', { xs: ['g', 'x'], w: 'w', cl: 'cl', st: 'st' }) },
+  { nom: 'likert_memoire_fr', file: 'donnees_likert_fictives.csv', js: SURVEY('donnees_likert_fictives.csv', F('donnees_likert_fictives.csv'), 'satisfaction', '', { nat: 'memoire', both: true, xs: ['age', 'zone', 'frequence_moustiquaire', 'raisons_absence', 'niveau_connaissance_avant', 'attente_min_avant'] }) },
+  // Étape D2 : variable dépendante quantitative (t de Welch, Mann-Whitney, ANOVA de Welch, Kruskal-Wallis, Pearson, Spearman, Kendall, modèle linéaire)
+  { nom: 'cesarienne_quanti_fr', file: 'donnees_cesarienne_fictives.csv', js: SURVEY('donnees_cesarienne_fictives.csv', F('donnees_cesarienne_fictives.csv'), 'poids_naissance_g', '', { nat: 'memoire', both: true }) },
+  // Étape D2 : modèle de Poisson à variance robuste (rapports de prévalence), comptage (Poisson ou binomiale négative), coût (erreurs types HC3 si Breusch-Pagan)
+  { nom: 'cesarienne_rp_fr', file: 'donnees_cesarienne_fictives.csv', js: SURVEY('donnees_cesarienne_fictives.csv', F('donnees_cesarienne_fictives.csv'), 'indication_documentee', 'Oui', { nat: 'rapport', pr: true, xs: ['age', 'uterus_cicatriciel', 'provenance', 'niveau_instruction'] }) },
+  { nom: 'cesarienne_comptage_fr', file: 'donnees_cesarienne_fictives.csv', js: SURVEY('donnees_cesarienne_fictives.csv', F('donnees_cesarienne_fictives.csv'), 'duree_sejour_j', '', { nat: 'rapport', xs: ['age', 'uterus_cicatriciel', 'type_cesarienne', 'provenance'] }) },
+  { nom: 'cesarienne_cout_fr', file: 'donnees_cesarienne_fictives.csv', js: SURVEY('donnees_cesarienne_fictives.csv', F('donnees_cesarienne_fictives.csv'), 'cout_gnf', '', { nat: 'rapport', xs: ['age', 'parite', 'type_cesarienne', 'duree_sejour_j', 'niveau_instruction'] }) },
+  { nom: 'comptage_nb_fr', file: 'donnees_comptages_fictives.csv', js: SURVEY('donnees_comptages_fictives.csv', F('donnees_comptages_fictives.csv'), 'nb_cas', '', { nat: 'rapport', xs: ['age', 'zone', 'moustiquaire'] }) },
+  { nom: 'comptage_poisson_fr', file: 'donnees_comptages_fictives.csv', js: SURVEY('donnees_comptages_fictives.csv', F('donnees_comptages_fictives.csv'), 'nb_visites', '', { nat: 'rapport', xs: ['age', 'zone', 'moustiquaire'] }) },
+  { nom: 'cout_hc3_fr', file: 'donnees_comptages_fictives.csv', js: SURVEY('donnees_comptages_fictives.csv', F('donnees_comptages_fictives.csv'), 'cout', '', { nat: 'rapport', xs: ['age', 'zone', 'moustiquaire'] }) },
+  // Étape D2 : régression ordinale avec test de Brant calculable ; analyse stratifiée de Mantel-Haenszel
+  { nom: 'ordinale_fr', file: 'donnees_ordinales_fictives.csv', js: SURVEY('donnees_ordinales_fictives.csv', F('donnees_ordinales_fictives.csv'), 'satisfaction', '', { nat: 'rapport', xs: ['age', 'zone', 'accueil'] }) },
+  { nom: 'mantel_haenszel_fr', file: 'donnees_mh_fictives.csv', js: SURVEY('donnees_mh_fictives.csv', F('donnees_mh_fictives.csv'), 'evenement', 'Oui', { nat: 'rapport', xs: ['exposition', 'classe_age'], mh: { ex: 'exposition', st: 'classeage' } }) },
+  // Étape D2 : données appariées en format long (McNemar, Kappa pondéré, t apparié ou Wilcoxon, ICC et Bland-Altman)
+  { nom: 'apparie_long_fr', file: 'donnees_appariees_long_fictives.csv', js: SURVEY('donnees_appariees_long_fictives.csv', F('donnees_appariees_long_fictives.csv'), 'score', '', { nat: 'rapport', xs: ['temps'],
+    pairs: { on: {}, man: [], iccC: true, lg: { id: 'id', t: 'temps', first: 'Avant', m: { connaitsignes: 'evol', niveauconnaissance: 'conc', score: 'evol', attentemin: 'conc' } } } }) },
+  // Étape D2 : petits effectifs (test exact de Fisher, Fisher-Freeman-Halton)
+  { nom: 'petits_effectifs_fr', file: 'donnees_petits_effectifs_fictives.csv', js: SURVEY('donnees_petits_effectifs_fictives.csv', F('donnees_petits_effectifs_fictives.csv'), 'guerison', 'Oui', { nat: 'article', both: true }) },
+  { nom: 'enquete_ponderee_fr', file: 'donnees_enquete.csv', js: SURVEY('donnees_enquete.csv', F('donnees_enquete.csv'), 'y', '1', { xs: ['g', 'x'], w: 'w', cl: 'cl', st: 'st', both: true }) },
   // Projet guidé : exemple « éducation » (échelle de plusieurs items, alpha de Cronbach)
   { nom: 'projet_education_fr', file: null, js: `(async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); localStorage.removeItem('palu_acad'); ACAD.rcode = '1'; applyLang('fr'); await wait(300); goTab('vProjet'); await wait(500);
       $('pjEx2').click(); await wait(800); $('pjRun').click(); await wait(4000); window.__REP = PRJ.rep; window.__DATA = { name: PRJ.data.name, text: PRJ.data.text }; })()` }];
 
 // Dans la page : tableaux des points qui ont un code R (numéro, cellules sans balises), code R complet
-const GRAB = () => { const rep = window.__REP, CN = capNums(rep), clean = s => stripTags(String(s === undefined || s === null ? '' : s)).replace(/&quot;/g, '"').replace(/&#39;/g, "'").trim(); let t = 0; const tabs = {};
+const GRAB = () => { const approx = [], rep = window.__REP, CN = capNums(rep), clean = s => stripTags(String(s === undefined || s === null ? '' : s)).replace(/&quot;/g, '"').replace(/&#39;/g, "'").trim(); let t = 0; const tabs = {};
   rep.sections.forEach(s => s.blocks.forEach(b => { if (!b.table) return; const lab = (LANG === 'fr' ? 'Tableau ' : 'Table ') + CN.T[t++].lab, pt = b._pid && rep._rPts && rep._rPts[b._pid];
-    if (pt && pt.r && rcPoint(pt, null, null)) tabs[lab] = b.table.rows.map(r => r.map(clean)); }));
-  return { tabs, code: rcScript(rep), annexe: !!rep.sections.find(s => s._k === 'rcode' && s.blocks.length > 2), titre: (rep.sections.find(s => s._k === 'rcode') || {}).title || '', data: window.__DATA || null }; };
+    if (pt && pt.r && rcPoint(pt, null, null)) { tabs[lab] = b.table.rows.map(r => r.map(clean)); if (pt.r.k === 'bivSynth') tabs[lab].forEach((r, i) => { if (r.some(x => /\^c$/.test(x))) approx.push([lab, i + 1]); }); } }));
+  return { approx, tabs, code: rcScript(rep), annexe: !!rep.sections.find(s => s._k === 'rcode' && s.blocks.length > 2), titre: (rep.sections.find(s => s._k === 'rcode') || {}).title || '', data: window.__DATA || null }; };
 
 (async () => { let ws, ok = true; try {
   let tgt; for (let k = 0; k < 50 && !tgt; k++) { await sleep(200); try { tgt = (await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json()).find(t => t.type === 'page'); } catch (e) { } }
@@ -41,11 +59,15 @@ const GRAB = () => { const rep = window.__REP, CN = capNums(rep), clean = s => s
   const send = (method, params) => new Promise(r => { const i = ++id; W[i] = r; ws.send(JSON.stringify({ id: i, method, params })); });
   const ev = async (expr, aw = true) => { const r = await send('Runtime.evaluate', { expression: expr, awaitPromise: aw, returnByValue: true, timeout: 300000 }); if (r.result.exceptionDetails) throw new Error(r.result.exceptionDetails.exception ? r.result.exceptionDetails.exception.description.split('\n')[0] : 'erreur'); return r.result.result.value; };
   await send('Runtime.enable', {});
+  // Chrome sans fenêtre se bloque parfois (rarement) pendant un cas : au bout de 3 minutes, la page est rechargée et le cas refait une fois
+  const limit = (pr, ms) => Promise.race([pr, new Promise((_, rej) => setTimeout(() => rej(new Error('délai dépassé')), ms))]);
+  const runCase = async C => { await send('Page.navigate', { url: 'file:///' + HTML.replace(/\\/g, '/') }); let ready = false; for (let k = 0; k < 400 && !ready; k++) { await sleep(250); ready = await ev("document.readyState==='complete'&&typeof ACAD==='object'&&typeof rcScript==='function'", false); }
+    await ev(C.js); };
   for (const C of CASES) {
-    await send('Page.navigate', { url: 'file:///' + HTML.replace(/\\/g, '/') }); let ready = false; for (let k = 0; k < 400 && !ready; k++) { await sleep(250); ready = await ev("document.readyState==='complete'&&typeof ACAD==='object'&&typeof rcScript==='function'", false); }
-    await ev(C.js); const G = await ev(`(${GRAB})()`, false), dir = path.join(OUT, C.nom); fs.mkdirSync(dir, { recursive: true });
+    try { await limit(runCase(C), 180000); } catch (e) { console.log(`${C.nom} : ${e.message}, nouvel essai`); await limit(runCase(C), 180000); }
+    const G = await ev(`(${GRAB})()`, false), dir = path.join(OUT, C.nom); fs.mkdirSync(dir, { recursive: true });
     if (C.file) fs.copyFileSync(path.join(__dirname, C.file), path.join(dir, C.file)); else if (G.data) fs.writeFileSync(path.join(dir, G.data.name), G.data.text);
-    fs.writeFileSync(path.join(dir, 'analyse.R'), G.code); fs.writeFileSync(path.join(dir, 'attendu.json'), JSON.stringify({ tabs: G.tabs, annexe: G.annexe, titre: G.titre }, null, 1));
+    fs.writeFileSync(path.join(dir, 'analyse.R'), G.code); fs.writeFileSync(path.join(dir, 'attendu.json'), JSON.stringify({ tabs: G.tabs, approx: G.approx, annexe: G.annexe, titre: G.titre }, null, 1));
     console.log(`${C.nom} : ${Object.keys(G.tabs).length} tableau(x) à comparer ; annexe « ${G.titre} » ${G.annexe ? 'remplie' : 'ABSENTE'}`); if (!G.annexe || !Object.keys(G.tabs).length) ok = false; }
   if (errs.length) { ok = false; console.log('Erreurs JavaScript :', errs.slice(0, 5)); } else console.log('Aucune erreur JavaScript.');
 } catch (e) { ok = false; console.log('ERREUR', e.message); } finally { try { ws && ws.close(); } catch (e) { } proc.kill(); setTimeout(() => { try { fs.rmSync(prof, { recursive: true, force: true }); } catch (e) { } process.exit(ok ? 0 : 1); }, 800); } })();

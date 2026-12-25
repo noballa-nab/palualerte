@@ -28,7 +28,7 @@ function acadMH(o) { // o : { yv (0/1), Xs, yLab, evLab, nonLab, S }
     const { ex, st } = C.P, xl = acadLab(ex), sl = acadLab(st), sc = aSemi(), fr = aFr(), titre = L(`Association entre ${QQ(xl)} et ${QQ(ev())}, stratifiée sur ${QQ(sl)}`, `Association between ${QQ(xl)} and ${QQ(ev())}, stratified by ${QQ(sl)}`);
     if (C.few) return [acadPoint({ id: 'emh:mh', titre, level: 3, resultats: [L(`Analyse stratifiée impossible : moins de deux strates de ${QQ(sl)} comptent des observations complètes.`, `Stratified analysis not possible: fewer than two strata of ${QQ(sl)} have complete observations.`)], def: 'table' })];
     const { r, strata } = C, e1 = bVal(ex, C.E1), e0 = bVal(ex, C.E0), or = (a, lo, hi) => Number.isFinite(a) ? `${bF(a, 2)} (${bCI(lo, hi)})` : L('non estimable', 'not estimable');
-    const pct = (a, n) => n ? `${fmt(a, 0)}/${fmt(n, 0)} (${bF(100 * a / n, 1)})` : '–', bd = r.bd, het = bd.p < 0.05;
+    const pct = (a, n) => n ? `${fmt(a, 0)}/${fmt(n, 0)} (${bF(aP100(a / n), 1)})` : '–', bd = r.bd, het = bd.p < 0.05;
     const rows = strata.map((q, k) => { const [[a, b], [c, d]] = q.tab, w = r.woolf[k]; return [esc(bVal(st, q.s)), fmt(q.n, 0), pct(a, a + b), pct(c, c + d), or(w.or, w.lo, w.hi)]; });
     const ct = strata.reduce((s, q) => [s[0] + q.tab[0][0], s[1] + q.tab[0][1], s[2] + q.tab[1][0], s[3] + q.tab[1][1]], [0, 0, 0, 0]);
     rows.push([`<b>${L('Ensemble (OR brut)', 'Overall (crude OR)')}</b>`, fmt(C.n, 0), pct(ct[0], ct[0] + ct[1]), pct(ct[2], ct[2] + ct[3]), or(r.crude.or, r.crude.lo, r.crude.hi)]);
@@ -52,7 +52,7 @@ function acadMH(o) { // o : { yv (0/1), Xs, yLab, evLab, nonLab, S }
     const prud = [], few = strata.filter(q => q.n < 30).map(q => QQ(bVal(st, q.s))), wd = strata.filter((q, k) => !r.woolf[k].ne && r.woolf[k].hi / r.woolf[k].lo > 10).map(q => QQ(bVal(st, q.s)));
     if (few.length) prud.push(L(`Moins de 30 observations dans ${few.length > 1 ? 'les strates' : 'la strate'} ${few.join(', ')} : estimation imprécise.`, `Fewer than 30 observations in stratum ${few.join(', ')}: imprecise estimate.`));
     if (wd.length) prud.push(L(`IC très large dans ${wd.length > 1 ? 'les strates' : 'la strate'} ${wd.join(', ')} (borne supérieure de l'OR plus de 10 fois la borne inférieure) : l'OR de ${wd.length > 1 ? 'ces strates' : 'cette strate'} est peu précis et ne doit pas être interprété seul${het ? ' ; la modification de l\'effet doit être confirmée sur des effectifs plus grands' : ''}.`, `Very wide CI in stratum ${wd.join(', ')} (OR upper bound more than 10 times the lower bound): this OR is imprecise and should not be interpreted on its own${het ? '; the effect modification should be confirmed with larger numbers' : ''}.`));
-    return [acadPoint({ id: 'emh:mh', titre, level: 3, resultats: res, prudence: prud, def: 'table', table })]; };
+    return [acadPoint({ id: 'emh:mh', titre, level: 3, resultats: res, prudence: prud, def: 'table', table, r: { k: 'mh', C, o, head: table.head } })]; };
 
   // Choix de l'exposition et du facteur de stratification
   const controls = () => { if (exC.length < 1 || stC.length < 2) return []; const exOk = find(exC, aMH().ex), stOk = find(stC, aMH().st);

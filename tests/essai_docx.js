@@ -16,7 +16,10 @@ const SEEN = box => { const R = box.querySelector('.report'), num = s => [...R.q
   const h2 = [...R.querySelectorAll('h2')].find(h => /Références|References/.test(h.innerText)); let refs = 0; if (h2) { let e = h2.nextElementSibling; while (e && e.tagName !== 'H2') { refs += e.tagName === 'UL' ? e.querySelectorAll('li').length : 0; e = e.nextElementSibling; } }
   const notes = [...R.querySelectorAll('p.tcap')].filter(p => { const tw = p.nextElementSibling, n = tw && tw.nextElementSibling; return n && n.matches('p.cap'); }).length;
   const h2s = [...R.querySelectorAll('h2')].map(h => h.innerText.trim()), figCaps = [...R.querySelectorAll('p.fcap')].map(p => p.innerText);
-  return { h2: h2s, figCaps, tabCols: [...R.querySelectorAll('table')].map(t => t.querySelectorAll('thead th').length), tabAff: R.querySelectorAll('p.tcap').length, figAff: R.querySelectorAll('p.fcap').length, tabNums: num('p.tcap'), figNums: num('p.fcap'), refsAff: refs, notesAff: notes }; };
+  // Étape D0 : « < 0,001 » visibles dans le rapport imprimable (commandes d'écran retirées), et lecture des balises sur un texte piège
+  const pr = R.cloneNode(true); pr.querySelectorAll('.noprint,select,input,label,details,button,script,style').forEach(e => e.remove()); const lt = (pr.textContent.match(/<\s0[,.]001/g) || []).length;
+  const piege = '<b>p</b> < 0,001 ; OR > 2 <i>x</i>', runs = docxRuns(window.docx || { TextRun: function (o) { this.o = o; } }, piege).map(r => (r.o || r.options || {}).text || '').join('');
+  return { lt, strip: stripTags(piege), h2: h2s, figCaps, tabCols: [...R.querySelectorAll('table')].map(t => t.querySelectorAll('thead th').length), tabAff: R.querySelectorAll('p.tcap').length, figAff: R.querySelectorAll('p.fcap').length, tabNums: num('p.tcap'), figNums: num('p.fcap'), refsAff: refs, notesAff: notes }; };
 // Dans la page : export Word sans téléchargement réel (le fichier est récupéré en base 64)
 const EXPORT = async rep => { let blob = null; const keep = saveBlob; saveBlob = (n, b) => { blob = b; }; try { await exportDocx(rep, 'rapport', null); } finally { saveBlob = keep; }
   const u = new Uint8Array(await blob.arrayBuffer()); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
@@ -43,6 +46,8 @@ CASES.push({ nom: 'article_corrige_fr', lang: 'fr', js: CASES[CASES.length - 1].
 CASES.push({ nom: 'relecture_fr', lang: 'fr', js: CASES[CASES.length - 2].js.replace("window.__REP = AREP; window.__BOX = $('xOut');", "document.querySelector('#xOut .acReview').click(); await wait(1000); window.__REP = window.__DPREV; window.__BOX = document.querySelector('#xOut .dpReview');") });
 CASES.push({ nom: 'plan_fr', lang: 'fr', js: `(async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); localStorage.removeItem('palu_acad'); localStorage.removeItem('palu_frame'); applyLang('fr'); await wait(300);
       const R = depotPlanRep(JSON.parse(JSON.stringify(EX_META)), null), box = document.createElement('div'); box.innerHTML = renderReportHTML(R); document.body.appendChild(box); window.__REP = R; window.__BOX = box; })()` });
+// Étape D0 : calculateur 2 × 2 avec une association forte (p < 0,001 dans le tableau, la phrase et les tests)
+CASES.push({ nom: 'calculateur_2x2_fort_fr', lang: 'fr', js: CASES[5].js.replace('lab2x2();', "$('l2a').value = 80; $('l2b').value = 20; $('l2c').value = 20; $('l2d').value = 80; lab2x2();") });
 // Étape D0 : exemples du projet guidé (résumé avec les hypothèses, colonne p, références, annexe du contrôle après les Références)
 const PROJ = ex => `(async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); localStorage.removeItem('palu_acad'); localStorage.removeItem('palu_frame'); applyLang('fr'); await wait(300); goTab('vProjet'); await wait(500);
       $('${ex}').click(); await wait(800); $('pjRun').click(); await wait(4000); window.__REP = PRJ.rep; window.__BOX = $('projOut'); })()`;

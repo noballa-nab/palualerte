@@ -18,7 +18,13 @@ for (cas in list.dirs(racine, recursive = FALSE)) {
     M <- as.matrix(obtenu); M[is.na(M)] <- ""; M <- trimws(M)
     A <- do.call(rbind, lapply(attendu, function(r) trimws(unlist(r))))
     same <- identical(dim(M), dim(A)) && all(M == A)
-    if (!same) { cat("  attendu :\n"); print(A); cat("  obtenu :\n"); print(unname(M)) }
+    # Test exact de Fisher-Freeman-Halton (lettre c) : valeur p estimée par 20 000 simulations, différentes dans R et dans PaluAlerte ; écart toléré de 0,02
+    ap <- Filter(function(a) a[[1]] == lab, att$approx)
+    if (!same && length(ap) && identical(dim(M), dim(A))) { num <- function(s) suppressWarnings(as.numeric(sub(",", ".", gsub("[^0-9,.]", "", s), fixed = TRUE)))
+      D <- M != A; okc <- TRUE; for (i in which(rowSums(D) > 0)) for (j in which(D[i, ])) okc <- okc && any(vapply(ap, function(a) a[[2]] == i, TRUE)) && isTRUE(abs(num(M[i, j]) - num(A[i, j])) <= 0.02)
+      if (okc) { same <- TRUE; cat("  (valeurs p de Fisher-Freeman-Halton simulées : écart ≤ 0,02)\n") } }
+    if (!same && identical(dim(M), dim(A))) { w <- which(M != A, arr.ind = TRUE); for (k in seq_len(min(8, nrow(w)))) cat(sprintf("  ligne %d, colonne %d : attendu « %s », obtenu « %s »\n", w[k, 1], w[k, 2], A[w[k, 1], w[k, 2]], M[w[k, 1], w[k, 2]])) }
+    else if (!same) { cat("  attendu :\n"); print(A); cat("  obtenu :\n"); print(unname(M)) }
     note(same, sprintf("%s : %s identique au rapport (%d lignes)", nom, lab, nrow(A)))
   }
   nf <- 0; for (f in names(env$FIG)) { g <- tryCatch({ ggplot_build(env$FIG[[f]]); TRUE }, error = function(e) FALSE); if (!g) note(FALSE, sprintf("%s : %s non construite", nom, f)) else nf <- nf + 1 }

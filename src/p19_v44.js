@@ -123,9 +123,11 @@ function qcFile(text) { const fr = LANG === 'fr', { head, rows } = readTable(tex
   const num = H.map((h, j) => j !== iz && j !== ip && rows.filter(r => Number.isFinite(numv(r[j]))).length >= rows.length * 0.6);
   // doublons zone + période
   if (ip >= 0) { const seen = new Map(); rows.forEach((r, i) => { const k = (iz >= 0 ? norm(r[iz]) : '') + '|' + String(r[ip]).trim(); if (seen.has(k)) err.push(fr ? `ligne ${i + 2} : doublon de la ligne ${seen.get(k) + 2} (${iz >= 0 ? r[iz] + ', ' : ''}${r[ip]})` : `row ${i + 2}: duplicate of row ${seen.get(k) + 2}`); else seen.set(k, i); }); }
-  // valeurs négatives, pourcentages impossibles
+  // Étape D0 : une valeur négative n'est jamais impossible en soi (SPI, anomalies, soldes…) ; seules les bornes de l'auteur ou les contraintes Kobo font foi (audit, p35).
+  // Seul un effectif (cas, décès, tests, population) négatif est signalé, comme avertissement à vérifier ; pourcentage au-dessus de 100 : erreur
+  const isCount = h => /^(cas|cases|deces|death|tests?|testes|examines|population|pop|effectif|nombre|nb|count)($|_)/.test(h);
   const isPct = h => /pct|pourcent|taux|positiv|complet|couverture|proportion|percent|rate/.test(h);
-  H.forEach((h, j) => { if (!num[j]) return; rows.forEach((r, i) => { const v = numv(r[j]); if (!Number.isFinite(v)) return; if (v < 0) err.push(fr ? `ligne ${i + 2}, « ${head[j]} » : valeur négative (${v})` : `row ${i + 2}, "${head[j]}": negative value (${v})`); else if (isPct(h) && v > 100) err.push(fr ? `ligne ${i + 2}, « ${head[j]} » : pourcentage supérieur à 100 (${v})` : `row ${i + 2}, "${head[j]}": percentage above 100 (${v})`); }); });
+  H.forEach((h, j) => { if (!num[j]) return; rows.forEach((r, i) => { const v = numv(r[j]); if (!Number.isFinite(v)) return; if (v < 0) { if (isCount(h)) warn.push(fr ? `ligne ${i + 2}, « ${head[j]} » : effectif négatif (${v}), à vérifier` : `row ${i + 2}, "${head[j]}": negative count (${v}), to be checked`); } else if (isPct(h) && v > 100) err.push(fr ? `ligne ${i + 2}, « ${head[j]} » : pourcentage supérieur à 100 (${v})` : `row ${i + 2}, "${head[j]}": percentage above 100 (${v})`); }); });
   // positifs supérieurs aux tests
   const ic = H.findIndex(h => /^(cas|cases|confirm|positif)/.test(h)), it = H.findIndex(h => /^(tests?|testes|examines)/.test(h));
   if (ic >= 0 && it >= 0) rows.forEach((r, i) => { const c = numv(r[ic]), t2 = numv(r[it]); if (Number.isFinite(c) && Number.isFinite(t2) && c > t2) err.push(fr ? `ligne ${i + 2} : cas confirmés (${c}) supérieurs aux tests (${t2})` : `row ${i + 2}: confirmed cases (${c}) above tests (${t2})`); });

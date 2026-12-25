@@ -2,6 +2,7 @@
 # Bibliothèque standard de Python seulement (zipfile, xml) ; conversion en PDF par LibreOffice s'il est installé.
 # Usage (dans tests/) : node essai_docx.js   puis   python verifier_docx.py
 # Résultat attendu : « Word : N contrôles réussis, 0 échec ».
+import pathlib
 import glob, json, os, re, shutil, struct, subprocess, sys, tempfile, zipfile
 import xml.etree.ElementTree as ET
 try: sys.stdout.reconfigure(encoding='utf-8')
@@ -126,6 +127,11 @@ for f in fichiers:
         test(f'{nom} : pas de liste des sigles hors thèse et mémoire', not re.search(r'Liste des sigles|List of abbreviations', doc))
     if nom == 'cesarienne_en':
         test(f'{nom} : référence de Welch avec guillemets anglais', '“Student' in doc and '«' not in doc, [m for m in re.findall(r'.{30}Student.{20}', doc)][:1])
+    # Étape D0 : aucune valeur « < 0,001 » perdue dans le Word (tous les tableaux, phrases, notes, calculateurs) ; lecture des balises sur un texte piège
+    nlt = len(re.findall(r'&lt;[ \u00a0]0[,.]001', doc))
+    test(f'{nom} : {nlt} « < 0,001 » dans le Word = {R.get("lt")} dans le rapport affiché', nlt == R.get('lt'), (nlt, R.get('lt')))
+    if nom == 'calculateur_2x2_fort_fr': test(f'{nom} : calculateur avec p < 0,001 couvert par le contrôle', nlt > 0 and nlt == R.get('lt'), nlt)
+    test(f'{nom} : « p < 0,001 ; OR > 2 » gardé par la lecture des balises', R.get('strip') == 'p < 0,001 ; OR > 2 x', R.get('strip'))
     # ===== Étape D0 : six corrections après l'essai en ligne de l'auteur =====
     dec = lambda s: s.replace('&lt;', '<').replace('&gt;', '>').replace('&quot;', '"').replace('&apos;', "'").replace('&amp;', '&')
     cells = [dec(''.join(re.findall(r'<w:t[^>]*>([^<]*)</w:t>', c))).strip() for c in re.findall(r'<w:tc>(.*?)</w:tc>', doc, re.S)]
@@ -155,6 +161,8 @@ for f in fichiers:
         test(f'{nom} : référence Moran (1950) absente d\'une enquête sans analyse spatiale', 'Moran' not in doc)
     if nom == 'projet_guinee_fr':
         test(f'{nom} : référence Moran (1950) gardée quand l\'indice de Moran est calculé', 'Moran PAP' in doc and 'indice de Moran' in doc)
+        # SPI négatif : pas une erreur (aucune borne déclarée par l'auteur ni contrainte Kobo)
+        test(f'{nom} : SPI négatif non signalé comme erreur (« 0 erreur(s) » dans l\'annexe du contrôle)', 'valeur négative' not in doc and 'Contrôle des données : 0 erreur(s)' in dec(doc), re.findall(r'Contrôle des données : [^<]{0,40}', dec(doc))[:1])
     if nom == 'regle_figures_fr':
         # 4) formes choisies à la main signalées, puis ramenées à la règle commune : plus de figure descriptive pour ces variables qualitatives
         X = R.get('extra') or {}
@@ -183,7 +191,8 @@ for f in fichiers:
         test(f'{nom} : sigles relevés (IC, OR) et sigle ajouté par l\'auteur (CSU)', all(s in doc for s in ['intervalle de confiance', 'rapport de cotes', 'centre de santé urbain']))
         test(f'{nom} : saut de page avant chaque annexe', doc.count('<w:pageBreakBefore/>') >= len(an))
     if SOFFICE:
-        tmp = tempfile.mkdtemp(); r = subprocess.run([SOFFICE, '--headless', '--convert-to', 'pdf', '--outdir', tmp, f], capture_output=True, timeout=300)
+        # profil LibreOffice à part (dossier temporaire) : la conversion ne dépend pas du profil de l'utilisateur, qui peut être ouvert ou verrouillé
+        tmp = tempfile.mkdtemp(); prof = pathlib.Path(tmp, 'profil').as_uri(); r = subprocess.run([SOFFICE, '-env:UserInstallation=' + prof, '--headless', '--convert-to', 'pdf', '--outdir', tmp, f], capture_output=True, timeout=300)
         pdf = os.path.join(tmp, os.path.basename(f)[:-5] + '.pdf'); b = open(pdf, 'rb').read() if os.path.exists(pdf) else b''
         boxes = [tuple(float(v) for v in m.groups()) for m in re.finditer(rb'/MediaBox\s*\[\s*([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)\s*\]', b)]
         lpages = sum(1 for x0, y0, x1, y1 in boxes if x1 - x0 > y1 - y0)

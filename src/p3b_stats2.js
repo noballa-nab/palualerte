@@ -415,6 +415,8 @@ function polrFit(X, y, K) { // X : n × p (sans constante) ; y : codes 0…K−1
    test de Wald de l'égalité des pentes d'un seuil à l'autre (global, puis par variable : groups = indices des colonnes de chaque variable). */
 function brantTest(X, y, K, groups) { const n = y.length, p = X[0].length, J = K - 1, X1 = X.map(r => [1].concat(r)), P1 = p + 1;
   const fits = []; for (let j = 0; j < J; j++) fits.push(glm(X1, y.map(v => v > j ? 1 : 0), 'binomial'));
+  // Étape D2 : séparation dans une régression binaire successive (erreur type d'une pente ≥ 8) : test non calculable (résultat instable, dépendant de l'arrêt des itérations)
+  if (fits.some(f => f.se.slice(1).some(s => !(s < 8)))) { const na = { stat: NaN, df: 0, p: NaN }; return { omni: na, vars: groups.map(() => na), cut: [], sep: true }; }
   const xtwx = w => { const M = Array.from({ length: P1 }, () => new Array(P1).fill(0)); for (let i = 0; i < n; i++) { const r = X1[i], wi = w(i); if (!wi) continue; for (let a = 0; a < P1; a++) for (let b = 0; b < P1; b++) M[a][b] += wi * r[a] * r[b]; } return M; };
   const mm = (A, B) => A.map(r => B[0].map((_, b) => r.reduce((s, v, k) => s + v * B[k][b], 0)));
   const Ai = fits.map(f => invert(xtwx(i => f.mu[i] * (1 - f.mu[i]))));

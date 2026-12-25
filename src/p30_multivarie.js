@@ -31,7 +31,8 @@ function acadModelFit(o, vars, only) { // o : { yv, fam, S } ; only : ensemble d
   const fitF = (X, fam, robust) => S ? glm(X, y, fam, null, w, cl, st) : robust === 'hc3' ? glmHC3(X, y) : robust ? glmHC0(X, y, fam) : glm(X, y, fam);
   const X = idx.map(i => mkX(design, i)), qOf = f => f.design && f.dfD ? tInv975(f.dfD) : o.fam === 'gaussian' ? tInv975(f.n - f.p) : 1.959963984540054;
   const est = (fam, robust) => { let f = fitF(X, fam, robust), nb = null;
-      if (!S && fam === 'poisson' && !robust && f.dispersion > 1.5 && typeof nbFit === 'function') { const g = nbFit(X, y, new Array(y.length).fill(0)); nb = g.theta; f = Object.assign({}, f, { beta: g.beta, se: g.V.map((r, i) => Math.sqrt(r[i])) }); f.pval = f.beta.map((b, i) => 2 * (1 - normCdf(Math.abs(b / f.se[i])))); }
+      // Étape D2 : theta par maximum de vraisemblance (nbML, comme MASS::glm.nb) ; avant : méthode des moments (nbFit), erreurs types différentes de R
+      if (!S && fam === 'poisson' && !robust && f.dispersion > 1.5 && (typeof nbML === 'function' || typeof nbFit === 'function')) { const z0 = new Array(y.length).fill(0), g = typeof nbML === 'function' ? nbML(X, y, z0) : nbFit(X, y, z0); nb = g.theta; f = Object.assign({}, f, { beta: g.beta, se: g.se || g.V.map((r, i) => Math.sqrt(r[i])) }); f.pval = f.beta.map((b, i) => 2 * (1 - normCdf(Math.abs(b / f.se[i])))); }
       const crude = terms.map(tm => { const f1 = fitF(idx.map(i => mkX([tm.d], i)), fam, robust), k = design.find(d => d === tm.d).cat ? tm.d.lv.indexOf(tm.l) + 1 : 1; return { b: f1.beta[k], se: f1.se[k], p: f1.pval[k], q: qOf(f1) }; });
       return { fit: f, crude, q: qOf(f), nb, fam, robust: robust === true, hc3: robust === 'hc3' }; };
   const fam = o.fam, main = est(fam, false);
@@ -175,7 +176,7 @@ function acadModel(o) { // o : { Y, yv, fam, ev, Xs, S, biv (statistiques bivari
       : m.fam === 'poisson' ? (m.nb ? L('Régression binomiale négative, car la variable dépendante est un comptage dont la variance dépassait la moyenne (surdispersion).', 'Negative binomial regression, because the dependent variable is a count whose variance exceeded its mean (overdispersion).') : L('Régression de Poisson, car la variable dépendante est un comptage.', 'Poisson regression, because the dependent variable is a count.'))
       : L('Régression linéaire, car la variable dépendante est quantitative.', 'Linear regression, because the dependent variable is quantitative.');
     const sum = forest.filter(f => !f.head && !f.ref && !f.ne && [f.est, f.lo, f.hi].every(Number.isFinite)).map(f => ({ lab: acadLab(f.tm.d.c), lev: f.tm.l !== null ? lvLab(f.tm.d.c, f.tm.l) : null, eff: effLab(m, true), est: f.est, lo: f.lo, hi: f.hi, p: f.p, lin: m.fam === 'gaussian' && !m.robust }));
-    return [acadPoint({ id: 'em:model', titre: cap.split(' : ')[0], level: 3, resultats: [intro, red].concat(sentences(M, m, forest), [hetero, whyM]).filter(Boolean), prudence: alerts(M), def: 'both', _sum: sum,
+    return [acadPoint({ id: 'em:model', titre: cap.split(' : ')[0], level: 3, resultats: [intro, red].concat(sentences(M, m, forest), [hetero, whyM]).filter(Boolean), prudence: alerts(M), def: 'both', _sum: sum, r: { k: 'model', M, m, o, st, xl, head: [L('Variable', 'Variable'), `${en} ${L('brut', 'crude')} (${L('IC 95 %', '95% CI')})`, 'p', `${en} ${L('ajusté', 'adjusted')} (${L('IC 95 %', '95% CI')})`, 'p'] },
       table: { caption: cap, head: [L('Variable', 'Variable'), `${en} ${L('brut', 'crude')} (${L('IC 95 %', '95% CI')})`, 'p', `${en} ${L('ajusté', 'adjusted')} (${L('IC 95 %', '95% CI')})`, 'p'], rows, note }, fig })]; };
 
   // Complément : rapports de prévalence (ou OR si le RP est le modèle principal), qualité du modèle
