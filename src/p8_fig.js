@@ -159,7 +159,7 @@ async function exportFigsZip(rep, fname, status) { const say = m => { if (status
 function printReport(containerId) { document.body.classList.add('print-report'); document.querySelectorAll('.print-target').forEach(e => e.classList.remove('print-target')); $(containerId).classList.add('print-target');
   const done = () => { document.body.classList.remove('print-report'); window.removeEventListener('afterprint', done); }; window.addEventListener('afterprint', done); setTimeout(() => window.print(), 100); }
 function exportBar(prefix, rep, fname, containerId) {
-  const h = `<div class="row noprint exportbar"><b>${LANG === 'fr' ? 'Exporter' : 'Export'} :</b>
+  const h = `<div class="row noprint exportbar"><b>${LANG === 'fr' ? 'Exporter :' : 'Export:'}</b>
     <button class="b primary" id="${prefix}Docx">Word (.docx)</button><button class="b" id="${prefix}Pdf">PDF</button><button class="b" id="${prefix}Png">${LANG === 'fr' ? 'Figures PNG 300 dpi + tableaux (ZIP)' : 'PNG figures 300 dpi + tables (ZIP)'}</button><span class="status" id="${prefix}Exp"></span></div>`;
   setTimeout(() => { const st = $(prefix + 'Exp'); const err = e => { st.className = 'status err'; st.textContent = e.message; };
     $(prefix + 'Docx').onclick = () => exportDocx(rep(), fname, st).catch(err); $(prefix + 'Png').onclick = () => exportFigsZip(rep(), fname, st).catch(err); $(prefix + 'Pdf').onclick = () => printReport(containerId); }, 0);

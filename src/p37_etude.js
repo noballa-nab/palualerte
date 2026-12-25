@@ -22,7 +22,7 @@ const ETUDES = () => ({
 function etudeGuess(t) { const s = String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); if (!s.trim()) return '';
   return /diagnost|tdr|sensibilit|specificit/.test(s) ? 'diag' : /randomis|essai|trial/.test(s) ? 'essai' : /avant.?apres|serie.?interrompue|quasi|intervention|before.?after/.test(s) ? 'quasi'
     : /cas.?temoin.*appari|apparie|matched/.test(s) ? 'cc_app' : /cas.?temoin|case.?control/.test(s) ? 'cc' : /cohort|suivi|follow/.test(s) ? 'cohorte'
-    : /surveillance|routine|dhis|serie/.test(s) ? 'surv' : /ecolog|spatial|geograph/.test(s) ? 'eco' : /questionnaire|validation|psychometr/.test(s) ? 'quest'
+    : /surveillance|routine|dhis|serie/.test(s) ? 'surv' : /ecolog|spatial|geograph/.test(s) ? 'eco' : /validation|valider|psychometr|validity/.test(s) ? 'quest'
     : /descripti/.test(s) ? 'trans_desc' : /transversal|cross.?section|enquete|survey|cap\b|kap\b/.test(s) ? 'trans_ana' : ''; }
 // Type retenu pour un rapport ; kind : nature de l'analyse (enquete, serie, zone, projet, lab)
 // src : 'fix' corrigé par l'auteur dans le rapport, 'tool' fixé par le calculateur, 'frame' cadre du document, 'kw' mots-clés du projet guidé, 'kind' nature de l'analyse, '' non précisé
