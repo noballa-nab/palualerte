@@ -367,4 +367,18 @@ cp <- read.csv2("donnees_cap_fictives.csv"); pc <- 100 * rowSums(cp) / ncol(cp);
 test("Score CAP : % du score maximal (répondants ayant répondu à tous les items)", pc, J$cap$pct, 1e-12)
 pv <- pc[pc >= 0]; test("Score CAP : effectifs des niveaux (< 60, 60 à < 80, >= 80 %)", as.numeric(table(cut(pv, c(-Inf, 60, 80, Inf), right = FALSE))), J$cap$n, 1e-12)
 cc <- na.omit(cp); kk <- ncol(cc); test("Score CAP : alpha de Cronbach (formule de Cronbach, items 0/1)", kk/(kk - 1) * (1 - sum(apply(cc, 2, var)) / var(rowSums(cc))), J$cap$alpha, 1e-10)
+# Étape D2 bis : estimation sur domaine, plan complet gardé et calcul restreint au sous-groupe (subset() du package survey) ;
+# le milieu urbain manque dans des grappes entières et dans toute la strate Sud
+local({ dm <- read.csv("donnees_enquete_domaines_fictives.csv", sep = ";", na.strings = "", encoding = "UTF-8"); dm$y <- as.numeric(dm$moustiquaire == "Oui")
+  op <- options(survey.lonely.psu = "certainty"); on.exit(options(op)); JD <- J$domaine
+  DM <- svydesign(ids = ~grappe, strata = ~strate, weights = ~poids, data = dm, nest = TRUE)
+  cip <- function(s, f) { r <- svyciprop(f, s, method = "logit"); c(coef(r), SE(r), attr(r, "ci")) }
+  test("Domaine : % pondéré et IC, milieu urbain (subset)", cip(subset(DM, milieu == "Urbain" & !is.na(y)), ~y), JD$urbain)
+  test("Domaine : % pondéré et IC, milieu rural (subset)", cip(subset(DM, milieu == "Rural" & !is.na(y)), ~y), JD$rural)
+  sf <- subset(DM, !is.na(sexe)); mf <- svymean(~I(sexe == "Femme"), sf, deff = "replace")
+  test("Domaine : % de femmes parmi les réponses, IC et effet de plan", c(cip(sf, ~I(sexe == "Femme")), deff(mf)[2]), JD$femme)
+  m1 <- svyglm(y ~ sexe, subset(DM, !is.na(y) & !is.na(sexe)), family = quasibinomial())
+  test("Domaine : svyglm sur les observations complètes", c(coef(m1), SE(m1), summary(m1)$coef[, 4], m1$df.residual), unlist(JD$glmSexe[c("beta", "se", "p", "df")]))
+  m2 <- svyglm(y ~ I(age_groupe == "50 ans et plus"), subset(DM, !is.na(y) & !is.na(sexe) & milieu == "Urbain"), family = quasibinomial())
+  test("Domaine : svyglm dans le milieu urbain (strate absente)", c(coef(m2), SE(m2), summary(m2)$coef[, 4], m2$df.residual), unlist(JD$glmUrbain[c("beta", "se", "p", "df")])) })
 cat(sprintf("\nBilan : %d test(s) réussi(s), %d échec(s).\n", ok, ko))

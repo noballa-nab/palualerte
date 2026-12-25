@@ -8,6 +8,7 @@ import xml.etree.ElementTree as ET
 try: sys.stdout.reconfigure(encoding='utf-8')
 except Exception: pass
 ICI = os.path.dirname(os.path.abspath(__file__)); SORTIE = os.path.join(ICI, 'sortie_docx'); ok = ko = 0
+FFH_DOCS = []
 def test(nom, cond, detail=''):
     global ok, ko
     if cond: ok += 1
@@ -127,6 +128,11 @@ for f in fichiers:
         test(f'{nom} : pas de liste des sigles hors thèse et mémoire', not re.search(r'Liste des sigles|List of abbreviations', doc))
     if nom == 'cesarienne_en':
         test(f'{nom} : référence de Welch avec guillemets anglais', '“Student' in doc and '«' not in doc, [m for m in re.findall(r'.{30}Student.{20}', doc)][:1])
+    # Étape D2 bis : test de Fisher-Freeman-Halton : valeur p dite estimée par simulation, avec le nombre de répétitions et la graine, graine dans la traçabilité
+    if 'Freeman-Halton' in doc:
+        FFH_DOCS.append(nom); en = nom.endswith('_en')
+        test(f'{nom} : FFH, répétitions et graine écrites dans le rapport', re.search(r'20[ \u00a0\u202f,]000 (simulations|tableaux|random tables)[^<]{0,80}(graine|seed) 2026', doc) is not None)
+        test(f'{nom} : FFH, graine notée dans la traçabilité', re.search(r'(Test exact de Fisher-Freeman-Halton \(simulations\)|Fisher-Freeman-Halton exact test \(simulations\))(<[^>]*>)+20[ \u00a0\u202f,]000 (répétitions|repetitions) ; graine 2026|\(simulations\)(<[^>]*>)+20[ \u00a0\u202f,]000 repetitions; seed 2026', doc) is not None)
     # Étape D0 : aucune valeur « < 0,001 » perdue dans le Word (tous les tableaux, phrases, notes, calculateurs) ; lecture des balises sur un texte piège
     nlt = len(re.findall(r'&lt;[ \u00a0]0[,.]001', doc))
     test(f'{nom} : {nlt} « < 0,001 » dans le Word = {R.get("lt")} dans le rapport affiché', nlt == R.get('lt'), (nlt, R.get('lt')))
@@ -200,4 +206,5 @@ for f in fichiers:
         pages = len(re.findall(rb'/Type\s*/Page[^s]', b)); test(f'{nom} : ouvert et converti en PDF par LibreOffice ({pages} pages)', r.returncode == 0 and b[:5] == b'%PDF-' and pages >= 1, r.stderr[-200:])
         shutil.rmtree(tmp, ignore_errors=True)
     else: print(f'(LibreOffice introuvable : conversion non testée pour {nom})')
+test(f'Au moins un document d\'essai utilise le test de Fisher-Freeman-Halton ({", ".join(FFH_DOCS) or "aucun"})', len(FFH_DOCS) > 0)
 print(f'Word : {ok} contrôle(s) réussi(s), {ko} échec(s).'); sys.exit(1 if ko else 0)

@@ -101,7 +101,9 @@ function cramerV(tab, conf = 0.95) { const ct = chi2Test(tab), N = tab.flat().re
 function rngSeed(seed) { let s = seed >>> 0; return () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 // Test exact de Fisher-Freeman-Halton (tableau r × c) estimé par simulation à marges fixes (Freeman et Halton, 1951),
 // comme fisher.test(simulate.p.value = TRUE) : p = (1 + nombre de tableaux au moins aussi improbables) / (B + 1)
-function fisherMC(tab, B = 20000, seed = 2026) { const R = tab.length, C = tab[0].length, rows = [], cols = [];
+// Nombre de répétitions et graine des simulations du test de Fisher-Freeman-Halton : écrits dans le rapport et dans la traçabilité
+const FFH_B = 20000, FFH_SEED = 2026;
+function fisherMC(tab, B = FFH_B, seed = FFH_SEED) { const R = tab.length, C = tab[0].length, rows = [], cols = [];
   tab.forEach((r, i) => r.forEach((v, j) => { for (let k = 0; k < v; k++) { rows.push(i); cols.push(j); } }));
   const N = rows.length, lf = new Float64Array(N + 1); for (let i = 1; i <= N; i++) lf[i] = lf[i - 1] + Math.log(i);
   const stat = t => { let s = 0; for (const v of t) s -= lf[v]; return s; }, obs = stat(tab.flat()), rnd = rngSeed(seed), c2 = cols.slice(), cnt = new Int32Array(R * C); let ge = 0;
@@ -234,7 +236,7 @@ function bootBCa(groups, stat, B = 2000, seed = 2026, conf = 0.95) { const rnd =
   return { est: t0, lo: inter(adj(q)), hi: inter(adj(1 - q)), z0, a, B: R, seed, t: [...t] }; }
 
 // Modèles linéaires généralisés (IRLS) : binomial (logit), Poisson (log), gaussien (identité)
-function glm(X, y, family = 'binomial', off = null, pw = null, cl = null, st = null) {
+function glm(X, y, family = 'binomial', off = null, pw = null, cl = null, st = null, pad = null) {
   const n = y.length, p = X[0].length; off = off || new Array(n).fill(0); pw = pw || null; let beta = new Array(p).fill(0);
   if (family === 'poisson') beta[0] = Math.log(Math.max(mean(y), 1e-3)) - mean(off);
   if (family === 'binomial') { const m = Math.min(Math.max(mean(y), 0.01), 0.99); beta[0] = Math.log(m / (1 - m)); }
@@ -258,7 +260,7 @@ function glm(X, y, family = 'binomial', off = null, pw = null, cl = null, st = n
   let V = invert(A), ll, dev, sigma2 = 1, design = false, dfD = NaN;
   if (pw || cl || st) { // variance « sandwich » (linéarisation) pour un plan de sondage : poids, grappes, strates
     design = true; const B = V, u = []; for (let i = 0; i < n; i++) { const r = (pw ? pw[i] : 1) * (y[i] - mu[i]); u.push(X[i].map(x => x * r)); }
-    const Mt = svyMeat(u, cl, st, p); V = sandwich(B, Mt.M); dfD = Math.max(Mt.C - Mt.H + 1 - p, 1); }
+    const Mt = svyMeat(u, cl, st, p, pad); V = sandwich(B, Mt.M); dfD = Math.max(Mt.C - Mt.H + 1 - p, 1); }
   if (family === 'binomial') { ll = y.reduce((s, v, i) => s + (v ? Math.log(Math.max(mu[i], 1e-300)) : Math.log(Math.max(1 - mu[i], 1e-300))), 0); dev = -2 * ll; }
   else if (family === 'poisson') { ll = y.reduce((s, v, i) => s + v * Math.log(Math.max(mu[i], 1e-300)) - mu[i] - lgamma(v + 1), 0); dev = 2 * y.reduce((s, v, i) => s + (v > 0 ? v * Math.log(v / mu[i]) : 0) - (v - mu[i]), 0); }
   else { const rss = y.reduce((s, v, i) => s + (v - mu[i]) ** 2, 0); sigma2 = rss / (n - p); if (!design) V = V.map(r => r.map(v => v * sigma2)); ll = -n / 2 * (Math.log(2 * Math.PI * rss / n) + 1); dev = rss; }
@@ -292,8 +294,8 @@ const fmtP = p => !Number.isFinite(p) ? '–' : p < 0.001 ? (LANG === 'fr' ? '< 
 const sigTxt = p => p < 0.05 ? (LANG === 'fr' ? 'statistiquement significatif' : 'statistically significant') : (LANG === 'fr' ? 'non significatif' : 'not significant');
 
 // Proportion pondérée et intervalle (linéarisation par grappes, transformation logit)
-function svyProp(y, pw, cl, st = null) { let W = 0, S = 0; y.forEach((v, i) => { W += pw[i]; S += pw[i] * v; }); const p = S / W;
-  const Mt = svyMeat(y.map((v, i) => [pw[i] * (v - p) / W]), cl, st, 1), se = Math.sqrt(Mt.M[0][0]), df = Math.max(Mt.C - Mt.H, 1);
+function svyProp(y, pw, cl, st = null, pad = null) { let W = 0, S = 0; y.forEach((v, i) => { W += pw[i]; S += pw[i] * v; }); const p = S / W;
+  const Mt = svyMeat(y.map((v, i) => [pw[i] * (v - p) / W]), cl, st, 1, pad), se = Math.sqrt(Mt.M[0][0]), df = Math.max(Mt.C - Mt.H, 1);
   if (p <= 0 || p >= 1) return { p, se, lo: p, hi: p, df }; const l = Math.log(p / (1 - p)), sl = se / (p * (1 - p)), tq = tInv975(df); return { p, se, lo: 1 / (1 + Math.exp(-(l - tq * sl))), hi: 1 / (1 + Math.exp(-(l + tq * sl))) }; }
 // Test de Wald multivarié (plusieurs coefficients nuls)
 // Modèle linéaire généralisé avec variance robuste « sandwich » HC0 (comme sandwich::vcovHC(type = "HC0")) ;
@@ -306,9 +308,13 @@ function waldTest(fit, idx) { const b = idx.map(i => fit.beta[i]), V = idx.map(i
 
 // « Viande » du sandwich : somme, par strate, des écarts des totaux de grappe à leur moyenne (comme le package survey ;
 // une strate à une seule grappe ne contribue pas : option « certainty »)
-function svyMeat(u, cl, st, p) { const S = {}; u.forEach((ui, i) => { const h = st ? st[i] : '_', k = cl ? cl[i] : i, sh = S[h] || (S[h] = {}), t = sh[k] || (sh[k] = new Array(p).fill(0)); for (let a = 0; a < p; a++) t[a] += ui[a]; });
-  const M = Array.from({ length: p }, () => new Array(p).fill(0)); let C = 0, H = 0;
-  Object.values(S).forEach(sh => { const T = Object.values(sh), nh = T.length; C += nh; H++; if (nh < 2) return; const tb = new Array(p).fill(0); T.forEach(t => t.forEach((v, a) => tb[a] += v / nh));
+// Estimation sur domaine (sous-groupe) : pad = { cl, st, n }, grappes et strates des observations du plan restées hors du sous-groupe ;
+// elles contribuent pour zéro, mais comptent dans le nombre de grappes de leur strate (comme subset() du package survey).
+// C et H (grappes et strates du sous-groupe) donnent les degrés de liberté, comme degf() sur le plan restreint.
+function svyMeat(u, cl, st, p, pad = null) { const S = {}; u.forEach((ui, i) => { const h = st ? st[i] : '_', k = cl ? cl[i] : i, sh = S[h] || (S[h] = {}), t = sh[k] || (sh[k] = new Array(p).fill(0)); for (let a = 0; a < p; a++) t[a] += ui[a]; });
+  const M = Array.from({ length: p }, () => new Array(p).fill(0)); let C = 0, H = 0; Object.values(S).forEach(sh => { C += Object.keys(sh).length; H++; });
+  if (pad) for (let j = 0; j < pad.n; j++) { const h = pad.st ? pad.st[j] : '_', k = pad.cl ? pad.cl[j] : 'hors' + j, sh = S[h] || (S[h] = {}); if (!sh[k]) sh[k] = new Array(p).fill(0); }
+  Object.values(S).forEach(sh => { const T = Object.values(sh), nh = T.length; if (nh < 2) return; const tb = new Array(p).fill(0); T.forEach(t => t.forEach((v, a) => tb[a] += v / nh));
     T.forEach(t => { const d = t.map((v, a) => v - tb[a]); for (let a = 0; a < p; a++) for (let c = 0; c < p; c++) M[a][c] += nh / (nh - 1) * d[a] * d[c]; }); });
   return { M, C, H }; }
 function sandwich(B, M) { const BM = B.map(r => M[0].map((_, c) => r.reduce((s2, v, k) => s2 + v * M[k][c], 0))); return BM.map(r => B[0].map((_, c) => r.reduce((s2, v, k) => s2 + v * B[k][c], 0))); }
@@ -317,7 +323,11 @@ function sandwich(B, M) { const BM = B.map(r => M[0].map((_, c) => r.reduce((s2,
 // Par défaut, tirage simple AVEC remise : Vsrs = s²w / n, avec s²w = Σw(y − p)² / Σw × n / (n − 1) (survey::svymean, deff = "replace").
 // Si l'auteur a déclaré la taille N de la population (N > n) : tirage simple SANS remise, Vsrs = s²w (N − n) / (N n)
 // (survey::svymean, deff = TRUE, avec des poids dont la somme vaut N) ; la variance du plan, elle, reste sans correction pour population finie.
-function svyDeff(y, pw, cl, st, Npop) { const n = y.length, W = pw.reduce((s, v) => s + v, 0), sp = svyProp(y, pw, cl, st), p = sp.p;
+// Lignes du plan complet (poids valide, grappe renseignée) restées hors du sous-groupe ids : argument pad de svyMeat, glm, svyProp et svyDeff
+function svyPadOf(S, ids) { if (!S) return null; const A = S.w || S.cl || S.st; if (!A) return null;
+  const inn = new Set(ids), out = []; for (let i = 0; i < A.length; i++) if (!inn.has(i) && (!S.w || (Number.isFinite(S.w[i]) && S.w[i] > 0)) && (!S.cl || S.cl[i])) out.push(i);
+  return out.length ? { cl: S.cl ? out.map(i => S.cl[i]) : null, st: S.st ? out.map(i => S.st[i]) : null, n: out.length } : null; }
+function svyDeff(y, pw, cl, st, Npop, pad = null) { const n = y.length, W = pw.reduce((s, v) => s + v, 0), sp = svyProp(y, pw, cl, st, pad), p = sp.p;
   const s2 = y.reduce((s, v, i) => s + pw[i] * (v - p) ** 2, 0) / W * n / (n - 1), wor = Number.isFinite(Npop) && Npop > n, vsrs = wor ? s2 * (Npop - n) / (Npop * n) : s2 / n, deff = vsrs > 0 ? sp.se ** 2 / vsrs : NaN;
   return Object.assign({}, sp, { deff, neff: n / deff, wor, N: wor ? Npop : NaN }); }
 // Effet de plan dû aux seuls poids, approximation de Kish : 1 + CV² des poids = n Σw² / (Σw)²

@@ -39,6 +39,10 @@ const CASES = [
   { nom: 'apparie_long_fr', file: 'donnees_appariees_long_fictives.csv', js: SURVEY('donnees_appariees_long_fictives.csv', F('donnees_appariees_long_fictives.csv'), 'score', '', { nat: 'rapport', xs: ['temps'],
     pairs: { on: {}, man: [], iccC: true, lg: { id: 'id', t: 'temps', first: 'Avant', m: { connaitsignes: 'evol', niveauconnaissance: 'conc', score: 'evol', attentemin: 'conc' } } } }) },
   // Étape D2 : petits effectifs (test exact de Fisher, Fisher-Freeman-Halton)
+  // Kruskal-Wallis (délai très asymétrique, trois centres) et comparaisons de Dunn ajustées par Holm
+  { nom: 'kruskal_fr', file: 'donnees_kruskal_fictives.csv', js: SURVEY('donnees_kruskal_fictives.csv', F('donnees_kruskal_fictives.csv'), 'delai_consultation_j', '', { nat: 'memoire', both: true }) },
+  // Estimation sur domaine : le milieu urbain manque dans des grappes entières et dans la strate Sud
+  { nom: 'enquete_domaines_fr', file: 'donnees_enquete_domaines_fictives.csv', js: SURVEY('donnees_enquete_domaines_fictives.csv', F('donnees_enquete_domaines_fictives.csv'), 'moustiquaire', 'Oui', { nat: 'these', xs: ['milieu', 'sexe', 'age_groupe'], w: 'poids', cl: 'grappe', st: 'strate', both: true }) },
   { nom: 'petits_effectifs_fr', file: 'donnees_petits_effectifs_fictives.csv', js: SURVEY('donnees_petits_effectifs_fictives.csv', F('donnees_petits_effectifs_fictives.csv'), 'guerison', 'Oui', { nat: 'article', both: true }) },
   { nom: 'enquete_ponderee_fr', file: 'donnees_enquete.csv', js: SURVEY('donnees_enquete.csv', F('donnees_enquete.csv'), 'y', '1', { xs: ['g', 'x'], w: 'w', cl: 'cl', st: 'st', both: true }) },
   // Projet guidé : exemple « éducation » (échelle de plusieurs items, alpha de Cronbach)

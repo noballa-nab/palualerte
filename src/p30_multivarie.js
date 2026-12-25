@@ -28,7 +28,7 @@ function acadModelFit(o, vars, only) { // o : { yv, fam, S } ; only : ensemble d
   const terms = [].concat(...design.map(d => d.cat ? d.lv.map(l => ({ d, l })) : [{ d, l: null }])), y = idx.map(i => o.yv[i]);
   if (!design.length || idx.length <= terms.length + 2) return { design, idx, terms, y, empty: true };
   const sub = a => a ? idx.map(i => a[i]) : null, w = S ? (S.w ? sub(S.w) : idx.map(() => 1)) : null, cl = S ? sub(S.cl) : null, st = S ? sub(S.st) : null;
-  const fitF = (X, fam, robust) => S ? glm(X, y, fam, null, w, cl, st) : robust === 'hc3' ? glmHC3(X, y) : robust ? glmHC0(X, y, fam) : glm(X, y, fam);
+  const pad = S ? svyPadOf(S, idx) : null, fitF = (X, fam, robust) => S ? glm(X, y, fam, null, w, cl, st, pad) : robust === 'hc3' ? glmHC3(X, y) : robust ? glmHC0(X, y, fam) : glm(X, y, fam);
   const X = idx.map(i => mkX(design, i)), qOf = f => f.design && f.dfD ? tInv975(f.dfD) : o.fam === 'gaussian' ? tInv975(f.n - f.p) : 1.959963984540054;
   const est = (fam, robust) => { let f = fitF(X, fam, robust), nb = null;
       // Étape D2 : theta par maximum de vraisemblance (nbML, comme MASS::glm.nb) ; avant : méthode des moments (nbFit), erreurs types différentes de R

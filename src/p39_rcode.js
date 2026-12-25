@@ -54,8 +54,9 @@ function rcPreamble(rep, R, pk) { const fr = aFr(), Dd = rcData(rep), sep = Dd ?
 // Plan de sondage (enquête pondérée) : poids, grappes et strates nommés dans le rapport
 function rcSvyCode(S) { if (!S || !S.names) return ''; const n = S.names, ids = n.cl ? `~${rcSym(n.cl)}` : '~1', st = n.st ? `, strata = ~${rcSym(n.st)}` : '';
   return `d <- data.frame(x = x0, w = ${n.w ? `nombre(donnees[[${rQ(n.w)}]])${n.dhs ? ' / 1e6' : ''}` : '1'}, g = ${n.cl ? `trimws(donnees[[${rQ(n.cl)}]])` : '1'}, s = ${n.st ? `trimws(donnees[[${rQ(n.st)}]])` : '1'}, stringsAsFactors = FALSE)\n`
-    + `d <- d[!manquant(d$x) & is.finite(d$w) & d$w > 0${n.cl ? ' & d$g != ""' : ''}, ]${S.N > 0 ? `\nd$w <- d$w * ${+S.N} / sum(d$w)  # ${L('poids ramenés à la taille de la population déclarée', 'weights scaled to the declared population size')}` : ''}\n`
-    + `plan <- svydesign(ids = ${n.cl ? '~g' : '~1'}${n.st ? ', strata = ~s' : ''}, weights = ~w, data = d, nest = TRUE)\n`; }
+    + `d <- d[is.finite(d$w) & d$w > 0${n.cl ? ' & d$g != ""' : ''}, ]  # ${L('plan complet : toutes les observations avec poids', 'full design: every observation with a weight')}${n.cl ? L(' et grappe', ' and cluster') : ''}${S.N > 0 ? `\nd$w <- d$w * ${+S.N} / sum(d$w[!manquant(d$x)])  # ${L('poids ramenés à la taille de la population déclarée', 'weights scaled to the declared population size')}` : ''}\n`
+    + `${L('# estimation sur domaine : le plan complet est gardé, le calcul porte sur les réponses renseignées (subset)', '# domain estimation: the full design is kept, the computation is restricted to the answers given (subset)')}\n`
+    + `plan <- subset(svydesign(ids = ${n.cl ? '~g' : '~1'}${n.st ? ', strata = ~s' : ''}, weights = ~w, data = d, nest = TRUE), !manquant(x))\n`; }
 const rcSym = s => '`' + String(s).replace(/`/g, '') + '`';
 
 // Tableau en R : data.frame de textes, mêmes cellules que le rapport, rangé dans TAB
@@ -85,7 +86,7 @@ function rcQual(r, T, F) { const c = r.c, S = r.S, out = [], pct = aFr() ? ' %' 
   else { out.push(rcSvyCode(S).trim(), `niveaux <- ${rVec(lv)}; libelles <- ${rVec(lb)}`,
       `est <- t(sapply(niveaux, function(m) { plan <- update(plan, z = as.numeric(x == m)); s <- svymean(~z, plan, deff = ${S.N > 0 ? 'TRUE' : '"replace"'}); ci <- attr(svyciprop(~z, plan, method = "logit"), "ci")`,
       '  c(n = sum(plan$variables$x == m), p = unname(coef(s)), lo = unname(ci[1]), hi = unname(ci[2]), deff = unname(deff(s))) }))',
-      'N <- nrow(d); cum <- cumsum(est[, "p"])',
+      'N <- sum(!manquant(d$x)); cum <- cumsum(est[, "p"])',
       `t1 <- data.frame(a = libelles, n = fr(est[, "n"]), p = fr(100 * est[, "p"], 1), ic = ic_txt(100 * est[, "lo"], 100 * est[, "hi"])${r.cum ? ', cum = fr(pmin(100, 100 * cum), 1)' : ''}, deff = fr(est[, "deff"], 2), neff = fr(N / est[, "deff"]))`,
       `t1 <- rbind(t1, data.frame(a = ${rQ(L('Total', 'Total'))}, n = fr(N), p = fr(100, 1), ic = ""${r.cum ? ', cum = ""' : ''}, deff = "", neff = ""))`,
       `names(t1) <- ${rVec(r.head.map(rTxt))}`); }
@@ -188,13 +189,13 @@ biv_cat_bin <- function(x, y, niv, lib, nom, P = NULL, tendance = FALSE) {
   ok <- !is.na(y) & x %in% niv; xf <- factor(x[ok], levels = niv, labels = lib); yy <- y[ok]; k <- length(niv)
   n <- as.vector(table(xf)); ev <- as.vector(tapply(yy, xf, sum)); ev[is.na(ev)] <- 0
   if (is.null(P)) { p <- ev / n; ic <- t(sapply(seq_len(k), function(j) ic_wilson(ev[j], n[j]))); fit <- glm(yy ~ xf, family = binomial, control = CONV); q <- qnorm(0.975) }
-  else { D <- data.frame(P[ok, , drop = FALSE], y = yy, x = xf); fit <- svyglm(y ~ x, plan_de(D), family = quasibinomial()); q <- qt(0.975, fit$df.residual)
-    pr <- t(sapply(lib, function(l) { ci <- svyciprop(~y, plan_de(D[D$x == l, ]), method = "logit"); c(unname(coef(ci)), attr(ci, "ci")) })); p <- pr[, 1]; ic <- pr[, 2:3, drop = FALSE] }
+  else { fit <- svyglm(y ~ x, plan_de(ok, y = y, x = factor(x, levels = niv, labels = lib)), family = quasibinomial()); q <- qt(0.975, fit$df.residual)
+    pr <- t(sapply(seq_len(k), function(j) { ci <- svyciprop(~y, plan_de(ok & x == niv[j], y = y), method = "logit"); c(unname(coef(ci)), attr(ci, "ci")) })); p <- pr[, 1]; ic <- pr[, 2:3, drop = FALSE] }
   b <- coef(fit)[-1]; se <- sqrt(diag(vcov(fit)))[-1]; sep <- ev == 0 | ev == n
   orc <- c(REF1, vapply(seq_len(k)[-1], function(j) if (sep[j] || sep[1]) NONEST else or_txt(exp(b[j - 1]), exp(b[j - 1] - q * se[j - 1]), exp(b[j - 1] + q * se[j - 1])), ""))
   tab <- cbind(ev, n - ev); E <- outer(rowSums(tab), colSums(tab)) / sum(tab)
   if (!is.null(P)) { test <- "wald"; ht <- regTermTest(fit, ~x); pv <- as.numeric(ht$p) }
-  else { if (min(E) < 5 && k == 2) { test <- "fisher"; ht <- fisher.test(tab) } else if (k > 2 && mean(E < 5) > 0.2) { test <- "ffh"; set.seed(2026); ht <- fisher.test(tab, simulate.p.value = TRUE, B = 20000) }
+  else { if (min(E) < 5 && k == 2) { test <- "fisher"; ht <- fisher.test(tab) } else if (k > 2 && mean(E < 5) > 0.2) { test <- "ffh"; set.seed(${FFH_SEED}); ht <- fisher.test(tab, simulate.p.value = TRUE, B = ${FFH_B}) }
     else { test <- "chi2"; ht <- suppressWarnings(chisq.test(tab, correct = FALSE)) }; pv <- ht$p.value }
   if (tendance) print(prop.trend.test(ev, n))  # ${L('tendance de Cochran-Armitage (scores 1, 2, 3…)', 'Cochran-Armitage trend (scores 1, 2, 3…)')}
   synth <- rbind(c(nom, "", "", "", p_col(pv, test), ""), cbind(lib, fr(n), paste0(fr(ev), " (", fr(100 * p, 1), ")"), paste0(fr(n - ev), " (", fr(100 * (1 - p), 1), ")"), "", orc))
@@ -202,8 +203,8 @@ biv_cat_bin <- function(x, y, niv, lib, nom, P = NULL, tendance = FALSE) {
   list(p = pv, test = test, test_R = ht, synth = synth, detail = detail, fig = data.frame(m = paste0(lib, " (n = ", fr(n), ")"), p = 100 * p, lo = 100 * ic[, 1], hi = 100 * ic[, 2])) }
 # Variable quantitative x variable dépendante binaire : moyenne ou médiane par groupe, test t de Welch ou Mann-Whitney, OR brut pour l'unité lisible
 biv_num_bin <- function(x, y, nom, dk, unite, unite_txt, ev_lab, non_lab, P = NULL) {
-  ok <- !is.na(y) & is.finite(x); x <- x[ok]; yy <- y[ok]; g1 <- x[yy == 1]; g0 <- x[yy == 0]; sk <- asym(x); np <- isTRUE(abs(sk) > 1); ht <- NULL
-  if (is.null(P)) { fit <- glm(yy ~ x, family = binomial, control = CONV); q <- qnorm(0.975) } else { fit <- svyglm(y ~ x, plan_de(data.frame(P[ok, , drop = FALSE], y = yy, x = x)), family = quasibinomial()); q <- qt(0.975, fit$df.residual) }
+  ok <- !is.na(y) & is.finite(x); xa <- x; x <- x[ok]; yy <- y[ok]; g1 <- x[yy == 1]; g0 <- x[yy == 0]; sk <- asym(x); np <- isTRUE(abs(sk) > 1); ht <- NULL
+  if (is.null(P)) { fit <- glm(yy ~ x, family = binomial, control = CONV); q <- qnorm(0.975) } else { fit <- svyglm(y ~ x, plan_de(ok, y = y, x = xa), family = quasibinomial()); q <- qt(0.975, fit$df.residual) }
   b <- coef(fit)[[2]]; sb <- sqrt(vcov(fit)[2, 2]); ortx <- if (!isTRUE(sb < 8)) NONEST else paste(or_txt(exp(unite * b), exp(unite * (b - q * sb)), exp(unite * (b + q * sb))), unite_txt)
   if (!is.null(P)) { test <- "wald"; pv <- summary(fit)$coefficients[2, 4]; ht <- summary(fit) }
   else if (length(g1) < 2 || length(g0) < 2) { test <- "none"; pv <- NA }
@@ -215,7 +216,7 @@ biv_num_bin <- function(x, y, nom, dk, unite, unite_txt, ev_lab, non_lab, P = NU
 biv_cat_num <- function(x, y, niv, lib, nom, dk, sens, P = NULL) {
   ok <- !is.na(y) & x %in% niv; xf <- factor(x[ok], levels = niv, labels = lib); yy <- y[ok]; gs <- split(yy, xf); k <- length(gs); n <- lengths(gs); eff <- ""; ht <- NULL; post <- NULL
   if (any(n < 2)) { test <- "none"; pv <- NA }
-  else if (!is.null(P)) { fit <- svyglm(y ~ x, plan_de(data.frame(P[ok, , drop = FALSE], y = yy, x = xf))); ht <- regTermTest(fit, ~x); pv <- as.numeric(ht$p); test <- "wald" }
+  else if (!is.null(P)) { fit <- svyglm(y ~ x, plan_de(ok, y = y, x = factor(x, levels = niv, labels = lib))); ht <- regTermTest(fit, ~x); pv <- as.numeric(ht$p); test <- "wald" }
   else { np <- non_param(gs, Y_SK)
     if (k == 2 && !np) { test <- "t"; ht <- t.test(gs[[2]], gs[[1]]); d <- d_cohen(gs[[2]], gs[[1]])
       eff <- paste0("d = ", fr_signe(abs(d), 2), if (fr_signe(mean(gs[[2]]), DK_Y) != fr_signe(mean(gs[[1]]), DK_Y)) paste0(PV, if (d >= 0) sens[2] else sens[1]) else "") }
@@ -228,8 +229,8 @@ biv_cat_num <- function(x, y, niv, lib, nom, dk, sens, P = NULL) {
   list(p = pv, test = test, test_R = ht, post = post, synth = synth, detail = detail, box = data.frame(g = xf, v = yy)) }
 # Deux variables quantitatives : Pearson (IC par la transformation z de Fisher) ou Spearman ; tau-b de Kendall si peu de valeurs distinctes
 biv_num_num <- function(x, y, nom, P = NULL) {
-  ok <- !is.na(y) & is.finite(x); x <- x[ok]; yy <- y[ok]; xo <- ordinale(x); kd <- NULL
-  if (!is.null(P)) { fit <- svyglm(y ~ x, plan_de(data.frame(P[ok, , drop = FALSE], y = yy, x = x))); test <- "wald"; pv <- summary(fit)$coefficients[2, 4]; eff <- "\\u2013"; ht <- summary(fit) }
+  ok <- !is.na(y) & is.finite(x); xa <- x; x <- x[ok]; yy <- y[ok]; xo <- ordinale(x); kd <- NULL
+  if (!is.null(P)) { fit <- svyglm(y ~ x, plan_de(ok, y = y, x = xa)); test <- "wald"; pv <- summary(fit)$coefficients[2, 4]; eff <- "\\u2013"; ht <- summary(fit) }
   else { if (!isTRUE(abs(asym(x)) > 1) && !Y_ASYM && !xo && !Y_ORD) { test <- "pearson"; ht <- cor.test(x, yy); eff <- paste0("r = ", fr_signe(ht$estimate, 2), PV, IC_TXT, ic_b(ht$conf.int[1], ht$conf.int[2])) }
     else { test <- "spearman"; ht <- suppressWarnings(cor.test(x, yy, method = "spearman", exact = FALSE)); eff <- paste0("\\u03c1 = ", fr_signe(ht$estimate, 2)) }
     pv <- ht$p.value
@@ -255,9 +256,10 @@ function rcBivCall(q, o) { const c = q.c, nom = rQ(rTxt(acadLab(c))), P = o.S ? 
 function rcBivY(o) { const out = [o.yType === 'bin' ? `y_brut <- trimws(${rCol(o.Y)}); y <- ifelse(manquant(y_brut), NA, as.integer(y_brut == ${rQ(o.ev)}))  # 1 = ${rQ(rTxt(o.evLab()))}` : `y <- nombre(${rCol(o.Y)})`];
   const S = o.S, n = S && S.names;
   if (n) out.push(`P <- data.frame(w = ${n.w ? `nombre(donnees[[${rQ(n.w)}]])${n.dhs ? ' / 1e6' : ''}` : '1'}, g = ${n.cl ? `trimws(donnees[[${rQ(n.cl)}]])` : 'seq_len(nrow(donnees))'}, s = ${n.st ? `trimws(donnees[[${rQ(n.st)}]])` : '"1"'}, stringsAsFactors = FALSE)`,
-    `y[!(is.finite(P$w) & P$w > 0${n.cl ? ' & P$g != ""' : ''})] <- NA  # ${L('observations sans poids ou sans grappe : exclues', 'observations without weight or cluster: excluded')}`,
+    `B_OK <- is.finite(P$w) & P$w > 0${n.cl ? ' & P$g != ""' : ''}; y[!B_OK] <- NA  # ${L('observations sans poids ou sans grappe : hors du plan', 'observations without weight or cluster: outside the design')}`,
     `options(survey.lonely.psu = "certainty")  # ${L('strate à une seule grappe : aucune contribution à la variance, comme dans PaluAlerte', 'stratum with a single cluster: no contribution to the variance, as in PaluAlerte')}`,
-    `plan_de <- function(D) svydesign(ids = ${n.cl ? '~g' : '~1'}${n.st ? ', strata = ~s' : ''}, weights = ~w, data = D, nest = TRUE)`);
+    `# ${L('estimation sur domaine : plan construit sur toutes les observations, puis restreint au sous-groupe ok (subset), comme dans PaluAlerte', 'domain estimation: design built on every observation, then restricted to the subgroup ok (subset), as in PaluAlerte')}`,
+    `plan_de <- function(ok, ...) { V <- data.frame(P, ..., stringsAsFactors = FALSE)[B_OK, , drop = FALSE]; subset(svydesign(ids = ${n.cl ? '~g' : '~1'}${n.st ? ', strata = ~s' : ''}, weights = ~w, data = V, nest = TRUE), ok[B_OK]) }`);
   if (o.yType !== 'bin') out.push(`Y_SK <- asym(y[!is.na(y)]); Y_ASYM <- isTRUE(abs(Y_SK) > 1); Y_ORD <- ordinale(y[!is.na(y)]); DK_Y <- ${+o.yDk}`);
   return out.join('\n'); }
 // Tableau de synthèse : tous les croisements, puis colonne « p ajusté » (Holm ou Benjamini-Hochberg) si le rapport l'affiche
@@ -288,7 +290,7 @@ effet <- function(b, se, q, u, lin) if (lin) c(u * b, u * (b - q * se), u * (b +
 cell_e <- function(e, ne) if (ne || !all(is.finite(e))) ${rQ(L('non estimable', 'not estimable'))} else paste0(fr_signe(e[1], 2), " (", ic_b(e[2], e[3]), ")")
 # Ajustement d'un modèle : coefficients (sans la constante), erreurs types, valeurs p et quantile de l'IC à 95 %
 modele <- function(form, D, fam, robuste = "", P = NULL) {
-  if (!is.null(P)) { fit <- svyglm(form, plan_de(cbind(P, D)), family = switch(fam, binomial = quasibinomial(), poisson = quasipoisson(), gaussian())); V <- vcov(fit); df <- fit$df.residual; q <- qt(0.975, df) }
+  if (!is.null(P)) { fit <- svyglm(form, plan_de(P$ok, P$D), family = switch(fam, binomial = quasibinomial(), poisson = quasipoisson(), gaussian())); V <- vcov(fit); df <- fit$df.residual; q <- qt(0.975, df) }
   else { fit <- if (fam == "nb") MASS::glm.nb(form, data = D) else glm(form, family = fam, data = D, control = CONV)
     V <- if (robuste == "") vcov(fit) else sandwich::vcovHC(fit, type = robuste); df <- if (fam == "gaussian") nrow(D) - length(coef(fit)) else Inf; q <- if (is.finite(df)) qt(0.975, df) else qnorm(0.975) }
   b <- coef(fit); se <- sqrt(diag(V)); z <- b / se; p <- if (is.finite(df)) 2 * pt(-abs(z), df) else 2 * pnorm(-abs(z))
@@ -301,7 +303,7 @@ function rcModel(r, T, F) { const M = r.M, m = r.m, o = r.o, out = [], lin = m.f
   out.push(`# ${L('Variable dépendante', 'Outcome')} : ${rTxt(o.yLab())}`, rcBivY({ Y: o.Y, yType: o.fam === 'binomial' ? 'bin' : 'num', ev: o.ev, evLab: o.evLab, S: o.S, yDk: 0 }).split('\n').filter(l => !/^Y_SK/.test(l)).join('\n'));
   if (r.st.need) out.push(`# ${r.st.cur === r.st.reduced ? L(`Moins de 10 événements par paramètre dans le modèle complet : modèle réduit aux variables associées à p < 0,20 en analyse bivariée (ou gardées au titre des hypothèses) ; écartées : ${r.st.dropped.map(c => rTxt(acadLab(c))).join(', ')}`, `Fewer than 10 events per parameter in the full model: model reduced to variables associated at p < 0.20 in bivariate analysis (or kept for the hypotheses); removed: ${r.st.dropped.map(c => rTxt(acadLab(c))).join(', ')}`) : L('Moins de 10 événements par paramètre : modèle complet gardé', 'Fewer than 10 events per parameter: full model kept')}`);
   out.push(`MD <- data.frame(y = y,\n  ${D.map((d, j) => `v${j + 1} = ${d.cat ? `{ x <- ${rcBivX(d.c)}; factor(ifelse(x %in% ${rVec([d.ref].concat(d.lv))}, x, NA), levels = ${rVec([d.ref].concat(d.lv))}) }` : rcBivX(d.c)}`).join(',\n  ')})`,
-    `garde <- complete.cases(MD)${o.S ? '; PM <- P[garde, , drop = FALSE]' : ''}; MD <- MD[garde, ]  # ${L('observations complètes', 'complete observations')} : n = ${fmt(M.n, 0)}`,
+    `garde <- complete.cases(MD)${o.S ? `; PM <- list(ok = garde, D = MD)  # ${L('plan complet gardé, modèle restreint aux observations complètes (subset)', 'full design kept, model restricted to complete observations (subset)')}` : ''}; MD <- MD[garde, ]  # ${L('observations complètes', 'complete observations')} : n = ${fmt(M.n, 0)}`,
     `VARS <- list(\n  ${D.map((d, j) => d.cat ? `list(v = "v${j + 1}", lab = ${rQ(rTxt(acadLab(d.c)))}, lib = ${rVec([d.ref].concat(d.lv).map(l => rTxt(bVal(d.c, l))))})` : `list(v = "v${j + 1}", lab = ${rQ(rTxt(acadLab(d.c)))}, u = ${+u(d)}, ut = ${rQ(rTxt(acadUnitTxt(u(d))))})`).join(',\n  ')})`,
     `NE <- ${M.terms.length && !m.robust && M.sep.size ? rNumV([...M.sep.keys()].map(k => k + 1)) : 'integer(0)'}  # ${L('termes non estimables (séparation), repérés comme dans le rapport', 'non-estimable terms (separation), identified as in the report')}`,
     `FAM <- ${rQ(fam)}; ROB <- ${rQ(rob)}; LIN <- ${lin ? 'TRUE' : 'FALSE'}; RV <- ${rQ(rTxt((lin ? '0' : '1') + L(' (réf.)', ' (ref.)')))}`,

@@ -6,7 +6,7 @@
 const { spawn } = require('child_process'), fs = require('fs'), path = require('path'), os = require('os');
 const CHROME = process.argv[2] || ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome', '/usr/bin/chromium'].find(p => fs.existsSync(p));
 const HTML = path.resolve(__dirname, '../dist/index.html'), OUT = path.join(__dirname, 'sortie_docx'), PORT = 9431, sleep = ms => new Promise(r => setTimeout(r, ms));
-const CSV = fs.readFileSync(path.join(__dirname, 'donnees_cesarienne_fictives.csv'), 'utf8'), AUDCSV = fs.readFileSync(path.join(__dirname, 'donnees_audit_fictives.csv'), 'utf8');
+const CSV = fs.readFileSync(path.join(__dirname, 'donnees_cesarienne_fictives.csv'), 'utf8'), AUDCSV = fs.readFileSync(path.join(__dirname, 'donnees_audit_fictives.csv'), 'utf8'), PECSV = fs.readFileSync(path.join(__dirname, 'donnees_petits_effectifs_fictives.csv'), 'utf8');
 if (!CHROME) { console.log('Chrome introuvable : indiquez son chemin, par exemple node essai_docx.js "C:/Program Files/Google/Chrome/Application/chrome.exe"'); process.exit(1); }
 fs.mkdirSync(OUT, { recursive: true }); const prof = fs.mkdtempSync(path.join(os.tmpdir(), 'palu_docx_'));
 const proc = spawn(CHROME, ['--headless=new', '--disable-gpu', '--no-first-run', '--window-size=1200,1600', `--remote-debugging-port=${PORT}`, `--user-data-dir=${prof}`, 'about:blank'], { stdio: 'ignore' });
@@ -53,6 +53,8 @@ const PROJ = ex => `(async () => { const wait = ms => new Promise(r => setTimeou
       $('${ex}').click(); await wait(800); $('pjRun').click(); await wait(4000); window.__REP = PRJ.rep; window.__BOX = $('projOut'); })()`;
 CASES.push({ nom: 'projet_education_fr', lang: 'fr', js: PROJ('pjEx2') }, { nom: 'projet_guinee_fr', lang: 'fr', js: PROJ('pjEx') });
 // Étape D0 : forme choisie à la main pour deux variables qualitatives, signalée dans la barre puis ramenée à la règle commune par le bouton
+// Étape D2 bis : petits effectifs, test exact de Fisher-Freeman-Halton (graine et répétitions dans le rapport et la traçabilité)
+CASES.push({ nom: 'petits_effectifs_fr', lang: 'fr', js: CASES[0].js.replace("loadDataset(CSV, 'donnees_cesarienne_fictives.csv', 'file')", "loadDataset(PECSV, 'donnees_petits_effectifs_fictives.csv', 'file')").replace("kOf('indication_documentee')", "kOf('guerison')") });
 CASES.push({ nom: 'regle_figures_fr', lang: 'fr', js: CASES[0].js.replace("localStorage.removeItem('palu_acad');", "localStorage.removeItem('palu_acad'); ACAD.pt = { 'es:momentintervention': { show: 'fig' }, 'es:satisfaction': { show: 'both' } };")
   .replace("window.__REP = AREP;", "window.__X = { btn: !!document.querySelector('#xOut .acShowReset'), own: acadOwnShow(AREP).length }; document.querySelector('#xOut .acShowReset').click(); await wait(2500); window.__X.after = acadOwnShow(AREP).length; window.__REP = AREP;") });
 CASES[4].js = CASES[0].js.replace("localStorage.removeItem('palu_acad');", "localStorage.removeItem('palu_acad'); localStorage.setItem('palu_frame', JSON.stringify({ type: 'memoire' }));");
@@ -69,7 +71,7 @@ CASES[3].js = CASES[0].js.replace("localStorage.removeItem('palu_acad');", "loca
   await send('Runtime.enable', {}); await send('Network.enable', {});
   for (const C of CASES) {
     await send('Page.navigate', { url: 'file:///' + HTML.replace(/\\/g, '/') }); let ready = false; for (let k = 0; k < 400 && !ready; k++) { await sleep(250); ready = await ev("document.readyState==='complete'&&typeof ACAD==='object'&&typeof exportDocx==='function'", false); }
-    await ev(`window.CSV = ${JSON.stringify(CSV)}; window.AUDCSV = ${JSON.stringify(AUDCSV)}; ${C.js}`); const seen = await ev(`(${SEEN})(window.__BOX)`, false);
+    await ev(`window.CSV = ${JSON.stringify(CSV)}; window.AUDCSV = ${JSON.stringify(AUDCSV)}; window.PECSV = ${JSON.stringify(PECSV)}; ${C.js}`); const seen = await ev(`(${SEEN})(window.__BOX)`, false);
     reqs.length = 0; watch = true; const t0 = Date.now(), b64 = await ev(`(${EXPORT})(window.__REP)`); watch = false;
     const buf = Buffer.from(b64, 'base64'); fs.writeFileSync(path.join(OUT, C.nom + '.docx'), buf);
     fs.writeFileSync(path.join(OUT, C.nom + '.json'), JSON.stringify(Object.assign({ nom: C.nom, lang: C.lang, octets: buf.length, ms: Date.now() - t0, requetes: reqs.slice(), docxCharge: await ev('typeof window.docx', false), extra: await ev('window.__X || null', false) }, seen), null, 1));

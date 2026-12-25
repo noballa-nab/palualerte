@@ -193,4 +193,15 @@ const I = A.ineq([40, 33, 27, 20, 12].map((v, k) => ({ Value: v, CharacteristicO
   const odC = odL.filter(r => r[1] !== '' && SATo.includes(r[4])), Xo = odC.map(r => [r[2] === 'Urbain' ? 1 : 0, +r[1], r[3] === 'Bon' ? 1 : 0]), yo = odC.map(r => SATo.indexOf(r[4]));
   const po = ctx.polrFit(Xo, yo, 5), br = ctx.brantTest(Xo, yo, 5, [[0], [1], [2]]);
   R.b3b = { n: po.n, orCI: po.beta.map((b, m) => [Math.exp(b), Math.exp(po.lo[m]), Math.exp(po.hi[m])]).flat(), beta: po.beta, se: po.se, theta: po.theta, seTheta: po.seTheta, ll: po.ll, conv: po.conv, brOmni: [br.omni.stat, br.omni.df, br.omni.p], brVars: br.vars.map(v => [v.stat, v.df, v.p]).flat(), cut: br.cut.map(c => c.beta).flat() }; }
+// Étape D2 bis : estimation sur domaine (sous-groupe d'une enquête) ; le plan complet est gardé, comme subset() du package survey
+{ const L0 = fs.readFileSync(D('donnees_enquete_domaines_fictives.csv'), 'utf8').trim().split(/\r?\n/).slice(1).map(l => l.split(';'));
+  const S = { w: L0.map(r => +r[3]), cl: L0.map(r => r[2]), st: L0.map(r => r[1]) }, y = L0.map(r => r[7] === '' ? NaN : r[7] === 'Oui' ? 1 : 0), all = L0.map((_, i) => i);
+  const sel = f => all.filter(f), on = (ids, a) => ids.map(i => a[i]);
+  const prop = ids => { const q = ctx.svyProp(on(ids, y), on(ids, S.w), on(ids, S.cl), on(ids, S.st), ctx.svyPadOf(S, ids)); return [q.p, q.se, q.lo, q.hi]; };
+  const fitD = (ids, X) => { const f = ctx.glm(ids.map(X), on(ids, y), 'binomial', null, on(ids, S.w), on(ids, S.cl), on(ids, S.st), ctx.svyPadOf(S, ids)); return { beta: f.beta, se: f.se, p: f.pval, df: f.dfD }; };
+  const fem = sel(i => L0[i][5] !== ''), dq = ctx.svyDeff(fem.map(i => L0[i][5] === 'Femme' ? 1 : 0), on(fem, S.w), on(fem, S.cl), on(fem, S.st), NaN, ctx.svyPadOf(S, fem));
+  const ys = sel(i => Number.isFinite(y[i]) && L0[i][5] !== ''), yu = ys.filter(i => L0[i][4] === 'Urbain'), AG = ['25-49 ans', '50 ans et plus'];
+  R.domaine = { urbain: prop(sel(i => Number.isFinite(y[i]) && L0[i][4] === 'Urbain')), rural: prop(sel(i => Number.isFinite(y[i]) && L0[i][4] === 'Rural')),
+    femme: [dq.p, dq.se, dq.lo, dq.hi, dq.deff], glmSexe: fitD(ys, i => [1, L0[i][5] === 'Homme' ? 1 : 0]),
+    glmUrbain: fitD(yu, i => [1, L0[i][6] === AG[1] ? 1 : 0]) }; }
 fs.writeFileSync(D('resultats_js.json'), JSON.stringify(R, null, 1)); console.log('Calculs JavaScript terminés : resultats_js.json. Lancez maintenant : Rscript verifier_contre_R.R');

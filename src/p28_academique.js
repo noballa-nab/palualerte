@@ -81,7 +81,7 @@ function acadIntBar(id, x, name, med) { const lo = Math.min(...x), hi = Math.max
 const acadPoint = o => Object.assign({ level: 3, resultats: [], prudence: [], table: null, fig: null, def: 'table', procs: [], refs: [] }, o);
 // Proportion d'une modalité : Wilson, ou pondérée selon le plan de sondage
 function acadProp(ids, hit, S) { const n = ids.filter(hit).length, N = ids.length;
-  if (S) { const sp = svyDeff(ids.map(i => hit(i) ? 1 : 0), ids.map(i => S.w ? S.w[i] : 1), S.cl ? ids.map(i => S.cl[i]) : null, S.st ? ids.map(i => S.st[i]) : null, S.N); return { n, p: sp.p, lo: sp.lo, hi: sp.hi, deff: sp.deff, wor: sp.wor, N: sp.N }; }
+  if (S) { const sp = svyDeff(ids.map(i => hit(i) ? 1 : 0), ids.map(i => S.w ? S.w[i] : 1), S.cl ? ids.map(i => S.cl[i]) : null, S.st ? ids.map(i => S.st[i]) : null, S.N, svyPadOf(S, ids)); return { n, p: sp.p, lo: sp.lo, hi: sp.hi, deff: sp.deff, wor: sp.wor, N: sp.N }; }
   const [lo, hi] = wilson(n, N); return { n, p: n / N, lo, hi }; }
 const acadIds = (raw, S) => raw.map((_, i) => i).filter(i => aFilled(raw[i]) && (!S || ((!S.w || Number.isFinite(S.w[i])) && (!S.cl || S.cl[i]))));
 const acadMissNote = m => m ? L(`Données manquantes : ${fmt(m, 0)} (exclues).`, `Missing data: ${fmt(m, 0)} (excluded).`) : '';
@@ -402,6 +402,10 @@ function acadRefresh(rep, early) { if (!rep || !rep.academic) return rep; ACAD_G
     s.blocks = out; });
   if (rep._masked && typeof maskSmall === 'function') maskSmall(rep);
   // Étape D1 : annexe « Code R » remplie une fois les numéros des tableaux et des figures connus
+  // Étape D2 bis : simulations du test de Fisher-Freeman-Halton notées dans la traçabilité (répétitions et graine), si un point l'a utilisé
+  if (!early) { const tb = (S.find(s => s._k === 'trace') || { blocks: [] }).blocks.find(b => b.table && b.table.rows && b.table.head && b.table.head[0] === L('Paramètre', 'Parameter')), lab = L('Test exact de Fisher-Freeman-Halton (simulations)', 'Fisher-Freeman-Halton exact test (simulations)');
+    if (tb) { tb.table.rows = tb.table.rows.filter(r => r[0] !== lab); if (Object.values(rep._rPts || {}).some(p => p && p.r && p.r.B && p.r.B.procs && p.r.B.procs.has && p.r.B.procs.has('ffh')))
+      tb.table.rows.push([lab, L(`${fmt(FFH_B, 0)} répétitions ; graine ${FFH_SEED} (générateur de PaluAlerte ; le code R utilise set.seed(${FFH_SEED}) avec le générateur de R, d'où un écart possible au centième sur la valeur p)`, `${fmt(FFH_B, 0)} repetitions; seed ${FFH_SEED} (PaluAlerte's generator; the R code uses set.seed(${FFH_SEED}) with R's generator, hence a possible difference of about 0.01 in the p value)`)]); } }
   if (!early && typeof rcFill === 'function') try { rcFill(rep); } catch (e) { console.warn(e); }
   if (SG && !early) S.filter(s => s._k === 'sig').forEach(s => { s.blocks = acadSiglesBlocks(rep); });
   // Étape C3d : grille et analyses attendues recalculées sur le texte final du rapport
@@ -592,7 +596,7 @@ function acadSurvey(o) { // o : { DS, Y, yType, ev, Xs, Wc, Kc, Sc, pw, clu, stv
       const red = st && st.reduced && st.cur === st.reduced ? st.reduced : null;
       return red ? L(`Le modèle multivarié complet aurait porté sur ${fmt(nF, 0)} observations complètes pour l'ensemble des variables (${fmt(DS.n - nF, 0)} exclues) ; le modèle réduit présenté a porté sur ${fmt(red.n, 0)} observations complètes (${fmt(DS.n - red.n, 0)} exclues).`, `The full multivariable model would have used ${fmt(nF, 0)} observations complete for all variables (${fmt(DS.n - nF, 0)} excluded); the reduced model shown used ${fmt(red.n, 0)} complete observations (${fmt(DS.n - red.n, 0)} excluded).`)
         : L(`Le modèle multivarié a porté sur les ${fmt(nF, 0)} observations complètes pour l'ensemble des variables retenues (${fmt(DS.n - nF, 0)} exclues).`, `The multivariable model used the ${fmt(nF, 0)} observations complete for all selected variables (${fmt(DS.n - nF, 0)} excluded).`); },
-    SVY ? (fr ? `Le plan de sondage a été pris en compte${o.Wc ? ` : poids ${aQ(esc(o.Wc.name))}` : ''}${o.Kc ? `${o.Wc ? ',' : ' :'} grappes ${aQ(esc(o.Kc.name))}` : ''}${o.Sc ? `, strates ${aQ(esc(o.Sc.name))}` : ''}.` : `The survey design was accounted for${o.Wc ? `: weights ${aQ(esc(o.Wc.name))}` : ''}${o.Kc ? `, clusters ${aQ(esc(o.Kc.name))}` : ''}${o.Sc ? `, strata ${aQ(esc(o.Sc.name))}` : ''}.`) : ''];
+    SVY ? (fr ? `Le plan de sondage a été pris en compte${o.Wc ? ` : poids ${aQ(esc(o.Wc.name))}` : ''}${o.Kc ? `${o.Wc ? ',' : ' :'} grappes ${aQ(esc(o.Kc.name))}` : ''}${o.Sc ? `, strates ${aQ(esc(o.Sc.name))}` : ''}. Les estimations portant sur une partie des observations (sous-groupe, réponses renseignées, observations complètes d'un modèle) ont été faites sur domaine : le plan complet est gardé et le calcul est restreint au sous-groupe, comme la fonction subset du paquet R survey.` : `The survey design was accounted for${o.Wc ? `: weights ${aQ(esc(o.Wc.name))}` : ''}${o.Kc ? `, clusters ${aQ(esc(o.Kc.name))}` : ''}${o.Sc ? `, strata ${aQ(esc(o.Sc.name))}` : ''}. Estimates based on part of the observations (a subgroup, the answers given, the complete observations of a model) were computed as domain estimates: the full design is kept and the computation is restricted to the subgroup, as with the subset function of the R survey package.`) : ''];
   const TL = TYPE_LAB(), dictCols = [...all, o.Wc, o.Kc, o.Sc].filter(Boolean), dict = () => acadDict(dictCols, c => TL[c.type] || c.type, DS.n);
   // Analyse statistique : seulement les procédures utilisées
   const T = (o.tests || []).join(' '), tl = [], refs = new Set(acadRefs(pts0));

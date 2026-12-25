@@ -1,0 +1,601 @@
+id;strate;grappe;poids;milieu;sexe;age_groupe;moustiquaire
+E001;Nord;G11;1.050;Urbain;Homme;15-24 ans;Oui
+E002;Nord;G11;1.056;Urbain;Femme;25-49 ans;Oui
+E003;Nord;G11;1.340;Urbain;Femme;50 ans et plus;Non
+E004;Nord;G11;1.323;Urbain;;50 ans et plus;Oui
+E005;Nord;G11;1.052;Urbain;Homme;50 ans et plus;Oui
+E006;Nord;G11;1.278;Urbain;Femme;15-24 ans;Oui
+E007;Nord;G11;1.095;Urbain;Homme;15-24 ans;Oui
+E008;Nord;G11;1.146;Urbain;Homme;25-49 ans;Oui
+E009;Nord;G11;1.048;Urbain;Femme;50 ans et plus;Oui
+E010;Nord;G11;1.345;Urbain;Homme;50 ans et plus;Non
+E011;Nord;G11;1.227;Urbain;Femme;15-24 ans;Oui
+E012;Nord;G11;1.316;Urbain;Homme;25-49 ans;Non
+E013;Nord;G11;1.132;Urbain;Homme;25-49 ans;Oui
+E014;Nord;G11;1.137;Urbain;Femme;25-49 ans;Oui
+E015;Nord;G11;1.147;Urbain;Homme;25-49 ans;Oui
+E016;Nord;G11;1.341;Urbain;Femme;50 ans et plus;Oui
+E017;Nord;G11;1.301;Urbain;Femme;15-24 ans;Non
+E018;Nord;G11;1.020;Urbain;Homme;25-49 ans;Oui
+E019;Nord;G11;1.183;Urbain;Homme;25-49 ans;Oui
+E020;Nord;G11;1.234;Urbain;Femme;15-24 ans;Oui
+E021;Nord;G11;1.071;Urbain;Femme;15-24 ans;Oui
+E022;Nord;G11;1.112;Urbain;Femme;25-49 ans;Non
+E023;Nord;G11;1.047;Urbain;Femme;50 ans et plus;Oui
+E024;Nord;G11;1.300;Urbain;Femme;25-49 ans;Oui
+E025;Nord;G11;1.259;Urbain;Femme;25-49 ans;Oui
+E026;Nord;G12;1.114;Urbain;Femme;25-49 ans;Oui
+E027;Nord;G12;1.305;Urbain;Femme;25-49 ans;Oui
+E028;Nord;G12;1.048;Urbain;Femme;25-49 ans;Oui
+E029;Nord;G12;1.315;Urbain;Homme;25-49 ans;Oui
+E030;Nord;G12;1.266;Urbain;Homme;50 ans et plus;Oui
+E031;Nord;G12;1.063;Urbain;Homme;25-49 ans;Oui
+E032;Nord;G12;1.222;Urbain;Femme;15-24 ans;Non
+E033;Nord;G12;1.189;Urbain;Homme;50 ans et plus;Oui
+E034;Nord;G12;1.359;Urbain;Homme;25-49 ans;Non
+E035;Nord;G12;1.123;Urbain;Homme;50 ans et plus;Oui
+E036;Nord;G12;1.291;Urbain;Homme;15-24 ans;Oui
+E037;Nord;G12;1.224;Urbain;Femme;25-49 ans;Oui
+E038;Nord;G12;1.091;Urbain;Homme;25-49 ans;Oui
+E039;Nord;G12;1.079;Urbain;Homme;25-49 ans;Non
+E040;Nord;G12;1.274;Urbain;Homme;15-24 ans;Oui
+E041;Nord;G12;1.328;Urbain;Femme;15-24 ans;Oui
+E042;Nord;G12;1.233;Urbain;Femme;15-24 ans;Oui
+E043;Nord;G12;1.376;Urbain;Homme;25-49 ans;Oui
+E044;Nord;G12;1.358;Urbain;Homme;15-24 ans;Non
+E045;Nord;G12;1.021;Urbain;Femme;50 ans et plus;Oui
+E046;Nord;G12;1.315;Urbain;Homme;50 ans et plus;Oui
+E047;Nord;G12;1.056;Urbain;Homme;15-24 ans;Oui
+E048;Nord;G12;1.151;Urbain;Homme;25-49 ans;Non
+E049;Nord;G12;1.129;Urbain;Femme;15-24 ans;
+E050;Nord;G12;1.320;Urbain;Femme;25-49 ans;Non
+E051;Nord;G13;2.275;Rural;Femme;25-49 ans;Oui
+E052;Nord;G13;2.582;Rural;Femme;25-49 ans;Oui
+E053;Nord;G13;2.360;Rural;Homme;25-49 ans;Oui
+E054;Nord;G13;2.975;Rural;Homme;25-49 ans;Non
+E055;Nord;G13;2.709;Rural;Femme;15-24 ans;Oui
+E056;Nord;G13;2.512;Rural;Homme;25-49 ans;Non
+E057;Nord;G13;2.807;Rural;Femme;50 ans et plus;Oui
+E058;Nord;G13;2.531;Rural;Femme;15-24 ans;Oui
+E059;Nord;G13;2.937;Rural;Homme;50 ans et plus;Oui
+E060;Nord;G13;2.485;Rural;Homme;25-49 ans;Oui
+E061;Nord;G13;2.820;Rural;Homme;15-24 ans;Oui
+E062;Nord;G13;2.719;Rural;Femme;25-49 ans;Oui
+E063;Nord;G13;2.727;Rural;Femme;15-24 ans;Non
+E064;Nord;G13;2.221;Rural;Homme;50 ans et plus;Oui
+E065;Nord;G13;2.869;Rural;Homme;25-49 ans;Non
+E066;Nord;G13;2.904;Rural;Femme;25-49 ans;Non
+E067;Nord;G13;2.689;Rural;Homme;15-24 ans;Oui
+E068;Nord;G13;2.551;Rural;Homme;25-49 ans;
+E069;Nord;G13;2.565;Rural;Femme;15-24 ans;Non
+E070;Nord;G13;2.263;Rural;Homme;50 ans et plus;Non
+E071;Nord;G13;2.895;Rural;Femme;15-24 ans;
+E072;Nord;G13;2.352;Rural;Homme;50 ans et plus;Oui
+E073;Nord;G13;2.766;Rural;Homme;50 ans et plus;Oui
+E074;Nord;G13;2.541;Rural;Homme;25-49 ans;Non
+E075;Nord;G13;2.600;Rural;Homme;15-24 ans;Oui
+E076;Nord;G14;2.464;Rural;Homme;25-49 ans;Oui
+E077;Nord;G14;2.546;Rural;Femme;25-49 ans;Oui
+E078;Nord;G14;2.659;Rural;Femme;25-49 ans;Oui
+E079;Nord;G14;2.803;Rural;Homme;50 ans et plus;Oui
+E080;Nord;G14;2.219;Rural;Femme;15-24 ans;Non
+E081;Nord;G14;2.894;Rural;Homme;25-49 ans;Oui
+E082;Nord;G14;2.342;Rural;;15-24 ans;Oui
+E083;Nord;G14;2.438;Rural;Homme;25-49 ans;Non
+E084;Nord;G14;2.347;Rural;Homme;50 ans et plus;Non
+E085;Nord;G14;2.917;Rural;Homme;50 ans et plus;Oui
+E086;Nord;G14;2.969;Rural;Femme;25-49 ans;Oui
+E087;Nord;G14;2.500;Rural;Femme;15-24 ans;Non
+E088;Nord;G14;2.670;Rural;Femme;50 ans et plus;Oui
+E089;Nord;G14;2.650;Rural;Homme;15-24 ans;Non
+E090;Nord;G14;2.979;Rural;Homme;50 ans et plus;Oui
+E091;Nord;G14;2.675;Rural;Femme;15-24 ans;Oui
+E092;Nord;G14;2.433;Rural;Homme;25-49 ans;Non
+E093;Nord;G14;2.539;Rural;Femme;15-24 ans;Oui
+E094;Nord;G14;2.448;Rural;Femme;15-24 ans;Non
+E095;Nord;G14;2.551;Rural;;25-49 ans;Oui
+E096;Nord;G14;2.956;Rural;Femme;25-49 ans;Non
+E097;Nord;G14;2.326;Rural;Homme;50 ans et plus;Oui
+E098;Nord;G14;2.941;Rural;Homme;25-49 ans;Non
+E099;Nord;G14;2.764;Rural;Homme;50 ans et plus;Oui
+E100;Nord;G14;2.566;Rural;Homme;50 ans et plus;Oui
+E101;Nord;G15;2.482;Rural;Homme;25-49 ans;Oui
+E102;Nord;G15;2.428;Rural;Femme;25-49 ans;Non
+E103;Nord;G15;2.638;Rural;Homme;15-24 ans;Oui
+E104;Nord;G15;2.501;Rural;Femme;15-24 ans;Non
+E105;Nord;G15;2.588;Rural;Femme;15-24 ans;Oui
+E106;Nord;G15;2.715;Rural;Homme;15-24 ans;Oui
+E107;Nord;G15;2.942;Rural;Homme;25-49 ans;Non
+E108;Nord;G15;2.820;Rural;Homme;15-24 ans;
+E109;Nord;G15;2.641;Rural;Homme;25-49 ans;Oui
+E110;Nord;G15;2.473;Rural;Homme;15-24 ans;Non
+E111;Nord;G15;2.833;Rural;Femme;25-49 ans;Oui
+E112;Nord;G15;2.753;Rural;Homme;25-49 ans;Oui
+E113;Nord;G15;2.463;Rural;Homme;25-49 ans;Oui
+E114;Nord;G15;2.266;Rural;Femme;15-24 ans;Oui
+E115;Nord;G15;2.736;Rural;Homme;50 ans et plus;Oui
+E116;Nord;G15;2.314;Rural;Femme;25-49 ans;Oui
+E117;Nord;G15;2.329;Rural;Homme;25-49 ans;Non
+E118;Nord;G15;2.343;Rural;Femme;15-24 ans;Non
+E119;Nord;G15;2.971;Rural;Femme;25-49 ans;Oui
+E120;Nord;G15;2.407;Rural;Femme;15-24 ans;Oui
+E121;Nord;G15;2.540;Rural;Homme;50 ans et plus;Non
+E122;Nord;G15;2.694;Rural;Femme;50 ans et plus;Oui
+E123;Nord;G15;2.783;Rural;Homme;25-49 ans;Oui
+E124;Nord;G15;2.843;Rural;Homme;25-49 ans;Non
+E125;Nord;G15;2.703;Rural;;50 ans et plus;Oui
+E126;Nord;G16;2.532;Rural;Homme;50 ans et plus;Oui
+E127;Nord;G16;2.212;Rural;Femme;15-24 ans;Non
+E128;Nord;G16;2.456;Rural;Femme;50 ans et plus;Oui
+E129;Nord;G16;2.688;Rural;Homme;25-49 ans;Non
+E130;Nord;G16;2.601;Rural;Homme;15-24 ans;Non
+E131;Nord;G16;2.339;Rural;Homme;25-49 ans;Non
+E132;Nord;G16;2.534;Rural;Femme;15-24 ans;Non
+E133;Nord;G16;2.791;Rural;Femme;25-49 ans;Oui
+E134;Nord;G16;2.478;Rural;Homme;25-49 ans;Oui
+E135;Nord;G16;2.826;Rural;Femme;50 ans et plus;Oui
+E136;Nord;G16;2.870;Rural;Homme;15-24 ans;Oui
+E137;Nord;G16;2.459;Rural;Femme;25-49 ans;Oui
+E138;Nord;G16;2.312;Rural;Femme;15-24 ans;Non
+E139;Nord;G16;2.624;Rural;Femme;25-49 ans;Non
+E140;Nord;G16;2.730;Rural;Homme;50 ans et plus;Oui
+E141;Nord;G16;2.499;Rural;Homme;50 ans et plus;Non
+E142;Nord;G16;2.742;Rural;Homme;50 ans et plus;Non
+E143;Nord;G16;2.650;Rural;Femme;25-49 ans;Oui
+E144;Nord;G16;2.921;Rural;Homme;25-49 ans;Oui
+E145;Nord;G16;2.675;Rural;Homme;15-24 ans;Non
+E146;Nord;G16;2.945;Rural;Femme;15-24 ans;Oui
+E147;Nord;G16;2.704;Rural;Femme;15-24 ans;Non
+E148;Nord;G16;2.279;Rural;Homme;15-24 ans;Non
+E149;Nord;G16;2.730;Rural;Femme;25-49 ans;Non
+E150;Nord;G16;2.268;Rural;Femme;25-49 ans;Non
+E151;Centre;G21;1.202;Urbain;Homme;15-24 ans;Non
+E152;Centre;G21;1.405;Urbain;Homme;15-24 ans;Oui
+E153;Centre;G21;1.582;Urbain;Femme;15-24 ans;Oui
+E154;Centre;G21;1.222;Urbain;Femme;50 ans et plus;Oui
+E155;Centre;G21;1.273;Urbain;Femme;15-24 ans;Oui
+E156;Centre;G21;1.445;Urbain;Homme;50 ans et plus;Oui
+E157;Centre;G21;1.496;Urbain;Femme;25-49 ans;Oui
+E158;Centre;G21;1.214;Urbain;Homme;15-24 ans;Oui
+E159;Centre;G21;1.351;Urbain;Femme;15-24 ans;Oui
+E160;Centre;G21;1.430;Urbain;Femme;25-49 ans;Oui
+E161;Centre;G21;1.487;Urbain;Homme;15-24 ans;Oui
+E162;Centre;G21;1.251;Urbain;Homme;50 ans et plus;Oui
+E163;Centre;G21;1.361;Urbain;Femme;25-49 ans;Oui
+E164;Centre;G21;1.447;Urbain;Femme;15-24 ans;Oui
+E165;Centre;G21;1.376;Urbain;Femme;15-24 ans;Oui
+E166;Centre;G21;1.553;Urbain;Femme;50 ans et plus;Oui
+E167;Centre;G21;1.442;Urbain;Femme;25-49 ans;Non
+E168;Centre;G21;1.450;Urbain;Femme;25-49 ans;Oui
+E169;Centre;G21;1.237;Urbain;Homme;50 ans et plus;Oui
+E170;Centre;G21;1.408;Urbain;Femme;15-24 ans;Oui
+E171;Centre;G21;1.432;Urbain;Homme;50 ans et plus;Oui
+E172;Centre;G21;1.524;Urbain;Homme;15-24 ans;Non
+E173;Centre;G21;1.314;Urbain;Femme;50 ans et plus;Oui
+E174;Centre;G21;1.483;Urbain;Femme;15-24 ans;Oui
+E175;Centre;G21;1.413;Urbain;Homme;25-49 ans;Non
+E176;Centre;G22;1.228;Urbain;Homme;50 ans et plus;Oui
+E177;Centre;G22;1.327;Urbain;Homme;15-24 ans;Oui
+E178;Centre;G22;1.451;Urbain;Homme;25-49 ans;Non
+E179;Centre;G22;1.485;Urbain;Homme;15-24 ans;Non
+E180;Centre;G22;1.372;Urbain;Homme;15-24 ans;Oui
+E181;Centre;G22;1.413;Urbain;Homme;25-49 ans;Non
+E182;Centre;G22;1.569;Urbain;Homme;50 ans et plus;Non
+E183;Centre;G22;1.465;Urbain;Homme;15-24 ans;Non
+E184;Centre;G22;1.442;Urbain;Homme;50 ans et plus;Non
+E185;Centre;G22;1.323;Urbain;Homme;50 ans et plus;Non
+E186;Centre;G22;1.567;Urbain;Femme;15-24 ans;Non
+E187;Centre;G22;1.314;Urbain;Femme;15-24 ans;Non
+E188;Centre;G22;1.273;Urbain;Homme;25-49 ans;Oui
+E189;Centre;G22;1.377;Urbain;Femme;15-24 ans;Non
+E190;Centre;G22;1.486;Urbain;Homme;15-24 ans;Oui
+E191;Centre;G22;1.462;Urbain;Homme;25-49 ans;Non
+E192;Centre;G22;1.220;Urbain;Femme;15-24 ans;Oui
+E193;Centre;G22;1.475;Urbain;Homme;15-24 ans;Oui
+E194;Centre;G22;1.527;Urbain;Homme;15-24 ans;Non
+E195;Centre;G22;1.299;Urbain;;15-24 ans;Non
+E196;Centre;G22;1.576;Urbain;Femme;50 ans et plus;Non
+E197;Centre;G22;1.514;Urbain;Femme;15-24 ans;Oui
+E198;Centre;G22;1.392;Urbain;Homme;25-49 ans;Non
+E199;Centre;G22;1.439;Urbain;Femme;25-49 ans;Oui
+E200;Centre;G22;1.209;Urbain;Homme;15-24 ans;Oui
+E201;Centre;G23;3.404;Rural;Femme;50 ans et plus;Non
+E202;Centre;G23;2.770;Rural;Femme;25-49 ans;Non
+E203;Centre;G23;2.959;Rural;Homme;15-24 ans;
+E204;Centre;G23;2.736;Rural;Homme;50 ans et plus;Non
+E205;Centre;G23;3.158;Rural;Femme;15-24 ans;Non
+E206;Centre;G23;3.222;Rural;Femme;15-24 ans;Non
+E207;Centre;G23;3.349;Rural;Homme;25-49 ans;Oui
+E208;Centre;G23;3.196;Rural;Femme;25-49 ans;Oui
+E209;Centre;G23;2.921;Rural;Homme;15-24 ans;Non
+E210;Centre;G23;3.429;Rural;Homme;50 ans et plus;Non
+E211;Centre;G23;2.937;Rural;Homme;15-24 ans;Non
+E212;Centre;G23;2.859;Rural;Femme;25-49 ans;Oui
+E213;Centre;G23;2.568;Rural;Homme;25-49 ans;Non
+E214;Centre;G23;3.332;Rural;Femme;25-49 ans;Oui
+E215;Centre;G23;3.045;Rural;Femme;25-49 ans;
+E216;Centre;G23;3.065;Rural;Femme;25-49 ans;Oui
+E217;Centre;G23;3.115;Rural;Homme;25-49 ans;Non
+E218;Centre;G23;2.557;Rural;Homme;25-49 ans;Non
+E219;Centre;G23;3.014;Rural;Homme;15-24 ans;Oui
+E220;Centre;G23;3.210;Rural;Homme;50 ans et plus;Non
+E221;Centre;G23;2.730;Rural;Femme;25-49 ans;Non
+E222;Centre;G23;3.414;Rural;Homme;15-24 ans;Oui
+E223;Centre;G23;3.105;Rural;Femme;50 ans et plus;Oui
+E224;Centre;G23;3.010;Rural;Femme;25-49 ans;Non
+E225;Centre;G23;3.014;Rural;Femme;25-49 ans;Oui
+E226;Centre;G24;2.562;Rural;Femme;25-49 ans;Oui
+E227;Centre;G24;2.680;Rural;Homme;25-49 ans;Non
+E228;Centre;G24;3.435;Rural;Femme;25-49 ans;Oui
+E229;Centre;G24;3.259;Rural;Homme;25-49 ans;Non
+E230;Centre;G24;3.257;Rural;;25-49 ans;
+E231;Centre;G24;3.303;Rural;Homme;25-49 ans;Non
+E232;Centre;G24;2.610;Rural;Homme;15-24 ans;Oui
+E233;Centre;G24;3.361;Rural;Homme;50 ans et plus;Oui
+E234;Centre;G24;3.379;Rural;Femme;50 ans et plus;Non
+E235;Centre;G24;2.817;Rural;Homme;15-24 ans;Non
+E236;Centre;G24;3.371;Rural;Femme;25-49 ans;Oui
+E237;Centre;G24;2.794;Rural;Homme;15-24 ans;Non
+E238;Centre;G24;3.119;Rural;Femme;15-24 ans;Oui
+E239;Centre;G24;3.223;Rural;Femme;25-49 ans;Oui
+E240;Centre;G24;3.061;Rural;Homme;25-49 ans;Non
+E241;Centre;G24;2.714;Rural;Femme;15-24 ans;Oui
+E242;Centre;G24;3.398;Rural;Homme;25-49 ans;Oui
+E243;Centre;G24;3.392;Rural;Femme;25-49 ans;Non
+E244;Centre;G24;2.974;Rural;Femme;50 ans et plus;Oui
+E245;Centre;G24;2.723;Rural;Homme;50 ans et plus;Non
+E246;Centre;G24;3.314;Rural;Femme;15-24 ans;Oui
+E247;Centre;G24;3.323;Rural;Homme;25-49 ans;Oui
+E248;Centre;G24;2.866;Rural;Femme;50 ans et plus;Non
+E249;Centre;G24;3.292;Rural;Homme;25-49 ans;Oui
+E250;Centre;G24;2.811;Rural;Homme;15-24 ans;Oui
+E251;Centre;G25;3.126;Rural;Femme;50 ans et plus;Oui
+E252;Centre;G25;3.393;Rural;Femme;50 ans et plus;Non
+E253;Centre;G25;3.250;Rural;Homme;50 ans et plus;Oui
+E254;Centre;G25;2.570;Rural;Femme;15-24 ans;Non
+E255;Centre;G25;3.203;Rural;Homme;25-49 ans;Oui
+E256;Centre;G25;2.952;Rural;Femme;15-24 ans;Oui
+E257;Centre;G25;3.211;Rural;Femme;25-49 ans;Oui
+E258;Centre;G25;2.788;Rural;Femme;15-24 ans;Oui
+E259;Centre;G25;3.022;Rural;Homme;25-49 ans;Oui
+E260;Centre;G25;3.410;Rural;Homme;15-24 ans;Oui
+E261;Centre;G25;3.401;Rural;Homme;15-24 ans;Oui
+E262;Centre;G25;3.216;Rural;Homme;25-49 ans;Oui
+E263;Centre;G25;2.908;Rural;Homme;50 ans et plus;Non
+E264;Centre;G25;3.080;Rural;Homme;25-49 ans;Oui
+E265;Centre;G25;3.189;Rural;Femme;25-49 ans;Oui
+E266;Centre;G25;2.785;Rural;Femme;50 ans et plus;Oui
+E267;Centre;G25;3.341;Rural;Femme;15-24 ans;Oui
+E268;Centre;G25;3.228;Rural;Homme;15-24 ans;Non
+E269;Centre;G25;3.244;Rural;Homme;25-49 ans;Non
+E270;Centre;G25;2.794;Rural;Femme;15-24 ans;Oui
+E271;Centre;G25;3.009;Rural;Homme;15-24 ans;Oui
+E272;Centre;G25;3.193;Rural;Femme;25-49 ans;Non
+E273;Centre;G25;2.632;Rural;Femme;50 ans et plus;Oui
+E274;Centre;G25;2.761;Rural;Femme;15-24 ans;Oui
+E275;Centre;G25;3.154;Rural;Femme;25-49 ans;Oui
+E276;Centre;G26;3.112;Rural;Homme;15-24 ans;Oui
+E277;Centre;G26;2.863;Rural;Femme;50 ans et plus;Oui
+E278;Centre;G26;2.637;Rural;Homme;15-24 ans;Non
+E279;Centre;G26;3.209;Rural;Homme;25-49 ans;Oui
+E280;Centre;G26;3.297;Rural;Femme;25-49 ans;Oui
+E281;Centre;G26;3.047;Rural;Femme;25-49 ans;Oui
+E282;Centre;G26;2.622;Rural;Homme;25-49 ans;Non
+E283;Centre;G26;2.787;Rural;Homme;15-24 ans;Oui
+E284;Centre;G26;3.140;Rural;Femme;25-49 ans;Oui
+E285;Centre;G26;3.436;Rural;Homme;25-49 ans;Non
+E286;Centre;G26;2.649;Rural;Femme;25-49 ans;Oui
+E287;Centre;G26;2.608;Rural;Femme;25-49 ans;Non
+E288;Centre;G26;2.563;Rural;Homme;25-49 ans;Oui
+E289;Centre;G26;3.290;Rural;Homme;15-24 ans;Oui
+E290;Centre;G26;2.552;Rural;Femme;15-24 ans;Oui
+E291;Centre;G26;3.378;Rural;Homme;25-49 ans;Non
+E292;Centre;G26;2.548;Rural;Femme;15-24 ans;Oui
+E293;Centre;G26;3.215;Rural;Homme;25-49 ans;Oui
+E294;Centre;G26;3.411;Rural;Femme;25-49 ans;Non
+E295;Centre;G26;2.735;Rural;Femme;15-24 ans;Non
+E296;Centre;G26;3.248;Rural;Femme;25-49 ans;Non
+E297;Centre;G26;2.652;Rural;Femme;15-24 ans;Non
+E298;Centre;G26;2.566;Rural;Femme;50 ans et plus;Oui
+E299;Centre;G26;3.225;Rural;Homme;25-49 ans;Non
+E300;Centre;G26;2.735;Rural;Femme;15-24 ans;Non
+E301;Est;G31;1.751;Urbain;Homme;15-24 ans;
+E302;Est;G31;1.519;Urbain;Homme;25-49 ans;Non
+E303;Est;G31;1.484;Urbain;Homme;50 ans et plus;Oui
+E304;Est;G31;1.536;Urbain;Femme;25-49 ans;Non
+E305;Est;G31;1.557;Urbain;Femme;15-24 ans;Oui
+E306;Est;G31;1.533;Urbain;Femme;25-49 ans;Oui
+E307;Est;G31;1.481;Urbain;Femme;50 ans et plus;Oui
+E308;Est;G31;1.615;Urbain;Femme;15-24 ans;Non
+E309;Est;G31;1.779;Urbain;Femme;15-24 ans;Non
+E310;Est;G31;1.369;Urbain;Femme;50 ans et plus;Non
+E311;Est;G31;1.689;Urbain;Homme;50 ans et plus;Oui
+E312;Est;G31;1.562;Urbain;Homme;25-49 ans;Oui
+E313;Est;G31;1.712;Urbain;Femme;15-24 ans;Non
+E314;Est;G31;1.487;Urbain;Femme;15-24 ans;Non
+E315;Est;G31;1.406;Urbain;Femme;25-49 ans;Non
+E316;Est;G31;1.753;Urbain;Homme;25-49 ans;
+E317;Est;G31;1.386;Urbain;Homme;50 ans et plus;Non
+E318;Est;G31;1.535;Urbain;Homme;25-49 ans;Oui
+E319;Est;G31;1.581;Urbain;Femme;25-49 ans;Non
+E320;Est;G31;1.778;Urbain;Femme;50 ans et plus;Non
+E321;Est;G31;1.477;Urbain;Femme;25-49 ans;Oui
+E322;Est;G31;1.556;Urbain;Homme;15-24 ans;Non
+E323;Est;G31;1.781;Urbain;Femme;15-24 ans;Oui
+E324;Est;G31;1.436;Urbain;Femme;50 ans et plus;Oui
+E325;Est;G31;1.754;Urbain;Homme;15-24 ans;Oui
+E326;Est;G32;1.621;Urbain;Femme;25-49 ans;Oui
+E327;Est;G32;1.375;Urbain;Homme;15-24 ans;Non
+E328;Est;G32;1.472;Urbain;Femme;15-24 ans;Non
+E329;Est;G32;1.427;Urbain;Homme;25-49 ans;Oui
+E330;Est;G32;1.420;Urbain;Femme;25-49 ans;Non
+E331;Est;G32;1.559;Urbain;Homme;25-49 ans;Oui
+E332;Est;G32;1.422;Urbain;Femme;25-49 ans;Oui
+E333;Est;G32;1.748;Urbain;Homme;15-24 ans;Non
+E334;Est;G32;1.537;Urbain;Femme;15-24 ans;Oui
+E335;Est;G32;1.487;Urbain;Homme;25-49 ans;Non
+E336;Est;G32;1.738;Urbain;Femme;50 ans et plus;Oui
+E337;Est;G32;1.759;Urbain;Femme;25-49 ans;Non
+E338;Est;G32;1.393;Urbain;Homme;25-49 ans;Oui
+E339;Est;G32;1.443;Urbain;Homme;50 ans et plus;Non
+E340;Est;G32;1.789;Urbain;Homme;25-49 ans;Non
+E341;Est;G32;1.723;Urbain;Femme;25-49 ans;Oui
+E342;Est;G32;1.540;Urbain;Homme;15-24 ans;Non
+E343;Est;G32;1.354;Urbain;Homme;15-24 ans;Non
+E344;Est;G32;1.699;Urbain;Homme;25-49 ans;Oui
+E345;Est;G32;1.773;Urbain;Homme;25-49 ans;Oui
+E346;Est;G32;1.495;Urbain;Homme;25-49 ans;Non
+E347;Est;G32;1.634;Urbain;Homme;25-49 ans;Non
+E348;Est;G32;1.609;Urbain;Homme;50 ans et plus;Oui
+E349;Est;G32;1.775;Urbain;Homme;25-49 ans;Non
+E350;Est;G32;1.339;Urbain;Femme;25-49 ans;Non
+E351;Est;G33;3.834;Rural;Homme;50 ans et plus;Non
+E352;Est;G33;3.003;Rural;Homme;15-24 ans;Oui
+E353;Est;G33;3.097;Rural;Homme;15-24 ans;Non
+E354;Est;G33;3.833;Rural;Femme;25-49 ans;Non
+E355;Est;G33;3.842;Rural;Homme;15-24 ans;Non
+E356;Est;G33;2.890;Rural;Homme;50 ans et plus;Non
+E357;Est;G33;3.331;Rural;Femme;15-24 ans;Non
+E358;Est;G33;2.891;Rural;Femme;25-49 ans;Non
+E359;Est;G33;3.226;Rural;Femme;50 ans et plus;Oui
+E360;Est;G33;3.486;Rural;Homme;25-49 ans;Oui
+E361;Est;G33;3.518;Rural;Homme;25-49 ans;Oui
+E362;Est;G33;3.789;Rural;Homme;50 ans et plus;Oui
+E363;Est;G33;2.913;Rural;Homme;50 ans et plus;Non
+E364;Est;G33;3.526;Rural;Femme;15-24 ans;Oui
+E365;Est;G33;3.154;Rural;Homme;50 ans et plus;Oui
+E366;Est;G33;3.290;Rural;Femme;25-49 ans;
+E367;Est;G33;3.544;Rural;Femme;15-24 ans;Oui
+E368;Est;G33;3.703;Rural;Homme;25-49 ans;Non
+E369;Est;G33;3.810;Rural;Homme;50 ans et plus;Non
+E370;Est;G33;3.110;Rural;Homme;15-24 ans;Non
+E371;Est;G33;3.073;Rural;Homme;25-49 ans;Non
+E372;Est;G33;3.703;Rural;Femme;25-49 ans;Non
+E373;Est;G33;3.834;Rural;Homme;25-49 ans;Non
+E374;Est;G33;3.412;Rural;Homme;15-24 ans;Oui
+E375;Est;G33;2.981;Rural;Femme;15-24 ans;Non
+E376;Est;G34;3.350;Rural;;25-49 ans;Oui
+E377;Est;G34;3.592;Rural;Homme;15-24 ans;Oui
+E378;Est;G34;2.892;Rural;Femme;15-24 ans;Oui
+E379;Est;G34;3.122;Rural;Femme;25-49 ans;Oui
+E380;Est;G34;3.463;Rural;Homme;50 ans et plus;Oui
+E381;Est;G34;2.953;Rural;Femme;25-49 ans;Oui
+E382;Est;G34;3.223;Rural;Homme;50 ans et plus;Oui
+E383;Est;G34;3.668;Rural;Homme;25-49 ans;Oui
+E384;Est;G34;3.206;Rural;Femme;15-24 ans;Oui
+E385;Est;G34;3.311;Rural;Femme;50 ans et plus;
+E386;Est;G34;2.975;Rural;Homme;25-49 ans;Oui
+E387;Est;G34;3.428;Rural;Femme;25-49 ans;Oui
+E388;Est;G34;2.939;Rural;Femme;25-49 ans;Non
+E389;Est;G34;2.933;Rural;Femme;15-24 ans;Oui
+E390;Est;G34;3.516;Rural;Femme;50 ans et plus;Non
+E391;Est;G34;3.308;Rural;Femme;15-24 ans;Non
+E392;Est;G34;3.248;Rural;Femme;15-24 ans;Non
+E393;Est;G34;3.208;Rural;Homme;50 ans et plus;Non
+E394;Est;G34;3.746;Rural;Femme;15-24 ans;Oui
+E395;Est;G34;3.696;Rural;Homme;25-49 ans;Oui
+E396;Est;G34;2.943;Rural;Homme;50 ans et plus;Oui
+E397;Est;G34;2.940;Rural;Femme;25-49 ans;Non
+E398;Est;G34;2.909;Rural;Homme;25-49 ans;
+E399;Est;G34;3.844;Rural;Homme;25-49 ans;Oui
+E400;Est;G34;3.547;Rural;Femme;25-49 ans;Oui
+E401;Est;G35;3.302;Rural;Femme;15-24 ans;Non
+E402;Est;G35;3.345;Rural;;25-49 ans;Non
+E403;Est;G35;3.436;Rural;Femme;15-24 ans;Non
+E404;Est;G35;3.714;Rural;Femme;15-24 ans;Non
+E405;Est;G35;3.600;Rural;Femme;25-49 ans;Oui
+E406;Est;G35;3.783;Rural;Femme;25-49 ans;Oui
+E407;Est;G35;3.054;Rural;Homme;50 ans et plus;Non
+E408;Est;G35;3.547;Rural;Femme;15-24 ans;Oui
+E409;Est;G35;3.415;Rural;Femme;25-49 ans;Non
+E410;Est;G35;3.471;Rural;Homme;15-24 ans;Non
+E411;Est;G35;3.870;Rural;Femme;15-24 ans;Oui
+E412;Est;G35;3.314;Rural;Femme;25-49 ans;Oui
+E413;Est;G35;3.719;Rural;;15-24 ans;Non
+E414;Est;G35;3.825;Rural;Femme;15-24 ans;Non
+E415;Est;G35;3.311;Rural;Femme;25-49 ans;Oui
+E416;Est;G35;3.042;Rural;Femme;25-49 ans;Oui
+E417;Est;G35;3.570;Rural;Homme;25-49 ans;Oui
+E418;Est;G35;3.420;Rural;Homme;25-49 ans;Oui
+E419;Est;G35;3.435;Rural;Femme;25-49 ans;Oui
+E420;Est;G35;3.015;Rural;Femme;15-24 ans;Non
+E421;Est;G35;3.108;Rural;Femme;25-49 ans;Oui
+E422;Est;G35;3.468;Rural;Femme;15-24 ans;
+E423;Est;G35;3.178;Rural;Homme;15-24 ans;
+E424;Est;G35;3.216;Rural;Femme;25-49 ans;Oui
+E425;Est;G35;3.048;Rural;Femme;15-24 ans;Non
+E426;Est;G36;3.862;Rural;Femme;25-49 ans;Non
+E427;Est;G36;3.330;Rural;Femme;15-24 ans;Oui
+E428;Est;G36;3.723;Rural;Femme;25-49 ans;Oui
+E429;Est;G36;3.160;Rural;Homme;50 ans et plus;Oui
+E430;Est;G36;3.317;Rural;Homme;15-24 ans;Oui
+E431;Est;G36;3.700;Rural;Femme;25-49 ans;Oui
+E432;Est;G36;3.443;Rural;Homme;50 ans et plus;Non
+E433;Est;G36;2.989;Rural;Femme;25-49 ans;Non
+E434;Est;G36;3.305;Rural;Femme;50 ans et plus;Non
+E435;Est;G36;2.953;Rural;Homme;25-49 ans;Non
+E436;Est;G36;3.481;Rural;Homme;25-49 ans;Non
+E437;Est;G36;3.209;Rural;Homme;50 ans et plus;
+E438;Est;G36;3.466;Rural;Femme;15-24 ans;Non
+E439;Est;G36;3.199;Rural;Homme;15-24 ans;Oui
+E440;Est;G36;3.491;Rural;Femme;15-24 ans;Oui
+E441;Est;G36;3.882;Rural;Femme;25-49 ans;Non
+E442;Est;G36;3.754;Rural;Homme;50 ans et plus;
+E443;Est;G36;2.885;Rural;Femme;25-49 ans;Non
+E444;Est;G36;3.715;Rural;Femme;15-24 ans;Oui
+E445;Est;G36;3.763;Rural;Femme;25-49 ans;Non
+E446;Est;G36;3.117;Rural;Homme;25-49 ans;Non
+E447;Est;G36;3.139;Rural;Femme;15-24 ans;
+E448;Est;G36;3.741;Rural;Homme;25-49 ans;Non
+E449;Est;G36;3.518;Rural;Femme;25-49 ans;Oui
+E450;Est;G36;3.430;Rural;Homme;50 ans et plus;Non
+E451;Sud;G41;3.819;Rural;Homme;15-24 ans;Oui
+E452;Sud;G41;3.239;Rural;Homme;25-49 ans;Non
+E453;Sud;G41;4.201;Rural;Femme;25-49 ans;Oui
+E454;Sud;G41;3.739;Rural;Femme;25-49 ans;Non
+E455;Sud;G41;3.433;Rural;Femme;25-49 ans;Oui
+E456;Sud;G41;3.843;Rural;Femme;15-24 ans;Oui
+E457;Sud;G41;4.143;Rural;Homme;15-24 ans;Oui
+E458;Sud;G41;3.416;Rural;Femme;15-24 ans;Non
+E459;Sud;G41;4.203;Rural;Femme;50 ans et plus;Non
+E460;Sud;G41;3.317;Rural;Femme;25-49 ans;Oui
+E461;Sud;G41;3.809;Rural;Homme;25-49 ans;Oui
+E462;Sud;G41;4.004;Rural;Femme;25-49 ans;Non
+E463;Sud;G41;3.257;Rural;Homme;25-49 ans;Non
+E464;Sud;G41;4.234;Rural;Femme;50 ans et plus;Oui
+E465;Sud;G41;3.986;Rural;Femme;15-24 ans;Oui
+E466;Sud;G41;4.209;Rural;Femme;15-24 ans;Oui
+E467;Sud;G41;3.371;Rural;Homme;50 ans et plus;Oui
+E468;Sud;G41;3.651;Rural;Femme;25-49 ans;Oui
+E469;Sud;G41;3.236;Rural;Homme;25-49 ans;Oui
+E470;Sud;G41;3.790;Rural;Homme;15-24 ans;Oui
+E471;Sud;G41;3.790;Rural;;25-49 ans;Non
+E472;Sud;G41;3.746;Rural;Homme;50 ans et plus;Oui
+E473;Sud;G41;4.155;Rural;Femme;25-49 ans;Non
+E474;Sud;G41;3.833;Rural;Homme;15-24 ans;Oui
+E475;Sud;G41;4.223;Rural;Homme;50 ans et plus;Non
+E476;Sud;G42;4.202;Rural;Homme;50 ans et plus;Oui
+E477;Sud;G42;3.348;Rural;Homme;25-49 ans;Oui
+E478;Sud;G42;3.710;Rural;Femme;15-24 ans;Oui
+E479;Sud;G42;4.204;Rural;Femme;15-24 ans;Oui
+E480;Sud;G42;4.204;Rural;Femme;15-24 ans;Oui
+E481;Sud;G42;3.647;Rural;Homme;15-24 ans;Oui
+E482;Sud;G42;4.298;Rural;Homme;50 ans et plus;Non
+E483;Sud;G42;3.461;Rural;Homme;25-49 ans;Oui
+E484;Sud;G42;4.200;Rural;Femme;50 ans et plus;Oui
+E485;Sud;G42;3.999;Rural;Femme;50 ans et plus;Oui
+E486;Sud;G42;3.566;Rural;Homme;25-49 ans;Oui
+E487;Sud;G42;3.686;Rural;Homme;15-24 ans;Non
+E488;Sud;G42;3.589;Rural;Homme;25-49 ans;Oui
+E489;Sud;G42;3.328;Rural;Femme;50 ans et plus;Oui
+E490;Sud;G42;3.764;Rural;Femme;15-24 ans;Non
+E491;Sud;G42;4.282;Rural;Homme;25-49 ans;Oui
+E492;Sud;G42;4.139;Rural;;25-49 ans;Non
+E493;Sud;G42;3.656;Rural;Homme;15-24 ans;Non
+E494;Sud;G42;3.329;Rural;Homme;50 ans et plus;Oui
+E495;Sud;G42;3.386;Rural;Femme;15-24 ans;Oui
+E496;Sud;G42;3.457;Rural;Femme;25-49 ans;Non
+E497;Sud;G42;3.802;Rural;Femme;15-24 ans;Non
+E498;Sud;G42;4.053;Rural;Homme;15-24 ans;Non
+E499;Sud;G42;3.340;Rural;Homme;25-49 ans;
+E500;Sud;G42;3.825;Rural;Femme;15-24 ans;Non
+E501;Sud;G43;3.752;Rural;Femme;25-49 ans;Oui
+E502;Sud;G43;3.419;Rural;Homme;15-24 ans;Oui
+E503;Sud;G43;3.837;Rural;Femme;50 ans et plus;Non
+E504;Sud;G43;4.066;Rural;;25-49 ans;Non
+E505;Sud;G43;3.311;Rural;;15-24 ans;Oui
+E506;Sud;G43;4.131;Rural;Femme;15-24 ans;Oui
+E507;Sud;G43;4.120;Rural;Femme;25-49 ans;Non
+E508;Sud;G43;4.265;Rural;Homme;15-24 ans;Non
+E509;Sud;G43;4.060;Rural;Femme;25-49 ans;Non
+E510;Sud;G43;3.926;Rural;Homme;15-24 ans;
+E511;Sud;G43;3.796;Rural;Femme;25-49 ans;Oui
+E512;Sud;G43;3.372;Rural;Homme;25-49 ans;
+E513;Sud;G43;3.591;Rural;Femme;50 ans et plus;Non
+E514;Sud;G43;4.312;Rural;Homme;25-49 ans;Oui
+E515;Sud;G43;3.767;Rural;Homme;25-49 ans;Oui
+E516;Sud;G43;3.234;Rural;Homme;25-49 ans;Non
+E517;Sud;G43;3.418;Rural;Femme;25-49 ans;Non
+E518;Sud;G43;4.320;Rural;Homme;25-49 ans;Oui
+E519;Sud;G43;4.200;Rural;Femme;15-24 ans;Oui
+E520;Sud;G43;3.748;Rural;Femme;50 ans et plus;Oui
+E521;Sud;G43;3.447;Rural;Homme;25-49 ans;Oui
+E522;Sud;G43;4.188;Rural;Homme;25-49 ans;Non
+E523;Sud;G43;4.187;Rural;Homme;25-49 ans;Non
+E524;Sud;G43;3.714;Rural;Homme;15-24 ans;Oui
+E525;Sud;G43;4.047;Rural;Femme;15-24 ans;Oui
+E526;Sud;G44;4.100;Rural;Femme;15-24 ans;Oui
+E527;Sud;G44;3.461;Rural;Femme;15-24 ans;Non
+E528;Sud;G44;3.542;Rural;Femme;25-49 ans;Oui
+E529;Sud;G44;3.216;Rural;Femme;25-49 ans;Oui
+E530;Sud;G44;3.264;Rural;Femme;50 ans et plus;Oui
+E531;Sud;G44;4.194;Rural;Femme;25-49 ans;Oui
+E532;Sud;G44;3.601;Rural;Homme;25-49 ans;Non
+E533;Sud;G44;3.832;Rural;Femme;25-49 ans;Oui
+E534;Sud;G44;3.710;Rural;Homme;15-24 ans;Oui
+E535;Sud;G44;3.789;Rural;Homme;25-49 ans;Non
+E536;Sud;G44;3.901;Rural;Homme;50 ans et plus;Non
+E537;Sud;G44;3.766;Rural;Homme;50 ans et plus;Oui
+E538;Sud;G44;3.959;Rural;Homme;15-24 ans;Oui
+E539;Sud;G44;3.424;Rural;Femme;25-49 ans;Non
+E540;Sud;G44;3.457;Rural;Femme;25-49 ans;Oui
+E541;Sud;G44;4.287;Rural;Homme;15-24 ans;Oui
+E542;Sud;G44;3.954;Rural;Femme;15-24 ans;Non
+E543;Sud;G44;3.767;Rural;Femme;25-49 ans;Non
+E544;Sud;G44;3.771;Rural;Homme;25-49 ans;Oui
+E545;Sud;G44;3.970;Rural;Femme;15-24 ans;Non
+E546;Sud;G44;4.252;Rural;Homme;25-49 ans;Non
+E547;Sud;G44;3.990;Rural;Femme;15-24 ans;Non
+E548;Sud;G44;4.257;Rural;Femme;25-49 ans;Non
+E549;Sud;G44;4.027;Rural;Homme;15-24 ans;Non
+E550;Sud;G44;4.037;Rural;Homme;50 ans et plus;Non
+E551;Sud;G45;3.283;Rural;Homme;25-49 ans;Oui
+E552;Sud;G45;3.712;Rural;Homme;15-24 ans;Oui
+E553;Sud;G45;3.791;Rural;Femme;25-49 ans;Non
+E554;Sud;G45;3.937;Rural;Femme;25-49 ans;Oui
+E555;Sud;G45;3.647;Rural;Homme;15-24 ans;Oui
+E556;Sud;G45;3.788;Rural;Homme;25-49 ans;Non
+E557;Sud;G45;3.949;Rural;Femme;15-24 ans;Oui
+E558;Sud;G45;4.228;Rural;Femme;15-24 ans;Oui
+E559;Sud;G45;3.581;Rural;Homme;15-24 ans;Non
+E560;Sud;G45;3.519;Rural;Femme;15-24 ans;Oui
+E561;Sud;G45;4.142;Rural;Femme;50 ans et plus;Oui
+E562;Sud;G45;3.601;Rural;Homme;50 ans et plus;Oui
+E563;Sud;G45;3.650;Rural;Homme;15-24 ans;Non
+E564;Sud;G45;3.920;Rural;Homme;50 ans et plus;
+E565;Sud;G45;4.037;Rural;Homme;50 ans et plus;Non
+E566;Sud;G45;3.759;Rural;Femme;50 ans et plus;Non
+E567;Sud;G45;4.104;Rural;Femme;15-24 ans;Non
+E568;Sud;G45;4.315;Rural;Homme;25-49 ans;Oui
+E569;Sud;G45;3.933;Rural;Homme;25-49 ans;Non
+E570;Sud;G45;3.641;Rural;Femme;25-49 ans;Oui
+E571;Sud;G45;3.916;Rural;;25-49 ans;Oui
+E572;Sud;G45;3.886;Rural;Femme;25-49 ans;Non
+E573;Sud;G45;4.081;Rural;Femme;25-49 ans;Oui
+E574;Sud;G45;3.616;Rural;Femme;50 ans et plus;Oui
+E575;Sud;G45;3.601;Rural;Homme;50 ans et plus;Oui
+E576;Sud;G46;4.121;Rural;Homme;15-24 ans;Non
+E577;Sud;G46;3.372;Rural;;25-49 ans;Non
+E578;Sud;G46;4.164;Rural;Homme;15-24 ans;Oui
+E579;Sud;G46;4.294;Rural;Femme;15-24 ans;Non
+E580;Sud;G46;3.232;Rural;Homme;15-24 ans;Non
+E581;Sud;G46;3.719;Rural;Femme;50 ans et plus;Non
+E582;Sud;G46;3.426;Rural;Homme;50 ans et plus;Non
+E583;Sud;G46;4.026;Rural;Femme;15-24 ans;Non
+E584;Sud;G46;3.540;Rural;Femme;50 ans et plus;Oui
+E585;Sud;G46;4.260;Rural;Femme;25-49 ans;Oui
+E586;Sud;G46;3.848;Rural;Homme;25-49 ans;Oui
+E587;Sud;G46;4.204;Rural;Homme;50 ans et plus;Non
+E588;Sud;G46;3.772;Rural;Femme;25-49 ans;Oui
+E589;Sud;G46;3.677;Rural;Femme;25-49 ans;Non
+E590;Sud;G46;3.982;Rural;Homme;50 ans et plus;Non
+E591;Sud;G46;3.777;Rural;Femme;50 ans et plus;Non
+E592;Sud;G46;3.921;Rural;Homme;50 ans et plus;Oui
+E593;Sud;G46;3.743;Rural;Homme;15-24 ans;Non
+E594;Sud;G46;3.801;Rural;Femme;50 ans et plus;Non
+E595;Sud;G46;3.248;Rural;Homme;50 ans et plus;
+E596;Sud;G46;3.278;Rural;Femme;25-49 ans;Oui
+E597;Sud;G46;3.412;Rural;Femme;25-49 ans;
+E598;Sud;G46;3.377;Rural;Femme;15-24 ans;Non
+E599;Sud;G46;3.944;Rural;Femme;15-24 ans;Non
+E600;Sud;G46;3.762;Rural;Homme;25-49 ans;Non

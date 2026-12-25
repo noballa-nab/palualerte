@@ -84,3 +84,21 @@ for (let i = 1; i <= 400; i++) { const age = Math.round(clamp(28 + 7 * nrm(), 15
 const csvO = ['id;age;zone;accueil;satisfaction'].concat(od.map(r => r.join(';'))).join('\n') + '\n';
 fs.writeFileSync(path.join(ROOT, 'tests', 'donnees_ordinales_fictives.csv'), csvO); fs.writeFileSync(path.join(ROOT, 'exemples_de_test', 'exemple_satisfaction_ordinale_fictif.csv'), csvO);
 console.log(`donnees_ordinales_fictives.csv : ${od.length} lignes (tests/ et exemples_de_test/)`);
+
+/* Étape D2 bis : enquête fictive à deux degrés (4 strates, 24 grappes) où le milieu urbain manque dans des grappes entières et dans toute
+   la strate Sud : sert à vérifier l'estimation sur domaine (plan complet gardé, calcul restreint au sous-groupe, comme subset() de survey) */
+s = 20261225;
+const STRD = ['Nord', 'Centre', 'Est', 'Sud'], ed = [];
+STRD.forEach((st, h) => { for (let g = 1; g <= 6; g++) { const gr = `G${h + 1}${g}`, urb = st !== 'Sud' && g <= 2, wg = (urb ? 1.2 : 2.6) * (1 + 0.15 * h), eff = 0.5 * nrm();
+  for (let j = 0; j < 25; j++) { const sexe = rnd() < 0.52 ? 'Femme' : 'Homme', ag = pick(['15-24 ans', '25-49 ans', '50 ans et plus'], [35, 45, 20]);
+    const lp = -0.2 + (urb ? 0.9 : 0) + (sexe === 'Femme' ? 0.35 : 0) + eff, moust = rnd() < 1 / (1 + Math.exp(-lp)) ? 'Oui' : 'Non';
+    ed.push([`E${String(ed.length + 1).padStart(3, '0')}`, st, gr, (wg * (0.85 + 0.3 * rnd())).toFixed(3), urb ? 'Urbain' : 'Rural', miss(sexe, 0.03), ag, miss(moust, 0.04)]); } } });
+fs.writeFileSync(path.join(ROOT, 'tests', 'donnees_enquete_domaines_fictives.csv'), ['id;strate;grappe;poids;milieu;sexe;age_groupe;moustiquaire'].concat(ed.map(r => r.join(';'))).join('\n') + '\n');
+console.log(`donnees_enquete_domaines_fictives.csv : ${ed.length} lignes (tests/)`);
+
+/* Délai de consultation (jours) très asymétrique dans trois centres fictifs : exerce le test de Kruskal-Wallis et les comparaisons de Dunn */
+s = 20261226;
+const kw = [];
+['Centre A', 'Centre B', 'Centre C'].forEach((c, k) => { for (let j = 0; j < 32; j++) kw.push([`K${String(kw.length + 1).padStart(3, '0')}`, c, rnd() < 0.5 ? 'Femme' : 'Homme', Math.round(Math.exp(0.6 + 0.45 * k + 0.9 * nrm()))]); });
+fs.writeFileSync(path.join(ROOT, 'tests', 'donnees_kruskal_fictives.csv'), ['id;centre;sexe;delai_consultation_j'].concat(kw.map(r => r.join(';'))).join('\n') + '\n');
+console.log(`donnees_kruskal_fictives.csv : ${kw.length} lignes (tests/)`);

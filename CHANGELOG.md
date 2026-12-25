@@ -40,6 +40,11 @@
   - pourcentages des tableaux bivariés, stratifiés et appariés arrondis à partir de leur valeur exacte, comme en D1.
 - **Tests (D2)** : 17 rapports fictifs dans `essai_code_R.js` (dont variable dépendante quantitative, petits effectifs, Poisson robuste, comptages Poisson et binomiale négative, HC3, ordinale, Mantel-Haenszel, données appariées en format long) ; nouveaux fichiers `donnees_petits_effectifs_fictives.csv` et `donnees_comptages_fictives.csv` ; 224 contrôles du code R réussis (tableaux identiques cellule par cellule, figures ggplot2 construites).
 
+- **Après D2 : trois points demandés par l'auteur (D2 bis)** :
+  - estimation sur domaine dans toute l'application : avec un plan de sondage, un calcul sur une partie des observations (pourcentage d'un sous-groupe, réponses renseignées d'une variable, observations complètes d'un test ou d'un modèle) garde le plan complet ; les grappes sans le sous-groupe comptent pour zéro et les degrés de liberté sont ceux du sous-groupe, comme `subset()` du paquet survey (avant : plan reconstruit sur le sous-groupe seul, d'où des intervalles faux, trop étroits ou trop larges selon les cas) ; corrigé dans le rapport académique, la page Analyse et le modèle climat EDS ; le code R de l'annexe utilise `subset()` ;
+  - nouveaux jeux fictifs : enquête à 4 strates et 24 grappes où le milieu urbain manque dans des grappes entières et dans une strate (`donnees_enquete_domaines_fictives.csv`) ; délais très asymétriques dans trois centres, qui exercent le test de Kruskal-Wallis et les comparaisons de Dunn (`donnees_kruskal_fictives.csv`) ;
+  - test exact de Fisher-Freeman-Halton : la valeur p est dite estimée par simulation, avec le nombre de répétitions (20 000) et la graine (2026), dans la raison du test, la note du tableau et les Méthodes ; ligne ajoutée à la traçabilité quand le test est utilisé.
+
 ### Méthodes complémentaires
 - Taille d'échantillon et puissance : proportion, moyenne, deux proportions, deux moyennes (Student non centrale), effet de plan, population finie, non-réponse.
 - Adéquation des modèles dans le rapport du projet : surdispersion, résidus de Pearson, Hosmer-Lemeshow, AUC, événements par variable, Breusch-Pagan, distance de Cook, VIF.
