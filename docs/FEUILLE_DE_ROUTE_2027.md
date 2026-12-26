@@ -28,9 +28,10 @@ La 4.4 doit donc être publiée (GitHub et Zenodo) avant la mi-janvier 2027. Pen
 | 4 | intégration avec DHIS2 (lots 1 à 4), **seulement avec l'autorisation du PNLP** pour les données |
 | 5 | séries de routine, alerte et inégalités (lots 1 à 5) ; DLNM et synchronie des séries à étudier après la 4.5 |
 | 6 | lots marqués 4.5 : standardisation des taux et SMR, logistique conditionnelle, fraction attribuable, personne-temps et survie, différence de différences, revue de la qualité des données de routine, validation d'un questionnaire |
+| 11 | lot 1 : mention « PaluAlerte ne contient aucune intelligence artificielle » ; lot 4 : styles bibliographiques ; lot 5 : pages liminaires et page de garde |
 | **12** | **lot 1** : page « Méthode et données » pour l'utilisateur, générée à partir du dépôt ; **lot 2** : verdict « indécis » quand l'incertitude ne permet pas de trancher ; **lot 6** : mentions obligatoires sur les cartes et les figures (frontières, source et date d'arrêt, « données fictives ») |
 
-Peuvent être avancés en 4.5 **seulement si l'auteur le demande** : avenant 8, lots 2 (ordre des modalités) et 4 (variables dérivées de dates) ; avenant 11, lots 1, 5 et 8.
+Peuvent être avancés en 4.5 **seulement si l'auteur le demande** : avenant 8, lots 2 (ordre des modalités) et 4 (variables dérivées de dates).
 
 ## Versions 5.x : à partir d'avril 2027
 
@@ -43,13 +44,13 @@ La version 5.0 commence après la publication de la 4.4 et la réalisation de la
 | 5.3 | exports vers les autres logiciels (avenant 7, lot 2) | — | juin 2027 |
 | 5.4 | revue systématique et méta-analyse | avenant 9 (exemples intégrés, types d'études, contenu obligatoire du rapport) | juillet 2027 |
 | 5.5 | santé environnementale et risque sanitaire | avenant 10 (plans expérimentaux et analyses comparatives) | août et septembre 2027 |
-| 5.6 | laboratoire, biologie et vecteurs | avenant 11 (première partie) | octobre et novembre 2027 |
-| 5.7 | nutrition, santé maternelle et populations | avenant 11 (seconde partie) | décembre 2027 et janvier 2028 |
+| 5.6 | laboratoire, biologie et vecteurs | avenant 11, lots 2 (solidité des résultats) et 3 (analyses complémentaires) | octobre et novembre 2027 |
+| 5.7 | nutrition, santé maternelle et populations | avenant 11, lots 6 (mots-clés et enregistrement de l'étude) et 7 (éthique et gestion des données) | décembre 2027 et janvier 2028 |
 | 5.8 | sociologie, éducation et inégalités | — | février 2028 |
 | 5.9 | services de santé, clinique et spécialités | — | mars et avril 2028 |
 | 5.10 | sciences de l'environnement et développement durable | — | à partir de mai 2028 |
 
-Ce tableau reprend le calendrier de l'avenant 7, décalé d'une sous-version par l'avenant 8 (§ 8). Place des avenants 9, 10 et 11 fixée par l'auteur le 26 décembre 2026 : avenant 9 en 5.4, avenant 10 en 5.5, avenant 11 en 5.6 et 5.7 (le partage de ses lots entre les deux sous-versions reste à préciser). Ces sous-versions portent ainsi deux blocs chacune ; si la charge l'exige, les périodes indicatives seront décalées plutôt que les tests allégés.
+Ce tableau reprend le calendrier de l'avenant 7, décalé d'une sous-version par l'avenant 8 (§ 8). Place des avenants 9, 10 et 11 fixée par l'auteur le 26 décembre 2026 : avenant 9 en 5.4, avenant 10 en 5.5, avenant 11, lots 2 et 3 en 5.6, lots 6 et 7 en 5.7. Les lots 1, 4 et 5 de l'avenant 11 sont programmés en 4.5 (voir plus haut) ; le lot 8 reste en réserve. Ces sous-versions portent ainsi deux blocs chacune ; si la charge l'exige, les périodes indicatives seront décalées plutôt que les tests allégés.
 
 ## En réserve (non programmé)
 

@@ -63,6 +63,8 @@ Tolérances : égalité exacte des cellules affichées pour R ; 10⁻⁶ en rela
 
 **Contrôle de la qualité des données (étape C2, décembre 2026).** Sur un fichier fictif avec défauts volontaires (`tests/donnees_audit_fictives.csv`), les doublons (`duplicated`), les barrières extérieures de Tukey (`quantile(type = 7)`, Q1 − 3 EIQ et Q3 + 3 EIQ) et les incohérences entre variables sont comparés à R ; le repérage des codes de non-réponse, la lecture des contraintes Kobo, la période proposée d'après le cadre et les noms de fichier sont vérifiés sur 18 cas. Le carnet de décisions est vérifié dans le navigateur : empreinte SHA-256 identique à celle calculée hors du navigateur, aucune entrée contenant un identifiant, annexe reprise dans le .docx.
 
+**Point à vérifier avant la publication : poids des données en direct de la première visite.** Le 25 décembre 2026 (version E1c), une première visite sur écran de téléphone recevait 192 Ko de données en direct en 16 demandes. Le 26 décembre (version E4, dont le code ne diffère pas pour ces données), la même mesure a donné de 336 à 509 Ko pour les mêmes 16 demandes, et un affichage de la page en 4,6 à 21,5 s au lieu de 1,2 s. La connexion du poste de mesure était alors trop instable (curl sans réponse par moments, 2,6 s pour la seule page) pour que ces chiffres soient fiables : l'écart n'est pas examiné pour l'instant. La mesure sera refaite sur une connexion stable avant la publication de la 4.4 ; si l'écart persiste, les réponses seront comparées une à une (taille de chaque source, copie de secours servie par le serveur).
+
 ## 2. Validité sur données réelles (à faire)
 | Étape | Données | Critère de réussite |
 |---|---|---|
