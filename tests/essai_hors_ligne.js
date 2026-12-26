@@ -67,6 +67,8 @@ const ko_ = n => (n / 1024).toFixed(0) + ' Ko';
     const doc = await (await fetch(ORIG + '/')).text(), br = zlib.brotliCompressSync(Buffer.from(doc), { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 5 } }).length, gz = zlib.gzipSync(Buffer.from(doc)).length;
     console.log(`   Page principale : ${ko_(doc.length)} (${ko_(br)} en brotli, ${ko_(gz)} en gzip) ; bibliothèques différées : ${Object.values(await ev('window.LIB_NET')).map(b => b.p.slice(5) + ' ' + b.ko + ' Ko').join(', ')}`);
     note(!/id="lib-(docx|jszip|xlsx|pptx)"/.test(doc) && /id="lib-chart"/.test(doc), 'version découpée : Chart.js dans la page, docx, JSZip, SheetJS et PptxGenJS hors de la page');
+    { const fi = await fetch(ORIG + '/favicon.ico'), fb = (await fi.arrayBuffer()).byteLength, ri = await fetch(ORIG + '/robots.txt'); await ri.arrayBuffer();
+      note(fi.status === 404 && fb === 0 && ri.status === 404, `adresse de fichier inconnue (/favicon.ico, /robots.txt) : réponse vide 404 (${fb} octet), et non la page`); }
     note(await ev("typeof Chart === 'function' && Chart.version === '4.4.1'"), `Chart.js ${await ev("typeof Chart === 'function' ? Chart.version : 'absent'")} exécuté à l'affichage`);
     note(await ev("!['docx', 'JSZip', 'XLSX', 'PptxGenJS'].some(g => g in window)"), 'docx, JSZip, SheetJS et PptxGenJS non exécutés à l\'affichage');
     const ext = outside(reqs, ORIG + '/'); note(!ext.length, `aucune requête hors de la page${ext.length ? ' : ' + ext.join(', ') : ''}`);

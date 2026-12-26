@@ -151,6 +151,8 @@ export default {
     }
     if (LIBFILES[url.pathname]) return new Response(LIBFILES[url.pathname], { headers: { 'content-type': 'application/javascript; charset=utf-8', 'cache-control': 'public, max-age=31536000, immutable' } });
     if (url.pathname === '/sw.js') return new Response(SW_JS, { headers: { 'content-type': 'application/javascript; charset=utf-8', 'cache-control': 'no-cache' } });
+    // Adresse de fichier inconnue (icône /favicon.ico demandée d'office par les navigateurs, /robots.txt…) : réponse vide, et non la page (670 Ko)
+    if (/\.[a-z0-9]{1,5}$/i.test(url.pathname) && url.pathname !== '/index.html') return new Response(null, { status: 404, headers: { 'cache-control': 'public, max-age=86400' } });
     return new Response(HTML, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' } });
   }
 };
