@@ -29,7 +29,7 @@ Chaque calcul statistique est comparé à sa référence dans R (`tests/`). Crit
 
 ## Récapitulatif des comparaisons (pour l'article de validation)
 
-État au 25 décembre 2026 (branche v4.4, étape D terminée, étapes E1 à E1c : bibliothèques intégrées, version découpée, données en direct à la demande et mode hors ligne ; étape E2 : thème des figures ; étape E3 : essai complet en français et en anglais). À mettre à jour à chaque étape ; chaque nombre est relevé dans la sortie du contrôle indiqué.
+État au 26 décembre 2026 (branche v4.4, étape D terminée, étapes E1 à E1c : bibliothèques intégrées, version découpée, données en direct à la demande et mode hors ligne ; étape E2 : thème des figures ; étape E3 : essai complet en français et en anglais). À mettre à jour à chaque étape ; chaque nombre est relevé dans la sortie du contrôle indiqué.
 
 | Référence | Contrôle | Ce qui est comparé | Rapports ou cas | Contrôles | Valeurs comparées |
 |---|---|---|---|---|---|

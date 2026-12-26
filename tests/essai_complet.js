@@ -7,11 +7,13 @@
 //    figures ont autant d'entrées que le rapport, autant d'images et de tableaux que le rapport ;
 //  - Rscript : le code R du rapport s'exécute sans erreur ; chaque figure R porte le numéro d'une figure du rapport, et ses valeurs
 //    (barres, points, effectifs) sont celles de la figure du rapport.
-// Usage (dans tests/) : node essai_complet.js [chemin de chrome.exe]  →  « Essai complet : N contrôles réussis, 0 échec »
+// Usage (dans tests/) : node essai_complet.js [chemin de chrome.exe] [--url=https://palualerte-test…/]  →  « Essai complet : N contrôles réussis, 0 échec »
 const { spawn, execFileSync } = require('child_process'), fs = require('fs'), path = require('path'), os = require('os');
-const CHROME = process.argv[2] || ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome', '/usr/bin/chromium'].find(p => fs.existsSync(p));
+const ARGS = process.argv.slice(2), URLA = (ARGS.find(a => a.startsWith('--url=')) || '').slice(6), CHR = ARGS.find(a => !a.startsWith('--'));
+const CHROME = CHR || ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome', '/usr/bin/chromium'].find(p => fs.existsSync(p));
 if (!CHROME) { console.log('Chrome introuvable'); process.exit(1); }
-const HTML = 'file:///' + path.resolve(__dirname, '../dist/index.html').replace(/\\/g, '/'), PORT = 9469, sleep = ms => new Promise(r => setTimeout(r, ms));
+// --url=https://… : même essai sur la version découpée servie par le Worker (essai en ligne) ; sinon le fichier unique dist/index.html
+const HTML = URLA || 'file:///' + path.resolve(__dirname, '../dist/index.html').replace(/\\/g, '/'), PORT = 9469, sleep = ms => new Promise(r => setTimeout(r, ms));
 const OUT = path.join(__dirname, 'sortie_complet'); fs.rmSync(OUT, { recursive: true, force: true }); fs.mkdirSync(OUT, { recursive: true });
 const prof = fs.mkdtempSync(path.join(os.tmpdir(), 'palu_complet_'));
 let ok = 0, ko = 0; const note = (c, m) => { if (c) ok++; else ko++; console.log((c ? 'RÉUSSI : ' : 'ÉCHEC  : ') + m); };
@@ -107,5 +109,6 @@ if (ok) { V <- lapply(FIG, function(f) { b <- ggplot2::ggplot_build(f); v <- unl
     const cmp = J.noms.filter(n => byLab.has(n) && byLab.get(n).vals.length).length;
     note(!diff.length, `${c.nom} : valeurs des figures identiques dans R et dans le rapport : ${cmp - diff.length} figure(s) sur ${cmp}${diff.length ? ' ; écarts : ' + diff.slice(0, 4).join(' ; ') : ''}`);
   }
+  if (URLA) console.log('Page essayée : ' + URLA);
   console.log(`\nEssai complet : ${ok} contrôle(s) réussi(s), ${ko} échec(s).`); setTimeout(() => process.exit(ko ? 1 : 0), 1500);
 })();

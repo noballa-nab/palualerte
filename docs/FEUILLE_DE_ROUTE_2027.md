@@ -4,10 +4,19 @@ Ce document rassemble, version par version, ce que les avenants au cahier des ch
 
 État au 26 décembre 2026.
 
+## Calendrier des évaluations
+
+| Évaluation | Version évaluée | Période | Nature | Objectif |
+|---|---|---|---|---|
+| n° 1 | 4.3.5 (application en ligne actuelle) | clôture le 28 décembre 2026 | formative : repérer ce qu'il faut corriger | au moins 5 experts et 10 utilisateurs, ou clôture au 28 décembre 2026 |
+| n° 2 | 4.4 publiée | mi-janvier à fin février 2027 | sommative : juger l'outil publié | 8 experts et 15 utilisateurs |
+
+La 4.4 doit donc être publiée (GitHub et Zenodo) avant la mi-janvier 2027. Pendant l'évaluation n° 2, la version évaluée ne change pas ; la 4.5 se prépare sur sa branche et le Worker de test, sans toucher à la version en ligne.
+
 ## Version 4.4 : rapport d'analyse au format académique (en cours de clôture)
 
 - Cahier des charges `SPEC_rapport_academique.md` et avenants 1, 2 et 6 (lots 1 et 2) : étapes A à D terminées ; étape E (bibliothèques intégrées, thème des figures, bilan des tests du § 9) terminée ; reste E4 (documentation finale, déploiement de test et essai en ligne).
-- Publication (GitHub, puis Zenodo, en suivant `docs/PUBLIER.md`) **après la clôture de l'évaluation par les experts** (au moins 5 experts et 10 utilisateurs, ou le 28 décembre 2026 au plus tard) ; d'ici là, rien sur le Worker de production.
+- Publication (GitHub, puis Zenodo, en suivant `docs/PUBLIER.md`) **après la clôture de l'évaluation n° 1** (le 28 décembre 2026 au plus tard) et avant l'évaluation n° 2 (mi-janvier 2027) ; d'ici là, rien sur le Worker de production.
 
 ## Version 4.5 : janvier à mars 2027
 
@@ -27,20 +36,20 @@ Peuvent être avancés en 4.5 **seulement si l'auteur le demande** : avenant 8, 
 
 La version 5.0 commence après la publication de la 4.4 et la réalisation de la 4.5 (avenant 7). Le nom PaluAlerte est conservé.
 
-| Version | Contenu | Période indicative |
-|---|---|---|
-| 5.1 | importation, reconnaissance et préparation des données (avenant 8) | avril 2027 |
-| 5.2 | moteur d'analyse guidée, format livre (avenant 7, lot 1) | mai 2027 |
-| 5.3 | exports vers les autres logiciels (avenant 7, lot 2) | juin 2027 |
-| 5.4 | revue systématique et méta-analyse | juillet 2027 |
-| 5.5 | santé environnementale et risque sanitaire | août et septembre 2027 |
-| 5.6 | laboratoire, biologie et vecteurs | octobre et novembre 2027 |
-| 5.7 | nutrition, santé maternelle et populations | décembre 2027 et janvier 2028 |
-| 5.8 | sociologie, éducation et inégalités | février 2028 |
-| 5.9 | services de santé, clinique et spécialités | mars et avril 2028 |
-| 5.10 | sciences de l'environnement et développement durable | à partir de mai 2028 |
+| Version | Contenu | Avenants ajoutés par l'auteur | Période indicative |
+|---|---|---|---|
+| 5.1 | importation, reconnaissance et préparation des données (avenant 8) | — | avril 2027 |
+| 5.2 | moteur d'analyse guidée, format livre (avenant 7, lot 1) | — | mai 2027 |
+| 5.3 | exports vers les autres logiciels (avenant 7, lot 2) | — | juin 2027 |
+| 5.4 | revue systématique et méta-analyse | avenant 9 (exemples intégrés, types d'études, contenu obligatoire du rapport) | juillet 2027 |
+| 5.5 | santé environnementale et risque sanitaire | avenant 10 (plans expérimentaux et analyses comparatives) | août et septembre 2027 |
+| 5.6 | laboratoire, biologie et vecteurs | avenant 11 (première partie) | octobre et novembre 2027 |
+| 5.7 | nutrition, santé maternelle et populations | avenant 11 (seconde partie) | décembre 2027 et janvier 2028 |
+| 5.8 | sociologie, éducation et inégalités | — | février 2028 |
+| 5.9 | services de santé, clinique et spécialités | — | mars et avril 2028 |
+| 5.10 | sciences de l'environnement et développement durable | — | à partir de mai 2028 |
 
-Ce tableau reprend le calendrier de l'avenant 7, décalé d'une sous-version par l'avenant 8 (§ 8). Les avenants 9 (exemples intégrés, types d'études, contenu obligatoire du rapport), 10 (plans expérimentaux et analyses comparatives) et 11 (solidité des résultats, normes de rédaction et intégrité) sont prévus en 5.0 ; leur place exacte dans les sous-versions reste à fixer par l'auteur.
+Ce tableau reprend le calendrier de l'avenant 7, décalé d'une sous-version par l'avenant 8 (§ 8). Place des avenants 9, 10 et 11 fixée par l'auteur le 26 décembre 2026 : avenant 9 en 5.4, avenant 10 en 5.5, avenant 11 en 5.6 et 5.7 (le partage de ses lots entre les deux sous-versions reste à préciser). Ces sous-versions portent ainsi deux blocs chacune ; si la charge l'exige, les périodes indicatives seront décalées plutôt que les tests allégés.
 
 ## En réserve (non programmé)
 

@@ -11,30 +11,40 @@ Application en ligne : https://palualerte.mmcompteai2026.workers.dev
 - **Analyses de santé publique** : cibles de la Stratégie technique mondiale, inégalités (SII, RII), analyse multiniveau de toutes les régions d'Afrique (régression logistique mixte).
 - **Confrontation des sources en trois niveaux** : données publiées, surveillance annuelle, fichier EDS individuel jumelé au climat des grappes.
 - **Analyse de vos données** (enquête pondérée avec grappes et strates, série chronologique, zones) avec rapport Word, PDF et figures 300 dpi.
+- **Rapport d'analyse au format académique** (mémoire, thèse, article) : contrôle des données, analyses descriptives, bivariées, multivariées, stratifiées, appariées et ordinales, carnet de décisions, grilles de rédaction, export Word (styles, légendes numérotées, listes des tableaux et des figures), avec le code R, la syntaxe SPSS et le do-file Stata qui refont le rapport.
+- **Hors ligne** : la page garde ses bibliothèques et les données consultées ; un fichier unique (`dist/index.html`), joint à chaque version, s'ouvre sans connexion depuis une clé USB.
 
 ## Validation des calculs
-Tous les calculs statistiques sont comparés à R (packages `stats`, `survey`, `lme4`) :
-```
-cd tests
-node run_tests.js
-Rscript verifier_contre_R.R
-```
-Résultat attendu : 24 tests réussis, écarts inférieurs à 10⁻⁶ (10⁻³ pour `glmer`, limité par la tolérance de son optimiseur). Voir `docs/VALIDATION.md` pour la validation de terrain.
+Chaque calcul statistique est comparé à R ; le code R, la syntaxe SPSS et le do-file Stata des rapports sont exécutés et leurs valeurs comparées au rapport. Les commandes (dans `tests/`) :
+
+| Contrôle | Commandes | Résultat au 26 décembre 2026 |
+|---|---|---|
+| Calculs contre R | `node run_tests.js`, puis `Rscript verifier_contre_R.R` | 201 réussis, 0 échec |
+| Export Word | `node essai_docx.js`, puis `python verifier_docx.py` | 610 réussis, 0 échec |
+| Code R du rapport | `node essai_code_R.js`, puis `Rscript verifier_code_R.R` | 328 réussis, 0 échec |
+| Paquet « Analyse complète R » | `Rscript verifier_sortie_R.R` | 213 réussis, 0 échec |
+| SPSS 26 et Stata 16 | `python verifier_spss_stata.py` | 139 réussis, 0 échec |
+| Bibliothèques et mode hors ligne | `node essai_hors_ligne.js` | 52 réussis, 0 échec |
+| Thème des figures | `node essai_figures.js` | 27 réussis, 0 échec |
+| Essai complet FR et EN (Word et R) | `node essai_complet.js` | 44 réussis, 0 échec |
+
+Détail, tolérances et écarts connus : `docs/VALIDATION.md`, qui décrit aussi la validation de terrain et l'évaluation par les utilisateurs.
 
 ## Construire et publier
 ```
-sh build.sh        # produit dist/index.html et dist/worker.js
+node build.js      # ou sh build.sh ; produit dist/index.html, dist/web.html et dist/worker.js
+npx wrangler deploy
 ```
-Publier `dist/worker.js` dans un Worker Cloudflare (« Edit code », coller, « Deploy »). Pour l'espace de l'auteur : espace KV lié sous le nom `DATA` et secret `ADMIN_KEY`. Détails : `docs/ARCHITECTURE.md`.
+`dist/index.html` est le fichier unique (toutes les bibliothèques incluses, pour la clé USB et les versions GitHub et Zenodo) ; `dist/worker.js` sert la version découpée (`dist/web.html`), dont les bibliothèques lourdes sont téléchargées en arrière-plan. Pour l'espace de l'auteur : espace KV lié sous le nom `DATA` et secret `ADMIN_KEY`. Détails : `docs/ARCHITECTURE.md` ; publication d'une version : `docs/PUBLIER.md`.
 
 ## Organisation du dépôt
 | Dossier | Contenu |
 |---|---|
 | `src/` | Code source (un fichier par module) et relais Cloudflare (`worker_src.js`) |
 | `dist/` | Application assemblée, prête à publier |
-| `tests/` | Validation des calculs contre R |
+| `tests/` | Validation des calculs contre R et essais des exports (Word, R, SPSS, Stata, hors ligne, figures) |
 | `scripts/` | Scripts R : extraction CHIRPS, préparation des fichiers EDS, grilles climatiques, modèles de fichiers |
-| `docs/` | Architecture, protocole de validation, guide de publication |
+| `docs/` | Architecture, protocole de validation, guide de publication, cahier des charges et avenants, feuille de route 2027 |
 
 ## Données et éthique
 Les fichiers importés par l'utilisateur ne quittent pas son ordinateur. Les fichiers individuels des EDS ne doivent jamais être publiés (conditions de The DHS Program) : le serveur les refuse. Les données DHIS2 ne sont publiées qu'avec l'autorisation du programme national de lutte contre le paludisme.

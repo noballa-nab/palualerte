@@ -109,6 +109,9 @@ const ko_ = n => (n / 1024).toFixed(0) + ' Ko';
     libMode = 'altéré'; await send('Network.clearBrowserCache', {}); await ev("(async () => { delete _loaded.jszip; delete window.JSZip; const c = await caches.open('palualerte-v4'); await c.delete(window.LIB_NET.jszip.p); })()");
     const alt = await ev("loadLib('jszip').then(() => 'exécutée', e => e.message)"); note(/SHA-256/.test(alt) && !(await ev("'JSZip' in window")), `fichier altéré refusé, non exécuté (« ${alt.slice(0, 80)}… »)`);
     // Serveur qui renvoie toujours un fichier abîmé : un seul nouvel essai (2 demandes en tout), pas de boucle, aucune demande ensuite
+    // Attente d'une seconde : le service hors ligne peut encore être en train de garder la copie de l'essai précédent ; vidé trop tôt, le cache la
+    // recevrait après coup et servirait la première demande sans passer par le serveur (une seule demande comptée, échec fortuit vu une fois)
+    await sleep(1000);
     const nJ = () => served.filter(s => s.u.startsWith('/lib/jszip')).length, j0 = nJ() ; await send('Network.clearBrowserCache', {});
     await ev("(async () => { for (const n of await caches.keys()) await (await caches.open(n)).delete(window.LIB_NET.jszip.p); })()");
     const alt2 = await ev("loadLib('jszip').then(() => 'exécutée', e => e.message)"); const j1 = nJ(); await sleep(4000);
