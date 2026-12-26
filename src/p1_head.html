@@ -64,6 +64,9 @@ label.filebtn input{position:absolute;opacity:0;width:1px;height:1px}
 textarea{width:100%;min-height:130px;font-family:var(--mono);font-size:.8rem;border:1px solid var(--line);border-radius:4px;padding:8px;background:#fbfbfa}
 .status{font-size:.86rem;color:var(--muted)}
 .status.err{color:var(--bad);font-weight:600}
+.status.busy::before{content:"";display:inline-block;width:.85em;height:.85em;margin-right:.45em;vertical-align:-.1em;border:2px solid var(--accent,#0a7ea4);border-right-color:transparent;border-radius:50%;animation:paluSpin .9s linear infinite}
+@keyframes paluSpin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.status.busy::before{animation:none;border-right-color:var(--accent,#0a7ea4);opacity:.6}}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
 label.f{display:flex;flex-direction:column;gap:3px;font-size:.82rem;color:var(--muted)}
 input,select{font:inherit;font-size:.9rem;border:1px solid var(--line);border-radius:4px;padding:6px 8px;background:#fff;color:var(--fg)}

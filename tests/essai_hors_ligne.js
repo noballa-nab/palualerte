@@ -1,4 +1,5 @@
-// PaluAlerte : bibliothèques, version découpée et mode hors ligne (étapes E1 et E1b), dans Chrome sans fenêtre.
+// PaluAlerte : bibliothèques, version découpée, données en direct à la demande et mode hors ligne (étapes E1 à E1c), dans Chrome sans fenêtre
+// (écran de téléphone, 412 × 820 ; le serveur local répond 503 aux /api/ après 1,5 s, sans appeler les sources de données).
 // A. Version servie par le Worker (dist/worker.js appelé en local, sans Cloudflare ; Chrome refuse toute adresse autre que localhost) :
 //    page principale (Chart.js compris), puis docx, JSZip, SheetJS et PptxGenJS téléchargés en arrière-plan par le service hors ligne.
 //    Contrôles : aucune requête hors de la page ; export lancé avant la fin du téléchargement (avis affiché, export réussi) ; exports ZIP,
@@ -21,13 +22,13 @@ const ko_ = n => (n / 1024).toFixed(0) + ' Ko';
   const mjs = path.join(tmp, 'worker.mjs'); fs.copyFileSync(path.resolve(__dirname, '../dist/worker.js'), mjs); const worker = (await import(pathToFileURL(mjs).href)).default;
   const served = []; let libMode = 'normal';
   const server = http.createServer(async (req, res) => { served.push({ u: req.url, t: Date.now() });
-    if (req.url.startsWith('/api/')) { res.writeHead(503, { 'content-type': 'application/json' }); res.end('{"erreur":"essai local"}'); return; }
+    if (req.url.startsWith('/api/')) { await sleep(1500); res.writeHead(503, { 'content-type': 'application/json' }); res.end('{"erreur":"essai local"}'); return; }
     if (req.url.startsWith('/lib/') && libMode === 'lent') await sleep(6000);
     const r = await worker.fetch(new Request(ORIG + req.url, { method: req.method }), {}, { waitUntil() { } }); const h = {}; r.headers.forEach((v, k) => { h[k] = v; });
     let b = Buffer.from(await r.arrayBuffer()); if (req.url.startsWith('/lib/jszip') && libMode === 'altéré') { b = Buffer.from(b); b[100] ^= 1; }
     res.writeHead(r.status, h); res.end(b); });
   await new Promise(r => server.listen(WEB, r));
-  const proc = spawn(CHROME, ['--headless=new', '--disable-gpu', '--no-first-run', '--window-size=1200,1600', `--remote-debugging-port=${PORT}`, `--user-data-dir=${prof}`,
+  const proc = spawn(CHROME, ['--headless=new', '--disable-gpu', '--no-first-run', '--window-size=412,820', `--remote-debugging-port=${PORT}`, `--user-data-dir=${prof}`,
     '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE localhost', 'about:blank'], { stdio: 'ignore' });
   let ws; try {
     let tgt; for (let k = 0; k < 50 && !tgt; k++) { await sleep(200); try { tgt = (await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json()).find(t => t.type === 'page'); } catch (e) { } }
@@ -70,12 +71,31 @@ const ko_ = n => (n / 1024).toFixed(0) + ' Ko';
     note(await ev("!['docx', 'JSZip', 'XLSX', 'PptxGenJS'].some(g => g in window)"), 'docx, JSZip, SheetJS et PptxGenJS non exécutés à l\'affichage');
     const ext = outside(reqs, ORIG + '/'); note(!ext.length, `aucune requête hors de la page${ext.length ? ' : ' + ext.join(', ') : ''}`);
     const apis = reqs.filter(u => u.startsWith(ORIG + '/api/')); console.log(`   Information : ${apis.length} demande(s) de données en direct au Worker de PaluAlerte (/api/) : ${[...new Set(apis.map(u => page(u).split('?')[0]))].join(', ')}`);
+    // E1c : les cartes du haut se chargent dès l'ouverture (indicateur visible tant que les réponses, retardées de 1,5 s par le serveur local, ne sont pas arrivées)
+    let cb = false; for (let k = 0; k < 40 && !cb; k++) { cb = await ev("!!$('hCards').querySelector('.status.busy')"); if (!cb) await sleep(100); }
+    note(cb, 'cartes du haut : indicateur « chargement… » visible pendant leur chargement');
     // Export ZIP tout de suite : avis « téléchargement pas encore terminé », puis archive produite
     const zp = ev("rcZip([{ n: 'essai.txt', d: 'PaluAlerte' }], 'essai_avant.zip').then(() => 'ok', e => e.message)"); let seen = '';
     for (let k = 0; k < 40 && !seen; k++) { await sleep(150); seen = await ev("(document.getElementById('libNote') || {}).textContent || ''"); }
     note(/pas encore terminé/.test(seen), `export lancé avant la fin du téléchargement : avis affiché (« ${seen.slice(0, 90)}… »)`);
     const zr = await zp, zb = await dl(/^essai_avant\.zip$/); note(zr === 'ok' && zb && zb.slice(0, 2).toString() === 'PK', 'export lancé avant la fin du téléchargement : archive produite dès la bibliothèque reçue');
     note(!(await ev("!!document.getElementById('libNote')")), 'avis retiré une fois la bibliothèque reçue');
+    // E1c : cartes du haut remplies dès l'ouverture par des demandes légères ; sections plus bas quand elles s'affichent (écran de téléphone) ; Afrique à son ouverture
+    const apiN = re => reqs.filter(u => u.startsWith(ORIG + '/api/') && re.test(u)).length;
+    await sleep(5000); const slugs = [...new Set(reqs.filter(u => /\/api\/owid/.test(u)).map(u => new URL(u).searchParams.get('slug')))];
+    note(slugs.join() === 'incidence-of-malaria', `cartes du haut : seule la série d'incidence de l'OMS demandée à l'ouverture (${slugs.join(', ') || 'aucune'})`);
+    note(apiN(/\/api\/dhs\?ep=data.*ML_PMAL_C_RDT/) >= 1 && !apiN(/ep=indicators/), `cartes du haut : deux indicateurs de prévalence des enquêtes (${apiN(/\/api\/dhs\?ep=data/)} demande(s)), pas la liste complète des indicateurs`);
+    note(/indisponible pour le moment/.test(await ev("$('hCards').textContent")) && !(await ev("!!$('hCards').querySelector('.status.busy')")), 'cartes du haut : message court quand la source ne répond pas (serveur local : 503), indicateur retiré');
+    const OA = /\/api\/owid\?slug=(estimated|number|death)/, o0 = apiN(OA), d0 = apiN(/ep=indicators/); await ev("$('hDhs').scrollIntoView()"); let busy = false;
+    for (let k = 0; k < 40 && !busy; k++) { await sleep(100); busy = await ev("$('hDhsSt').classList.contains('busy')"); }
+    for (let k = 0; k < 40 && apiN(/ep=indicators/) === d0; k++) await sleep(200);
+    note(busy && apiN(/ep=indicators/) > d0, `section Enquêtes affichée : indicateur de chargement visible, données complètes des enquêtes demandées à ce moment`);
+    for (let k = 0; k < 300 && await ev("$('hDhsSt').classList.contains('busy')"); k++) await sleep(200);
+    note(!(await ev("$('hDhsSt').classList.contains('busy')")), `indicateur retiré à la fin du chargement (« ${(await ev("$('hDhsSt').textContent")).slice(0, 70)}… »)`);
+    // (sur l'essai, les sections au-dessus des enquêtes sont courtes, faute de données : la section « Charge estimée » peut se charger au défilement, ce qui est voulu)
+    const o1 = apiN(OA); await ev("goTab('vAfrique')"); for (let k = 0; k < 40 && apiN(OA) === o1; k++) await sleep(200);
+    note(o0 === 0 && apiN(OA) > o1, `trois autres séries de l'OMS : aucune demande avant le défilement, demandées à l'ouverture de l'onglet Afrique (${apiN(OA) - o1} demande(s))`);
+    await ev("goTab('vAccueil'); window.scrollTo(0, 0)");
     // Téléchargement en arrière-plan par le service hors ligne, après l'affichage
     let nc = 0; for (let k = 0; k < 120 && nc < 4; k++) { await sleep(500); nc = await cached(); }
     const L1 = libsServed(); note(nc === 4, `téléchargement en arrière-plan : ${nc} bibliothèque(s) sur 4 dans la copie locale`);
@@ -84,7 +104,7 @@ const ko_ = n => (n / 1024).toFixed(0) + ' Ko';
     await exports('en ligne', ORIG + '/');
     // A2. Fichier altéré : refusé avant exécution (empreinte SHA-256)
     // Le cache HTTP du navigateur (copie gardée un an) servirait sinon la copie saine sans redemander le serveur : il est vidé avant ce contrôle
-    libMode = 'altéré'; await send('Network.clearBrowserCache', {}); await ev("(async () => { delete _loaded.jszip; delete window.JSZip; const c = await caches.open('palualerte-v3'); await c.delete(window.LIB_NET.jszip.p); })()");
+    libMode = 'altéré'; await send('Network.clearBrowserCache', {}); await ev("(async () => { delete _loaded.jszip; delete window.JSZip; const c = await caches.open('palualerte-v4'); await c.delete(window.LIB_NET.jszip.p); })()");
     const alt = await ev("loadLib('jszip').then(() => 'exécutée', e => e.message)"); note(/SHA-256/.test(alt) && !(await ev("'JSZip' in window")), `fichier altéré refusé, non exécuté (« ${alt.slice(0, 80)}… »)`);
     // Serveur qui renvoie toujours un fichier abîmé : un seul nouvel essai (2 demandes en tout), pas de boucle, aucune demande ensuite
     const nJ = () => served.filter(s => s.u.startsWith('/lib/jszip')).length, j0 = nJ() ; await send('Network.clearBrowserCache', {});
@@ -103,9 +123,16 @@ const ko_ = n => (n / 1024).toFixed(0) + ' Ko';
     note(okOff && fromSW[0] === true, 'hors ligne (serveur arrêté, réseau coupé) : page rechargée depuis la copie locale');
     note(await ev(`(() => { const cv = document.createElement('canvas'); cv.width = 300; cv.height = 150; document.body.appendChild(cv); const ch = new Chart(cv, { type: 'bar', data: { labels: ['A', 'B'], datasets: [{ data: [3, 5] }] }, options: { animation: false, responsive: false } });
       const px = cv.getContext('2d').getImageData(0, 0, 300, 150).data.some((v, i) => i % 4 === 3 && v > 0); ch.destroy(); cv.remove(); return px; })()`), 'hors ligne : Chart.js dessine un graphique');
+    let offC = ''; for (let k = 0; k < 60; k++) { offC = await ev("$('hCards').textContent"); if ((offC.match(/indisponible hors ligne/g) || []).length >= 2) break; await sleep(200); }
+    note((offC.match(/indisponible hors ligne/g) || []).length >= 2, `hors ligne, cartes du haut jamais chargées en ligne : « indisponible hors ligne » (${(offC.match(/indisponible hors ligne/g) || []).length} carte(s))`);
+    // E1c : section jamais chargée en ligne (le serveur local répond 503 aux /api/), hors ligne : message clair, plus d'indicateur
+    await ev("$('hDhs').scrollIntoView()"); let offMsg = ''; for (let k = 0; k < 100; k++) { await sleep(200); offMsg = await ev("$('hDhsSt').classList.contains('busy') ? '' : $('hDhsSt').textContent"); if (/hors ligne/.test(offMsg)) break; }
+    note(/indisponibles hors ligne/.test(offMsg), `hors ligne, données en direct jamais consultées : message clair (« ${offMsg.slice(0, 110)}… »)`);
+    await ev("goTab('vAfrique')"); let offA = ''; for (let k = 0; k < 100; k++) { await sleep(200); offA = await ev("$('aStatus').textContent"); if (/hors ligne/.test(offA)) break; }
+    note(/indisponibles hors ligne/.test(offA), `hors ligne, onglet Afrique : message clair (« ${offA.slice(0, 80)}… »)`); await ev("goTab('vAccueil')");
     await exports('hors ligne', ORIG + '/'); note(served.length === s1, 'hors ligne : aucune requête n\'a atteint le serveur');
     // Bibliothèque jamais téléchargée sur l'appareil, hors ligne : message clair
-    await send('Network.clearBrowserCache', {}); const miss = await ev(`(async () => { delete _loaded.pptx; delete window.PptxGenJS; const c = await caches.open('palualerte-v3'); await c.delete(window.LIB_NET.pptx.p); try { await exportPptx('slides'); return 'réussi'; } catch (e) { return e.message; } })()`);
+    await send('Network.clearBrowserCache', {}); const miss = await ev(`(async () => { delete _loaded.pptx; delete window.PptxGenJS; const c = await caches.open('palualerte-v4'); await c.delete(window.LIB_NET.pptx.p); try { await exportPptx('slides'); return 'réussi'; } catch (e) { return e.message; } })()`);
     note(/pas encore téléchargée/.test(miss), `hors ligne, bibliothèque absente : message clair (« ${miss.slice(0, 90)}… »)`);
     // B. Fichier unique, ouvert sans serveur (clé USB)
     reqs.length = 0; await send('Page.navigate', { url: SINGLE }); note(await ready(), 'fichier unique : page ouverte sans serveur'); await sleep(2000);

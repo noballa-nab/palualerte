@@ -14,11 +14,14 @@ function schemaCheck(kind, d, params) { let bad = null;
 async function getLive(kind, params, asText) {
   if (API === null) throw new Error(LANG === 'fr' ? 'Page ouverte hors ligne : les données réelles nécessitent la version publiée.' : 'Page opened offline: real data need the published version.');
   const url = `${API}/api/${kind}?` + new URLSearchParams(params).toString(), ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 60000);
-  try { const r = await fetch(url, { signal: ctl.signal }); clearTimeout(tm);
+  try { let r; try { r = await fetch(url, { signal: ctl.signal }); } catch (e) { if (e.name !== 'AbortError') throw liveOff(); throw e; } clearTimeout(tm);
+    if (r.headers.get('x-hors-ligne') === '1') throw liveOff();
     if (!r.ok) { let m = r.status; try { m = (await r.json()).erreur || m; } catch (e) { } throw new Error(String(m)); }
     const out = asText ? await r.text() : await r.json(); schemaCheck(kind, out, params); const sk = ['powerm', 'powerc'].includes(kind) ? 'power' : kind; SRC[sk] = { ok: true, stale: r.headers.get('x-copie-serveur') === '1', date: r.headers.get('x-recupere-le') || new Date().toISOString(), url: r.headers.get('x-source') || url }; renderSrcStatus(); return out;
   } catch (e) { clearTimeout(tm); if (kind === 'powerm' || kind === 'powerc') throw e; SRC[kind] = { ok: false, err: e.name === 'AbortError' ? 'délai dépassé' : e.message }; renderSrcStatus(); throw e; }
 }
+// Hors ligne, donnée jamais consultée en ligne sur cet appareil (le service hors ligne garde une copie de celles déjà vues) : message clair (étape E1c)
+function liveOff() { return new Error(LANG === 'fr' ? 'Données en direct indisponibles hors ligne : elles n\'ont pas encore été consultées en ligne sur cet appareil. Reconnectez-vous puis rechargez la page ; en attendant, l\'analyse de vos propres fichiers et les exports fonctionnent.' : 'Live data unavailable offline: they have not been viewed online on this device yet. Reconnect and reload the page; meanwhile, analysing your own files and exports still work.'); }
 function renderSrcStatus() { const el = $('srcStatus'); if (!el) return;
   el.innerHTML = Object.keys(SRC_LABEL).map(k => { const s = SRC[k]; const st = !s ? (LANG === 'fr' ? 'en attente' : 'pending') : s.stale ? (LANG === 'fr' ? 'source injoignable, copie de secours du ' : 'source unreachable, backup copy of ') + new Date(s.date).toLocaleDateString(LANG === 'fr' ? 'fr-FR' : 'en-GB') : s.ok ? (LANG === 'fr' ? 'connectée, données du ' : 'connected, data as of ') + new Date(s.date).toLocaleDateString(LANG === 'fr' ? 'fr-FR' : 'en-GB') : (LANG === 'fr' ? 'indisponible : ' : 'unavailable: ') + s.err;
     return `<div><i class="dot ${!s ? '' : s.stale ? 'old' : s.ok ? 'ok' : 'ko'}"></i>${(LANG === 'fr' ? SRC_LABEL : SRC_LABEL_EN)[k]} : ${st}</div>`; }).join(''); }
@@ -38,7 +41,10 @@ async function powerMonthly(lat, lon, y0 = 2001) {
 }
 /* --- Our World in Data (données OMS) --- */
 const OWID = { inc: 'incidence-of-malaria', cases: 'estimated-number-of-malaria-cases', deaths: 'number-of-deaths-from-malaria-who', mort: 'death-rate-from-malaria' };
-async function owid(slug) { const txt = await getLive('owid', { slug }, true), { head, rows } = readTable(txt);
+// Texte de chaque série gardé pour la session : la carte du haut (incidence) et la section « Charge estimée » ne la demandent qu'une fois
+const OWID_TXT = {};
+async function owid(slug) { if (!OWID_TXT[slug]) OWID_TXT[slug] = getLive('owid', { slug }, true).catch(e => { delete OWID_TXT[slug]; throw e; });
+  const txt = await OWID_TXT[slug], { head, rows } = readTable(txt);
   const ci = head.indexOf('code'), yi = head.indexOf('year'), cand = head.map((h, j) => j).filter(j => j !== ci && j !== yi && j !== head.indexOf('entity') && !/region|continent/.test(head[j]));
   const vj = cand.find(j => !/low|high|upper|lower/.test(head[j])), lj = cand.find(j => /low|lower/.test(head[j])), hj = cand.find(j => /high|upper/.test(head[j]));
   return rows.filter(r => r[ci] && /^[A-Z]{3}$/.test(r[ci])).map(r => ({ iso3: r[ci], y: +r[yi], v: numv(r[vj]), lo: lj !== undefined ? numv(r[lj]) : NaN, hi: hj !== undefined ? numv(r[hj]) : NaN })).filter(o => Number.isFinite(o.v)); }
@@ -51,7 +57,7 @@ function owidToAfrica(o) { const map = {}; const put = (arr, k) => (arr || []).f
   put(o.cases, 'cas_estimes'); put(o.deaths, 'deces_estimes'); put(o.inc, 'incidence_1000'); put(o.mort, 'mortalite_100000');
   return Object.values(map).filter(r => Object.values(AFR).some(v => v[0] === r.iso3) || AFR_EXTRA[r.iso3]); }
 async function loadAfricaReal(silent) { const st = $('aStatus');
-  try { if (!silent) { st.className = 'status'; st.textContent = LANG === 'fr' ? 'Chargement des estimations de l\'OMS…' : 'Loading WHO estimates…'; }
+  try { if (!silent) { st.className = 'status busy'; st.textContent = LANG === 'fr' ? 'Chargement des estimations de l\'OMS…' : 'Loading WHO estimates…'; }
     const recs = owidToAfrica(await loadOwidAll()), years = [...new Set(recs.map(o => o.y))].sort(), avail = IND_A.filter(([k]) => recs.some(o => Number.isFinite(o[k])));
     AF = { recs, years, avail, real: true }; $('aBanner').hidden = true; $('aCsv').value = ''; delete $('aCsv').dataset.demo;
     st.className = 'status'; st.textContent = (LANG === 'fr' ? `Données réelles de l'OMS : ${new Set(recs.map(o => o.iso3)).size} pays, ${years[0]} à ${years[years.length - 1]}.` : `Real WHO data: ${new Set(recs.map(o => o.iso3)).size} countries, ${years[0]} to ${years[years.length - 1]}.`);

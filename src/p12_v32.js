@@ -36,13 +36,16 @@ async function runDiagnostic() { const out = $('diagOut'), fr = LANG === 'fr', l
 
 // ---- Synthèse « en un coup d'œil » pour la préfecture suivie ----
 function updateCards() { const el = $('hCards'); if (!el) return; const fr = LANG === 'fr', C = REAL.cardClim, G = REAL.cardGin, E = REAL.cardDhs;
-  const card = (k, v, s, cls) => `<div class="card${cls ? ' ' + cls : ''}"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s}</div></div>`, wait = fr ? 'chargement…' : 'loading…';
+  const card = (k, v, s, cls) => `<div class="card${cls ? ' ' + cls : ''}"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s}</div></div>`, wait0 = fr ? 'chargement…' : 'loading…';
+  // Étape E1c : indicateur animé pendant le chargement ; en cas d'échec, message court (hors ligne : donnée pas encore consultée en ligne sur l'appareil)
+  const err = REAL.cardErr || {}, wait1 = k => err[k] ? `<span class="status err">${/hors ligne|offline/i.test(err[k]) ? (fr ? 'indisponible hors ligne (pas encore consulté en ligne)' : 'unavailable offline (not viewed online yet)') : (fr ? 'indisponible pour le moment' : 'unavailable for now')}</span>`
+    : `<span class="status busy">${wait0}</span>`, wait = wait1('clim');
   el.innerHTML = `<h2>${fr ? 'En un coup d\'œil : ' : 'At a glance: '}${C ? C.pref : placeName(REAL.focus || 'Labe')}</h2><div class="cards">
    ${card(fr ? 'Pluie des 12 derniers mois' : 'Rainfall, last 12 months', C ? (C.anom >= 0 ? '+' : '') + fmt(C.anom, 0) + ' %' : '…', C ? (fr ? `${fmt(C.rain)} mm, par rapport à la normale 1991–2020` : `${fmt(C.rain)} mm versus 1991–2020 normal`) : wait)}
    ${card('SPI-12', C && Number.isFinite(C.spi) ? fmt(C.spi, 2) : '…', C ? spiCat(C.spi) + (C.spiMois ? ' (' + C.spiMois + ')' : '') : wait)}
    ${card(fr ? 'Température, 3 derniers mois' : 'Temperature, last 3 months', C && Number.isFinite(C.tAnom) ? (C.tAnom >= 0 ? '+' : '') + fmt(C.tAnom, 1) + ' °C' : '…', C ? (fr ? `moyenne ${fmt(C.t3, 1)} °C, écart à la normale` : `mean ${fmt(C.t3, 1)} °C, departure from normal`) : wait)}
-   ${card(fr ? 'Paludisme, enquête la plus récente' : 'Malaria, latest survey', E ? fmt(E.v, 1) + ' %' : '…', E ? `${E.lab} · ${E.reg} · ${E.sv}` : (REAL.dhsErr ? (fr ? 'EDS indisponible' : 'DHS unavailable') : wait))}
-   ${card((fr ? 'Incidence estimée (OMS), ' : 'Estimated incidence (WHO), ') + iso3Name(CUR), G ? fmt(G.inc, 0) + ' ‰' : '…', G ? (fr ? `${G.y} ; ${G.apc >= 0 ? '+' : ''}${fmt(G.apc, 1)} % par an sur 10 ans` : `${G.y}; ${fmt(G.apc, 1)}% per year over 10 years`) : wait)}
+   ${card(fr ? 'Paludisme, enquête la plus récente' : 'Malaria, latest survey', E ? fmt(E.v, 1) + ' %' : '…', E ? `${E.lab} · ${E.reg} · ${E.sv}` : (REAL.dhsErr && !err.dhs ? (fr ? 'EDS indisponible' : 'DHS unavailable') : wait1('dhs')))}
+   ${card((fr ? 'Incidence estimée (OMS), ' : 'Estimated incidence (WHO), ') + iso3Name(CUR), G ? fmt(G.inc, 0) + ' ‰' : '…', G ? (fr ? `${G.y} ; ${G.apc >= 0 ? '+' : ''}${fmt(G.apc, 1)} % par an sur 10 ans` : `${G.y}; ${fmt(G.apc, 1)}% per year over 10 years`) : wait1('gin'))}
    ${card(fr ? 'Alerte du district' : 'District alert', D ? { Normal: t('lvNormal'), Vigilance: t('lvVigilance'), Alerte: t('lvAlerte'), Epidemie: t('lvEpidemie') }[D.level] : '–', D ? D.name : (fr ? 'importez vos données DHIS2 dans l\'onglet District' : 'import your DHIS2 data in the District tab'), D ? 'lvcard ' + D.level : '')}
   </div><p class="cap">${fr ? 'Climat : NASA POWER, mailles pondérées par la surface. Enquête : The DHS Program (région de la zone choisie). Incidence : estimations de l\'OMS. Le niveau d\'alerte n\'apparaît que lorsque des données de cas du district ont été analysées.' : 'Climate: NASA POWER, area-weighted cells. Survey: The DHS Program (prefecture\'s region). Incidence: WHO estimates. The alert level only appears once district case data have been analysed.'}</p>`; }
 

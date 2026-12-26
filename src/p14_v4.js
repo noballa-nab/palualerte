@@ -49,6 +49,8 @@ function setupV4() {
   $('spRun').onclick = () => renderSante();
   document.querySelector('#tabs button[data-v="vSante"]').addEventListener('click', () => { if (!SP || SP.iso !== CUR) { if (API !== null) renderSante(); else $('spSt').textContent = L('Disponible dans la version publiée.', 'Available in the published version.'); } });
   document.querySelector('#tabs button[data-v="vDonnees"]').addEventListener('click', () => dsList());
+  // Estimations de l'OMS pour l'onglet Afrique : demandées à sa première ouverture (étape E1c), sauf si des données y ont déjà été chargées
+  document.querySelector('#tabs button[data-v="vAfrique"]').addEventListener('click', () => { if (!AF && API !== null) loadAfricaReal(false); });
   $('dsFile').addEventListener('change', async e => { const f = e.target.files[0]; if (!f) return; try { const tx = /\.xlsx?$/i.test(f.name) ? await readAnyFile(f) : await f.text(); DSFILE = tx; $('dsFileSt').textContent = `${f.name} : ${tx.split(/\r?\n/).filter(Boolean).length - 1} ${L('lignes', 'rows')}`; if (!$('dsName').value) $('dsName').value = norm(f.name.replace(/\.\w+$/, '')).replace(/[^a-z0-9]+/g, '_').slice(0, 40); if (!$('dsTitleIn').value) $('dsTitleIn').value = f.name.replace(/\.\w+$/, ''); } catch (er) { $('dsFileSt').textContent = er.message; } e.target.value = ''; });
   $('dsPut').onclick = dsPut; $('dsKey').addEventListener('input', () => document.querySelectorAll('.dsdel').forEach(b => b.hidden = !$('dsKey').value));
   return fillSel; }

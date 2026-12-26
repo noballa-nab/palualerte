@@ -104,7 +104,7 @@ async function dataSpace(request, url, env) {
 
 // Mode hors ligne : réseau d'abord pour la page et les données publiques en lecture (copie locale si le réseau manque) ;
 // bibliothèques différées (/lib/) : copie locale d'abord, téléchargées en arrière-plan dès l'installation, puis à chaque ouverture s'il en manque
-const SW_JS = `const C = 'palualerte-v3', LIBS = ${JSON.stringify(Object.keys(LIBFILES))};
+const SW_JS = `const C = 'palualerte-v4', LIBS = ${JSON.stringify(Object.keys(LIBFILES))};
 const precache = () => caches.open(C).then(c => Promise.all(LIBS.map(p => c.match(p).then(m => m || fetch(p).then(r => { if (r.ok) return c.put(p, r); }).catch(() => { })))));
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(precache()); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n !== C).map(n => caches.delete(n)))).then(() => self.clients.claim())));
@@ -113,7 +113,8 @@ self.addEventListener('fetch', e => { const r = e.request; if (r.method !== 'GET
   if (u.origin === location.origin && LIBS.includes(u.pathname)) { e.respondWith(caches.match(u.pathname).then(m => m || fetch(r).then(res => { if (res.ok) { const cp = res.clone(); caches.open(C).then(c => c.put(u.pathname, cp)); } return res; }))); return; }
   const ok = r.mode === 'navigate' || (u.origin === location.origin && u.pathname.startsWith('/api/'));
   if (!ok) return;
-  e.respondWith(fetch(r).then(res => { if (res.ok) { const cp = res.clone(); caches.open(C).then(c => c.put(r, cp)); } return res; }).catch(() => caches.match(r).then(m => m || caches.match('/'))));
+  e.respondWith(fetch(r).then(res => { if (res.ok) { const cp = res.clone(); caches.open(C).then(c => c.put(r, cp)); } return res; }).catch(() => caches.match(r).then(m => m || (r.mode === 'navigate' ? caches.match('/')
+    : new Response('{"erreur":"hors ligne"}', { status: 503, headers: { 'content-type': 'application/json; charset=utf-8', 'x-hors-ligne': '1' } })))));
 });`;
 export default {
   async fetch(request, env, ctx) {

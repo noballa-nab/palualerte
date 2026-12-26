@@ -77,17 +77,42 @@ async function initDashboard() {
   const out = $('homeOut'), fr = LANG === 'fr', N = iso3Name(CUR); renderSrcStatus(); REAL.focus = REAL.focus || (CUR === 'GIN' ? 'Labe' : 'C:' + CUR);
   if (CUR !== 'GIN' && !REAL.focus.startsWith('C:' + CUR) && !REAL.focus.startsWith('R:' + CUR)) REAL.focus = 'C:' + CUR; if (CUR === 'GIN' && (REAL.focus.startsWith('C:') && REAL.focus !== 'C:GIN' || REAL.focus.startsWith('R:'))) REAL.focus = 'Labe';
   out.innerHTML = `${quickTasks()}<section id="hCards"></section><section id="hNote"><div id="hNoteOut"></div></section>
-   <section id="hGin"><h2>${N} : ${fr ? 'charge estimée du paludisme' : 'estimated malaria burden'} ${ficheBtn('inc_est', N)}</h2><p class="status" id="hGinSt">${fr ? 'Chargement…' : 'Loading…'}</p><div id="hGinOut"></div></section>
+   <section id="hGin"><h2>${N} : ${fr ? 'charge estimée du paludisme' : 'estimated malaria burden'} ${ficheBtn('inc_est', N)}</h2><p class="status" id="hGinSt">${fr ? 'En attente : chargé quand cette section s\'affiche.' : 'Waiting: loaded when this section is shown.'}</p><div id="hGinOut"></div></section>
    ${CUR === 'GIN' ? `<section id="hRout"><h2>${fr ? 'Surveillance de routine 2024 : paludisme par district sanitaire' : 'Routine surveillance 2024: malaria by health district'}</h2><div id="hRoutOut"></div></section>` : ''}
    <section id="hClim"><h2>${fr ? 'Climat mesuré par satellite' : 'Satellite-derived climate'} ${ficheBtn('rain12', '', fr ? 'Pluie' : 'Rainfall')} ${ficheBtn('spi12', '', 'SPI-12')} ${ficheBtn('suit', '', fr ? 'Mois favorables' : 'Suitable months')}</h2><div class="row noprint"><label>${fr ? 'Zone' : 'Area'} <select id="hPref"></select></label><span class="status" id="hClimSt"></span></div><div id="hClimOut"></div></section>
-   <section id="hDhs"><h2>${fr ? 'Enquêtes (EDS, EIPAG) : paludisme et anémie' : 'Surveys (DHS, MIS): malaria and anaemia'}</h2><p class="status" id="hDhsSt">${fr ? 'Chargement…' : 'Loading…'}</p><div id="hDhsOut"></div></section>`;
+   <section id="hDhs"><h2>${fr ? 'Enquêtes (EDS, EIPAG) : paludisme et anémie' : 'Surveys (DHS, MIS): malaria and anaemia'}</h2><p class="status" id="hDhsSt">${fr ? 'En attente : chargé quand cette section s\'affiche.' : 'Waiting: loaded when this section is shown.'}</p><div id="hDhsOut"></div></section>`;
   const fillZones = async () => { let opts = `<option value="C:${CUR}">${fr ? 'Ensemble du pays' : 'Whole country'} (${N})</option>`;
     if (CUR === 'GIN') opts += `<optgroup label="${fr ? 'Préfectures' : 'Prefectures'}">` + PREF_C().map(p => `<option value="${p.n}">${PNAME(p.n)}</option>`).join('') + '</optgroup>';
     else { try { const R = await loadRegions(CUR); opts += `<optgroup label="${fr ? 'Régions' : 'Regions'}">` + R.map(f => f.n).sort().map(n => `<option value="R:${CUR}:${n}">${n}</option>`).join('') + '</optgroup>'; } catch (e) { } }
     $('hPref').innerHTML = opts; $('hPref').value = REAL.focus; };
-  await fillZones(); $('hPref').onchange = () => { REAL.focus = $('hPref').value; dashClimate(REAL.focus).then(() => cardDhs()); };
-  updateCards(); if (CUR === 'GIN') { try { dashRoutine(); } catch (e) { const b = $('hRoutOut'); if (b) b.textContent = e.message; } } await dashClimate(REAL.focus); await dashBurden(CUR); await dashDHS(CUR); loadAfricaReal(true);
+  await fillZones(); $('hPref').onchange = () => { REAL.focus = $('hPref').value; REAL.lazy.hClim = 1; dashBusy('hClim', dashClimate(REAL.focus).then(() => cardDhs())); };
+  updateCards(); if (CUR === 'GIN') { try { dashRoutine(); } catch (e) { const b = $('hRoutOut'); if (b) b.textContent = e.message; } } dashLazy();
 }
+// Données en direct de l'Accueil (étape E1c). Les cartes du haut, visibles tout de suite, sont remplies dès l'ouverture par des demandes légères :
+// climat de la zone (la section Climat, qui le calcule, est donc chargée aussi), incidence estimée par l'OMS seule (1 série sur 4) et les deux
+// indicateurs de prévalence des enquêtes (au lieu de la liste complète). Les sections « Charge estimée » et « Enquêtes » demandent leurs données
+// complètes quand elles s'affichent à l'écran ; les estimations de l'onglet Afrique attendent son ouverture. Indicateur animé pendant le chargement.
+const DASH_JOBS = { hClim: () => dashClimate(REAL.focus).then(() => { if (!REAL.cardClim) REAL.cardErr.clim = ($('hClimSt') || {}).textContent || '?'; cardDhs(); }), hGin: () => dashBurden(CUR), hDhs: () => dashDHS(CUR) };
+REAL.cardErr = {};
+async function cardsLoad() { const iso = CUR, fr = LANG === 'fr'; REAL.cardErr = {}; updateCards();
+  const gin = (async () => { if (REAL.cardGin && REAL.cardGin.iso === iso) return;
+    const inc = (await owid(OWID.inc)).filter(r => r.iso3 === iso).sort((a, b) => a.y - b.y); if (!inc.length) throw new Error(fr ? 'pas d\'estimation de l\'OMS pour ce pays' : 'no WHO estimate for this country');
+    const l = inc[inc.length - 1], i10 = inc.filter(r => r.y > l.y - 10), A10 = apc(i10.map(r => r.y), i10.map(r => r.v));
+    if (CUR === iso && !(REAL.cardGin && REAL.cardGin.iso === iso)) REAL.cardGin = { inc: l.v, y: l.y, apc: A10 ? A10.apc : NaN, iso }; })().catch(e => { REAL.cardErr.gin = e.message; });
+  const dhs = (async () => { REAL.dhsCard = REAL.dhsCard || {};
+    if (!(REAL.dhsC || {})[iso] && !REAL.dhsCard[iso]) { const code = await dhsCode(iso), rows = [];
+      for (const br of ['national', 'subnational']) { const r = await getLive('dhs', { ep: 'data', countryIds: code, indicatorIds: PREV_IDS.join(','), breakdown: br, perpage: '5000' }); (r.Data || []).forEach(d => { d._br = br; rows.push(d); }); }
+      REAL.dhsCard[iso] = { rows }; }
+    if (CUR === iso) cardDhs(); })().catch(e => { REAL.cardErr.dhs = e.message; });
+  await Promise.all([gin, dhs]); updateCards(); }
+REAL.lazy = {};
+function dashBusy(id, p) { const st = $(id) && $(id).querySelector('.status'); if (st) st.classList.add('busy');
+  return Promise.resolve(p).catch(() => { }).finally(() => { if (st) st.classList.remove('busy'); updateCards(); }); }
+function dashRun(id) { if (REAL.lazy[id] || !$(id)) return; REAL.lazy[id] = 1; updateCards(); dashBusy(id, DASH_JOBS[id]()); }
+function dashLazy() { if (REAL.lazyObs) REAL.lazyObs.disconnect(); REAL.lazy = {}; cardsLoad(); dashRun('hClim');
+  if (!('IntersectionObserver' in window)) { Object.keys(DASH_JOBS).forEach(dashRun); return; }
+  const obs = REAL.lazyObs = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { obs.unobserve(e.target); dashRun(e.target.id); } }), { rootMargin: '200px 0px' });
+  Object.keys(DASH_JOBS).forEach(id => { if ($(id)) obs.observe($(id)); }); }
 async function dashBurden(iso) { const st = $('hGinSt'), fr = LANG === 'fr', N = iso3Name(iso);
   try { const o = await loadOwidAll(), g = k => (o[k] || []).filter(r => r.iso3 === iso).sort((a, b) => a.y - b.y);
     const cs = g('cases'), ds = g('deaths'), inc = g('inc'), mo = g('mort'); if (!cs.length && !inc.length) throw new Error(fr ? 'pas d\'estimation de l\'OMS pour ce pays (paludisme absent ou éliminé)' : 'no WHO estimate for this country');
@@ -138,7 +163,7 @@ async function dashDHS(iso) { const st = $('hDhsSt'), out = $('hDhsOut'), fr = L
     $('hDhsInd').onchange = draw; draw(); cardDhs();
   } catch (e) { REAL.dhsErr = true; REAL.dhsTxt = null; updateCards(); st.className = 'status err'; st.textContent = (fr ? 'Enquêtes indisponibles : ' : 'Surveys unavailable: ') + e.message; }
 }
-function cardDhs() { const D = (REAL.dhsC || {})[CUR]; if (!D) return; const { rows } = D, fr = LANG === 'fr';
+function cardDhs() { const D = (REAL.dhsC || {})[CUR] || (REAL.dhsCard || {})[CUR]; if (!D) return; const { rows } = D, fr = LANG === 'fr';
   let regPred = null, regName = iso3Name(CUR);
   if (CUR === 'GIN' && REAL.focus && !REAL.focus.startsWith('C:')) { const reg = regOfPref(REAL.focus); regPred = r => regOfLabel(r.CharacteristicLabel) === reg; regName = REG_LAB[reg]; }
   else if (REAL.focus && REAL.focus.startsWith('R:') && REGIONS[CUR]) { const n = REAL.focus.split(':').slice(2).join(':'); regPred = r => { const f = regMatch(r.CharacteristicLabel, REGIONS[CUR]); return f && f.n === n; }; regName = n; }
@@ -146,7 +171,8 @@ function cardDhs() { const D = (REAL.dhsC || {})[CUR]; if (!D) return; const { r
   for (const id of PREV_IDS) { const R = regPred ? dhsVal(rows, id, 'subnational', regPred) : dhsVal(rows, id, 'national');
     if (R.length) { const r = R.reduce((a, b) => +b.SurveyYear > +a.SurveyYear ? b : a); REAL.cardDhs = { v: +r.Value, sv: r.SurveyYearLabel || r.SurveyYear, reg: regName, lab: id.endsWith('RDT') ? (fr ? 'enfants 6–59 mois positifs au TDR' : 'children 6–59 months RDT-positive') : (fr ? 'enfants 6–59 mois positifs à la microscopie' : 'children 6–59 months microscopy-positive') }; break; } }
   updateCards(); }
-function dashReport() { const fr = LANG === 'fr', sec = [], N = iso3Name(CUR);
+function dashReport() { const fr = LANG === 'fr', sec = [], N = iso3Name(CUR), todo = Object.keys(DASH_JOBS).filter(id => !REAL.lazy[id]);
+  if (todo.length) sec.push({ title: fr ? 'Sections non encore chargées' : 'Sections not loaded yet', blocks: [{ p: fr ? 'Les données en direct de l\'Accueil se chargent quand chaque section s\'affiche à l\'écran : faites défiler l\'Accueil jusqu\'en bas, attendez la fin des chargements, puis relancez l\'export pour obtenir toutes les sections.' : 'Live data on the Home tab load when each section is shown on screen: scroll the Home tab to the bottom, wait for loading to finish, then export again to get every section.' }] });
   if (REAL.ginTxt) sec.push({ title: (fr ? 'Charge estimée du paludisme : ' : 'Estimated malaria burden: ') + N, blocks: [{ ul: REAL.ginTxt }, { fig: { id: 'hCases', caption: FIG.hCases.caption } }, { fig: { id: 'hInc', caption: FIG.hInc.caption } }] });
   if (REAL.climTxt) sec.push({ title: (fr ? 'Climat : ' : 'Climate: ') + REAL.climPref + ' (NASA POWER)', blocks: [{ ul: REAL.climTxt }].concat(['hRain', 'hTemp', 'hAnom', 'hSpi', 'hFav', 'hHeat'].filter(i => FIG[i]).map(i => ({ fig: { id: i, caption: FIG[i].caption } }))) });
   if (REAL.dhsTxt) sec.push({ title: (fr ? 'Enquêtes : ' : 'Surveys: ') + REAL.dhsLab, blocks: [{ ul: REAL.dhsTxt }].concat(['hDhsMapSvg', 'hDhsBar'].filter(i => FIG[i]).map(i => ({ fig: { id: i, caption: FIG[i].caption } }))) });

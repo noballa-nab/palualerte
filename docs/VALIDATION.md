@@ -29,7 +29,7 @@ Chaque calcul statistique est comparé à sa référence dans R (`tests/`). Crit
 
 ## Récapitulatif des comparaisons (pour l'article de validation)
 
-État au 25 décembre 2026 (branche v4.4, étape D terminée, étapes E1 et E1b : bibliothèques intégrées, version découpée et mode hors ligne). À mettre à jour à chaque étape ; chaque nombre est relevé dans la sortie du contrôle indiqué.
+État au 25 décembre 2026 (branche v4.4, étape D terminée, étapes E1 à E1c : bibliothèques intégrées, version découpée, données en direct à la demande et mode hors ligne). À mettre à jour à chaque étape ; chaque nombre est relevé dans la sortie du contrôle indiqué.
 
 | Référence | Contrôle | Ce qui est comparé | Rapports ou cas | Contrôles | Valeurs comparées |
 |---|---|---|---|---|---|
@@ -39,7 +39,7 @@ Chaque calcul statistique est comparé à sa référence dans R (`tests/`). Crit
 | Stata 16 | `verifier_spss_stata.py` | valeurs brutes de PaluAlerte, contre les lignes « » … = valeur » du do-file | 23 rapports | 69 (exécution, variables calculées et valeurs) | 4 715 valeurs |
 | SPSS 26 | `verifier_spss_stata.py` | valeurs brutes de PaluAlerte, recherchées parmi les nombres des tableaux SPSS du point | 23 rapports | 69 (exécution, avertissements et valeurs) | 2 909 valeurs |
 | Word | `essai_docx.js` puis `verifier_docx.py` | structure et contenu des documents Word exportés (pas de comparaison à un logiciel statistique) | — | 610 | — |
-| Hors ligne et bibliothèques | `essai_hors_ligne.js` | version découpée : bibliothèques hors de la page, téléchargement en arrière-plan, export lancé avant sa fin, empreinte SHA-256 (copie altérée refusée, un seul nouvel essai, puis reprise), exports ZIP, PowerPoint, Word et lecture Excel en ligne et hors ligne (serveur arrêté, réseau coupé), message hors ligne sans bibliothèque ; fichier unique ouvert sans serveur : aucune requête, mêmes exports | 2 formes de la page | 41 | — |
+| Hors ligne et bibliothèques | `essai_hors_ligne.js` | version découpée : bibliothèques hors de la page, téléchargement en arrière-plan, export lancé avant sa fin, empreinte SHA-256 (copie altérée refusée, un seul nouvel essai, puis reprise), exports ZIP, PowerPoint, Word et lecture Excel en ligne et hors ligne (serveur arrêté, réseau coupé), message hors ligne sans bibliothèque ; données en direct (écran de téléphone) : cartes du haut dès l'ouverture par des demandes légères, avec indicateur, sections plus bas quand elles s'affichent, onglet Afrique à son ouverture, message hors ligne pour une donnée jamais consultée ; fichier unique ouvert sans serveur : aucune requête, mêmes exports | 2 formes de la page | 51 | — |
 
 SPSS et Stata : les 23 rapports d'essai sont traduits, enquêtes pondérées comprises (étape D4c). Le contrôle compte en plus une ligne de synthèse (139 contrôles en tout).
 
