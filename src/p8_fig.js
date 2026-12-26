@@ -35,8 +35,65 @@ function loadLib(k) { if (_loaded[k]) return _loaded[k]; const emb = document.ge
   return _loaded[k]; }
 const whiteBg = { id: 'whiteBg', beforeDraw: c => { const x = c.ctx; x.save(); x.globalCompositeOperation = 'destination-over'; x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.restore(); } };
 // Figure dessinée sur un canevas (carte de chaleur, etc.) : draw(ctx, w, h)
+/* ---- Thème des figures des rapports académiques (étape E2) ----
+   Réglages de la barre « Format académique » : police des figures (celle du texte Word, ou sans empattement), couleur ou niveaux de gris,
+   position de la légende. Appliqué aux figures des rapports académiques, à l'écran, dans Word, le PDF, le ZIP des figures et le code R.
+   Niveaux de gris : chaque couleur distincte reçoit un gris, du foncé au clair dans l'ordre d'apparition (sens d'origine gardé) ; au-delà de
+   quatre aplats (barres, surfaces), les gris ne se distinguent plus : des hachures s'y ajoutent ; plusieurs courbes reçoivent des pointillés
+   différents et plusieurs séries de points des formes différentes. */
+const FIG_ACAD = new Set(); // identifiants des figures affichées dans un rapport académique
+const FIG_PAT = ['none', 'diag', 'cross', 'dots', 'horiz', 'back', 'vert', 'grid'];
+const FIG_DASH = [[], [7, 3], [2, 2.5], [9, 3, 2, 3], [14, 4], [4, 2, 1, 2], [1, 3], [10, 2, 2, 2, 2, 2]];
+const FIG_PSTYLE = ['circle', 'triangle', 'rect', 'rectRot', 'crossRot', 'star', 'rectRounded', 'cross'];
+function figTheme() { const A = typeof ACAD === 'object' ? ACAD : {}, P = DOCX_PRESETS[A.font] || DOCX_PRESETS.tnr12, fam = (A.figFont || 'word') === 'sans' ? 'Arial' : P.font;
+  return { font: fam, serif: fam === 'Times New Roman', family: fam === 'Times New Roman' ? '"Times New Roman", Times, serif' : `${fam}, Arial, Helvetica, sans-serif`,
+    gray: A.figCol === 'gris', legend: ['bottom', 'right', 'top'].includes(A.figLeg) ? A.figLeg : 'bottom' }; }
+// Toute écriture sur ce canevas prend la police du thème (textes de Chart.js et étiquettes dessinées à la main) : seule la famille change, pas la taille
+function figFontFix(ctx, family) { if (!ctx || ctx._figFam === family) return; const d = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, 'font'); ctx._figFam = family;
+  Object.defineProperty(ctx, 'font', { configurable: true, get() { return d.get.call(this); }, set(v) { d.set.call(this, String(v).replace(/^(.*?\d(?:\.\d+)?(?:px|pt|em|rem)(?:\/\S+)?\s+).*$/, '$1' + this._figFam)); } }); }
+let _figCtx;
+function figRGBA(c) { if (typeof c !== 'string') return null; _figCtx = _figCtx || document.createElement('canvas').getContext('2d');
+  _figCtx.fillStyle = '#010203'; _figCtx.fillStyle = c; const v = _figCtx.fillStyle; let m;
+  if (v === '#010203' && !/^#010203$/i.test(c.trim())) return null;
+  if ((m = v.match(/^#([0-9a-f]{6})$/i))) { const n = parseInt(m[1], 16); return [n >> 16, (n >> 8) & 255, n & 255, 1]; }
+  if ((m = v.match(/rgba?\(([^)]+)\)/))) { const p = m[1].split(',').map(Number); return [p[0], p[1], p[2], p.length > 3 ? p[3] : 1]; } return null; }
+const figLum = c => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+// Gris attribués à des couleurs distinctes (ordre d'apparition) : de 40 (foncé) à 210 (clair), dans le sens de la palette d'origine
+function figGrayPlan(cols) { const n = cols.length, rev = n > 1 && figLum(cols[0]) > figLum(cols[n - 1]);
+  return cols.map((c, i) => { const t = n === 1 ? 0 : i / (n - 1); return Math.round(40 + (rev ? 1 - t : t) * 170); }); }
+// Motif de hachures (carreau de 8 px, net à toute résolution) sur fond gris ; traits blancs sur gris foncé, noirs sur gris clair
+function figHatch(kind, g, a, px) { const s = Math.max(1, px || 1), N = Math.round(8 * s), c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d');
+  x.fillStyle = `rgba(${g},${g},${g},${a})`; x.fillRect(0, 0, N, N); x.strokeStyle = x.fillStyle = g < 125 ? '#ffffff' : '#000000'; x.lineWidth = 1.1 * s;
+  const L = (x0, y0, x1, y1) => { x.beginPath(); x.moveTo(x0 * s, y0 * s); x.lineTo(x1 * s, y1 * s); x.stroke(); };
+  if (kind === 'diag' || kind === 'cross') { L(-1, 9, 9, -1); L(-1, 1, 1, -1); L(7, 9, 9, 7); }
+  if (kind === 'back' || kind === 'cross') { L(-1, -1, 9, 9); L(7, -1, 9, 1); L(-1, 7, 1, 9); }
+  if (kind === 'horiz' || kind === 'grid') L(0, 4, 8, 4);
+  if (kind === 'vert' || kind === 'grid') L(4, 0, 4, 8);
+  if (kind === 'dots') { x.beginPath(); x.arc(4 * s, 4 * s, 1.5 * s, 0, 2 * Math.PI); x.fill(); }
+  const p = x.createPattern(c, 'repeat'); try { p.setTransform(new DOMMatrix().scale(1 / s)); } catch (e) { } p._fig = kind; p._gray = g; return p; }
+const FIG_CK = ['backgroundColor', 'borderColor', 'pointBackgroundColor', 'pointBorderColor', 'hoverBackgroundColor', 'hoverBorderColor'];
+function figGrayCfg(cfg, px) { const DS = (cfg.data && cfg.data.datasets) || [], keys = new Map(), fills = new Map();
+  const typ = d => d.type || cfg.type, isFill = d => ['bar', 'pie', 'doughnut', 'polarArea'].includes(typ(d)) || (!!d.fill && d.fill !== false);
+  const key = c => { const r = figRGBA(c); if (!r || r[3] === 0) return null; const l = figLum(r); return l > 242 || l < 15 ? null : r.slice(0, 3).join(','); };
+  const each = (v, f) => Array.isArray(v) ? v.forEach(f) : f(v);
+  DS.forEach(d => FIG_CK.forEach(k => each(d[k], c => { const q = key(c); if (!q) return; if (!keys.has(q)) keys.set(q, figRGBA(c)); if (k === 'backgroundColor' && isFill(d)) fills.set(q, 1); })));
+  const ks = [...keys.keys()], lv = figGrayPlan(ks.map(q => keys.get(q))), G = new Map(ks.map((q, i) => [q, lv[i]])), fk = [...fills.keys()];
+  const pat = new Map(fk.map((q, i) => [q, fk.length > 4 ? FIG_PAT[i % FIG_PAT.length] : 'none']));
+  const map = (c, k, d) => { const q = key(c); if (!q) return c; const a = figRGBA(c)[3], g = G.get(q);
+    return k === 'backgroundColor' && isFill(d) && pat.get(q) !== 'none' ? figHatch(pat.get(q), g, a, px) : `rgba(${g}, ${g}, ${g}, ${a})`; };
+  DS.forEach(d => FIG_CK.forEach(k => { if (d[k] === undefined || typeof d[k] === 'function') return; d[k] = Array.isArray(d[k]) ? d[k].map(c => map(c, k, d)) : map(d[k], k, d); }));
+  const lines = DS.filter(d => typ(d) === 'line' && d.showLine !== false); if (lines.length > 1) lines.forEach((d, i) => { if (!d.borderDash) d.borderDash = FIG_DASH[i % FIG_DASH.length]; });
+  const pts = DS.filter(d => ['scatter', 'line', 'bubble'].includes(typ(d)) && d.pointRadius !== 0); if (pts.length > 1) pts.forEach((d, i) => { if (!d.pointStyle) d.pointStyle = FIG_PSTYLE[i % FIG_PSTYLE.length]; });
+  cfg._figGray = { colours: ks.length, fills: fk.length, hatched: fk.length > 4 ? fk.length - 1 : 0, dashed: lines.length > 1 ? lines.length - 1 : 0 }; return cfg; }
+// Configuration Chart.js du thème : légende à la place choisie, police (greffon qui fixe la famille sur le canevas), niveaux de gris
+function figThemeCfg(cfg, T, px) { T = T || figTheme(); const o = cfg.options = cfg.options || {}, pl = o.plugins = o.plugins || {}, lg = pl.legend = pl.legend || {};
+  if (lg.display !== false) lg.position = T.legend;
+  cfg.plugins = (cfg.plugins || []).concat([{ id: 'figTheme', beforeInit: ch => figFontFix(ch.ctx, T.family) }]);
+  if (T.gray) figGrayCfg(cfg, px || window.devicePixelRatio || 1); cfg._figTheme = T; return cfg; }
+// Dessin sur canevas (carte de chaleur…) : même police, et niveaux de gris par le filtre du canevas
+function figThemeCtx(ctx, T) { figFontFix(ctx, T.family); if (T.gray) ctx.filter = 'grayscale(1)'; }
 function mkCanvasFig(id, draw, w, h, meta) { FIG[id] = Object.assign({ kind: 'canvas', draw, w, h }, meta || {}); const el = $(id); if (!el) return; const s = window.devicePixelRatio || 1;
-  el.width = w * s; el.height = h * s; el.style.width = '100%'; el.style.maxWidth = w + 'px'; const ctx = el.getContext('2d'); ctx.scale(s, s); draw(ctx, w, h); }
+  el.width = w * s; el.height = h * s; el.style.width = '100%'; el.style.maxWidth = w + 'px'; const ctx = el.getContext('2d'); ctx.scale(s, s); if (FIG_ACAD.has(id)) figThemeCtx(ctx, figTheme()); draw(ctx, w, h); }
 function regSvgFig(id, getSvg, meta) { FIG[id] = Object.assign({ kind: 'svg', getSvg }, meta || {}); }
 // Rendu PNG d'une figure du registre à la résolution demandée (300 dpi pour 16 cm de large par défaut)
 async function figPNG(id, dpi = 300, widthCm = 16) {
@@ -47,16 +104,18 @@ async function figPNG(id, dpi = 300, widthCm = 16) {
     const holder = document.createElement('div'); holder.style.cssText = `position:fixed;left:-20000px;top:0;width:${cssW}px;height:${cssH}px`; document.body.appendChild(holder);
     const cv = document.createElement('canvas'); cv.width = cssW; cv.height = cssH; holder.appendChild(cv);
     const cfg = deepClone(f.cfg); cfg.options = Object.assign({}, cfg.options, { responsive: false, maintainAspectRatio: false, animation: false, devicePixelRatio: scale });
+    if (FIG_ACAD.has(id)) figThemeCfg(cfg, figTheme(), scale);
     cfg.plugins = (cfg.plugins || []).concat([whiteBg]); const ch = new Chart(cv, cfg); ch.draw(); const url = cv.toDataURL('image/png'); ch.destroy(); holder.remove();
     return { url, w: cssW, h: cssH };
   }
   if (f.kind === 'canvas') { const k = cssW / f.w, cssH = Math.round(f.h * k), cv = document.createElement('canvas'); cv.width = Math.round(cssW * scale); cv.height = Math.round(cssH * scale);
-    const ctx = cv.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height); ctx.scale(scale * k, scale * k); f.draw(ctx, f.w, f.h); return { url: cv.toDataURL('image/png'), w: cssW, h: cssH }; }
+    const ctx = cv.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height); ctx.scale(scale * k, scale * k); if (FIG_ACAD.has(id)) figThemeCtx(ctx, figTheme()); f.draw(ctx, f.w, f.h); return { url: cv.toDataURL('image/png'), w: cssW, h: cssH }; }
   if (f.kind === 'svg') { const svg = f.getSvg(); if (!svg) throw new Error('svg ' + id); const vb = svg.viewBox.baseVal, cssH = Math.round(cssW * vb.height / vb.width), clone = svg.cloneNode(true);
     clone.setAttribute('width', vb.width); clone.setAttribute('height', vb.height); clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    const TH = FIG_ACAD.has(id) ? figTheme() : null; if (TH) [clone, ...clone.querySelectorAll('text, tspan')].forEach(e => { e.style.fontFamily = TH.family; e.removeAttribute('font-family'); });
     const src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(clone));
     const img = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = src; });
-    const cv = document.createElement('canvas'); cv.width = Math.round(cssW * scale); cv.height = Math.round(cssH * scale); const ctx = cv.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height); ctx.drawImage(img, 0, 0, cv.width, cv.height);
+    const cv = document.createElement('canvas'); cv.width = Math.round(cssW * scale); cv.height = Math.round(cssH * scale); const ctx = cv.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height); if (TH && TH.gray) ctx.filter = 'grayscale(1)'; ctx.drawImage(img, 0, 0, cv.width, cv.height);
     return { url: cv.toDataURL('image/png'), w: cssW, h: cssH }; }
 }
 // Les fichiers PNG produits par le canevas ne portent pas de résolution : on ajoute un bloc pHYs (300 dpi) pour que Word et les éditeurs l'affichent à la bonne taille
@@ -81,7 +140,8 @@ function capNums(rep) { const T = [], F = [], byC = !!rep._byChap, t0 = rep._t0 
       if (b.fig) { const first = byC ? pre !== cF : !F.length; if (byC && first) kF = 0; cF = pre; kF++; F.push({ lab: pre + kF, pre, k: kF, reset: first ? (byC ? 1 : f0) : null }); } }); });
   return { T, F }; }
 function renderReportHTML(rep) { if (rep.academic && typeof acadRefresh === 'function') acadRefresh(rep); const CN = capNums(rep); let nF = 0, nT = 0; const rid = rep.academic && typeof acadReg === 'function' ? acadReg(rep) : 0;
-  let h = `<div class="report"${rid ? ` data-acad="${rid}"` : ''}><h1 class="rt${rid ? ' acRepTitle" contenteditable="true" spellcheck="false" title="' + (LANG === 'fr' ? 'Titre modifiable' : 'Editable title') : ''}">${rep.title}</h1>${rep.subtitle ? '<p class="cap">' + rep.subtitle + '</p>' : ''}${rid && typeof acadBarHTML === 'function' ? acadBarHTML(rep) : ''}`;
+  const TH = rid ? figTheme() : null; rep.sections.forEach(s => s.blocks.forEach(b => { if (b.fig && b.fig.id) { if (rid) FIG_ACAD.add(b.fig.id); else FIG_ACAD.delete(b.fig.id); } }));
+  let h = `<div class="report${TH ? ' acTheme' + (TH.gray ? ' acGray' : '') : ''}"${rid ? ` data-acad="${rid}" style="--figfont:${esc(TH.family)}"` : ''}><h1 class="rt${rid ? ' acRepTitle" contenteditable="true" spellcheck="false" title="' + (LANG === 'fr' ? 'Titre modifiable' : 'Editable title') : ''}">${rep.title}</h1>${rep.subtitle ? '<p class="cap">' + rep.subtitle + '</p>' : ''}${rid && typeof acadBarHTML === 'function' ? acadBarHTML(rep) : ''}`;
   rep.sections.forEach((s, i) => { h += `<h2>${secNum(s, i)}${s.title}</h2>`;
     s.blocks.forEach(b => { if (b.h !== undefined) h += typeof acadHeadHTML === 'function' ? acadHeadHTML(b) : `<h3>${b.num ? b.num + ' ' : ''}${b.h}</h3>`;
       if (b.html) h += b.html; if (b.p) h += `<p>${b.p}</p>`; if (b.ul) h += '<ul>' + b.ul.map(x => '<li>' + x + '</li>').join('') + '</ul>'; if (b.code) h += `<pre class="acCode">${esc(b.code)}</pre>`;

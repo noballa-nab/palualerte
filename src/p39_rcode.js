@@ -53,7 +53,25 @@ function rcDerived(D) { if (!D || !(D.cols || []).some(rcComputed)) return ''; c
   return out.join('\n') + '\n'; }
 
 // En-tête commun : paquets, lecture du fichier, fonctions de mise en forme (mêmes arrondis et mêmes séparateurs que le rapport)
-function rcPreamble(rep, R, pk) { const fr = aFr(), Dd = rcData(rep), sep = Dd ? (Dd.delim === '\t' ? '\\t' : Dd.delim) : ';', pks = ['ggplot2'].concat(pk || []), out = [];
+// Thème des figures (étape E2), comme dans PaluAlerte : police du texte Word (serif pour Times New Roman, sans sinon), position de la légende ;
+// en niveaux de gris, gris du foncé au clair et, au-delà de quatre modalités, hachures (paquet ggpattern)
+const rcGray = () => typeof figTheme === 'function' && figTheme().gray;
+const rcGrayBars = (n, w, v, extra = '') => `barres_gris(${n}, ${w}, aes(pattern = ${v}, pattern_angle = ${v})${extra})`;
+function rcThemeCode() { const T = typeof figTheme === 'function' ? figTheme() : { serif: true, legend: 'bottom', gray: false };
+  const out = [`fig_police <- "${T.serif ? 'serif' : 'sans'}"  # ${L('police des figures : celle du texte Word', 'figure font: that of the Word text')}`,
+    `${L('theme_rapport', 'theme_rapport')} <- theme_classic(base_size = 11, base_family = fig_police) + theme(legend.position = "${T.legend}")`];
+  if (T.gray) out.push(`# ${L('Niveaux de gris : gris du foncé au clair ; au-delà de 4 modalités, les gris ne se distinguent plus : hachures en plus (paquet ggpattern)', 'Greyscale: greys from dark to light; beyond 4 categories greys can no longer be told apart: hatching is added (ggpattern package)')}`,
+    'MOTIFS <- c("none", "stripe", "crosshatch", "circle", "stripe", "stripe", "stripe", "crosshatch"); ANGLES <- c(0, 45, 45, 0, 0, -45, 90, 0)',
+    `# ${L('inverse = TRUE : modalités affichées dans l\'ordre inverse (barres de haut en bas), motifs dans le même ordre que dans PaluAlerte', 'inverse = TRUE: categories shown in reverse order (bars from top to bottom), patterns in the same order as in PaluAlerte')}`,
+    'barres_gris <- function(n, largeur, motif, ..., inverse = FALSE) { if (n <= 4) return(list(geom_col(width = largeur, ...), scale_fill_grey(start = 0.15, end = 0.85)))',
+    '  m <- rep_len(MOTIFS, n); a <- rep_len(ANGLES, n); if (inverse) { m <- rev(m); a <- rev(a) }',
+    '  list(ggpattern::geom_col_pattern(motif, width = largeur, pattern_fill = "black", pattern_colour = "white", pattern_density = 0.15, pattern_spacing = 0.03, ...),',
+    '    ggpattern::scale_pattern_manual(values = m), ggpattern::scale_pattern_angle_manual(values = a), scale_fill_grey(start = 0.15, end = 0.85)) }');
+  return out; }
+// Couleur fixe d'une figure R en niveaux de gris : gris de même luminance (les quasi-blancs et quasi-noirs restent)
+const rcGrayHex = code => code.replace(/"#([0-9a-fA-F]{6})"/g, (m, h) => { const n = parseInt(h, 16), l = Math.round(0.2126 * (n >> 16) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255));
+  if (l > 242 || l < 15) return m; const x = l.toString(16).padStart(2, '0'); return `"#${x}${x}${x}"`; });
+function rcPreamble(rep, R, pk) { const fr = aFr(), Dd = rcData(rep), sep = Dd ? (Dd.delim === '\t' ? '\\t' : Dd.delim) : ';', pks = ['ggplot2'].concat(pk || [], rcGray() ? ['ggpattern'] : []), out = [];
   out.push(`# PaluAlerte ${CONFIG.version} : ${L('code R du rapport', 'R code of the report')} « ${rTxt(rep.title)} » (${new Date().toISOString().slice(0, 10)} ; doi:${CONFIG.doi})`,
     `# ${L('Ce code refait chaque point du rapport, dans le même ordre ; les numéros des tableaux et des figures sont ceux du rapport.', 'This code redoes each point of the report, in the same order; table and figure numbers are those of the report.')}`,
     `# ${L(`Placez-le dans le dossier du fichier « ${Dd ? Dd.name : 'donnees.csv'} », puis exécutez-le avec R (version 4.1 ou plus récente).`, `Put it in the folder of the file "${Dd ? Dd.name : 'donnees.csv'}", then run it with R (version 4.1 or later).`)}`,
@@ -78,7 +96,7 @@ function rcPreamble(rep, R, pk) { const fr = aFr(), Dd = rcData(rep), sep = Dd ?
     'ic_txt <- function(lo, hi, d = 1) paste0(fr(lo, d), " \\u2013 ", fr(hi, d))',
     `p_txt <- function(p) { if (!is.finite(p)) return("p = \\u2013"); if (p < 0.001) return(paste0("p < ", fr(0.001, 3))); d <- min(3, max(2, 1 - floor(log10(p)))); r <- round(p, d); if (r >= 1) return(paste0("p > ", fr(0.99, 2))); paste0("p = ", fr(r, d)) }`,
     'ic_wilson <- function(k, n) if (n > 0) prop.test(k, n, correct = FALSE)$conf.int else c(NA, NA)',
-    `${L('theme_rapport', 'theme_rapport')} <- theme_classic(base_size = 11, base_family = "serif")`,
+    ...rcThemeCode(),
     'TAB <- list(); FIG <- list()', '');
   const dv = rcDerived(rep && rep._rD); if (dv) out.push('', dv);
   return out.join('\n'); }
@@ -97,10 +115,10 @@ const rcFigStore = (v, lab) => lab ? `FIG[[${rQ(lab)}]] <- ${v}\nprint(${v})\n` 
 const rcAx = () => rQ(L('Effectif', 'Count'));
 
 // Barres horizontales (§ 5.1 à 5.3) : première modalité en haut, étiquette « n (%) », comme la figure du rapport
-function rcBarCode(tabV, nV, colors, lab) { const fill = Array.isArray(colors) ? `aes(fill = m), width = 0.6, show.legend = FALSE) + scale_fill_manual(values = setNames(${rVec(colors.map(rcHex))}, names(${tabV})))` : `width = 0.6, fill = "${COL.main}")`;
+function rcBarCode(tabV, nV, colors, lab) { const gr = rcGray() && Array.isArray(colors), fill = gr ? '' : Array.isArray(colors) ? `aes(fill = m), width = 0.6, show.legend = FALSE) + scale_fill_manual(values = setNames(${rVec(colors.map(rcHex))}, names(${tabV})))` : `width = 0.6, fill = "${COL.main}")`;
   return `g <- data.frame(m = factor(names(${tabV}), levels = rev(names(${tabV}))), n = as.vector(${tabV}))\n`
     + `g$etiquette <- paste0(fr(g$n), " (", fr(100 * g$n / ${nV}, 1), "${aFr() ? ' %' : '%'})")\n`
-    + `fig <- ggplot(g, aes(n, m)) + geom_col(${fill} +\n  geom_text(aes(label = etiquette), hjust = -0.08, family = "serif", size = 3.3) +\n  scale_x_continuous(expand = expansion(mult = c(0, 0.3))) + labs(x = ${rcAx()}, y = NULL) + theme_rapport\n` + rcFigStore('fig', lab); }
+    + (gr ? `fig <- ggplot(g, aes(n, m, fill = m)) + ${rcGrayBars(colors.length, 0.6, 'm', ', show.legend = FALSE, inverse = TRUE')} +\n` : `fig <- ggplot(g, aes(n, m)) + geom_col(${fill} +\n`) + `  geom_text(aes(label = etiquette), hjust = -0.08, family = fig_police, size = 3.3) +\n  scale_x_continuous(expand = expansion(mult = c(0, 0.3))) + labs(x = ${rcAx()}, y = NULL) + theme_rapport\n` + rcFigStore('fig', lab); }
 const rcHex = c => { const m = String(c).match(/rgb\((\d+),\s*(\d+),\s*(\d+)\)/); return m ? '#' + m.slice(1).map(v => (+v).toString(16).padStart(2, '0')).join('') : String(c); };
 
 // § 5.1 et 5.2 : variable qualitative (nominale ou ordonnée)
@@ -125,8 +143,8 @@ function rcQual(r, T, F) { const c = r.c, S = r.S, out = [], pct = aFr() ? ' %' 
   out.push(rcTabStore('t1', T).trim());
   if (F) { if (!S) out.push(rcBarCode('tab', 'n', r.colors || null, F).trim());
     else out.push(`g <- data.frame(m = factor(libelles, levels = rev(libelles)), p = 100 * est[, "p"], n = est[, "n"])`, `g$etiquette <- paste0(fr(g$p, 1), "${pct} (n = ", fr(g$n), ")")`,
-      `fig <- ggplot(g, aes(p, m)) + geom_col(width = 0.6, ${Array.isArray(r.colors) ? 'aes(fill = m), show.legend = FALSE) + scale_fill_manual(values = ' + rVec(r.colors.map(rcHex)) + ')' : `fill = "${COL.main}")`} +`,
-      `  geom_text(aes(label = etiquette), hjust = -0.08, family = "serif", size = 3.3) + scale_x_continuous(expand = expansion(mult = c(0, 0.3))) +`,
+      rcGray() && Array.isArray(r.colors) ? `fig <- ggplot(g, aes(p, m, fill = m)) + ${rcGrayBars(r.colors.length, 0.6, 'm', ', show.legend = FALSE, inverse = TRUE')} +` : `fig <- ggplot(g, aes(p, m)) + geom_col(width = 0.6, ${Array.isArray(r.colors) ? 'aes(fill = m), show.legend = FALSE) + scale_fill_manual(values = ' + rVec(r.colors.map(rcHex)) + ')' : `fill = "${COL.main}")`} +`,
+      `  geom_text(aes(label = etiquette), hjust = -0.08, family = fig_police, size = 3.3) + scale_x_continuous(expand = expansion(mult = c(0, 0.3))) +`,
       `  labs(x = ${rQ(L('Pourcentage pondéré (%)', 'Weighted percentage (%)'))}, y = NULL) + theme_rapport`, rcFigStore('fig', F).trim()); }
   return out.join('\n') + '\n'; }
 
@@ -184,7 +202,7 @@ function rcScale(r, T, F) { const out = [];
     `names(t1) <- ${rVec(r.head.map(rTxt))}`, rcTabStore('t1', T).trim(),
     `cat(${rQ(L('Alpha de Cronbach = ', "Cronbach's alpha = "))}, fr(a, 3), ${rQ(L(' (IC 95 % de Feldt : ', ' (Feldt 95% CI: '))}, fr(feldt[1], 3), "\\u2013", fr(feldt[2], 3), ")\\n", sep = "")`);
   if (F) out.push(`rep_items <- do.call(rbind, lapply(names(items), function(nm) { v <- items[[nm]]; v <- v[is.finite(v)]; t <- table(v); data.frame(item = nm, reponse = names(t), p = 100 * as.vector(t) / sum(t)) }))`,
-    `fig <- ggplot(rep_items, aes(p, factor(item, levels = rev(names(items))), fill = reponse)) + geom_col(width = 0.65) + scale_fill_brewer(palette = "RdBu", direction = -1) +`,
+    `fig <- ggplot(rep_items, aes(p, factor(item, levels = rev(names(items))), fill = reponse)) + ${rcGray() ? rcGrayBars('length(unique(rep_items$reponse))', 0.65, 'reponse') : 'geom_col(width = 0.65) + scale_fill_brewer(palette = "RdBu", direction = -1)'} +`,
     `  labs(x = ${rQ(L('Pourcentage des réponses (%)', 'Percentage of answers (%)'))}, y = NULL, fill = ${rQ(L('Réponse', 'Answer'))}) + theme_rapport`, rcFigStore('fig', F).trim());
   return out.join('\n') + '\n'; }
 
@@ -446,7 +464,7 @@ function rcPair(r, T, F) { const p = r.p, out = [rcPairData(p)], sc = aSemi();
   if (p.type === 'evol' && !p.num) { out.push(r.lv.length === 2 ? 'print(mcnemar_pa(tab))' : 'print(stuart_maxwell(tab))',
     `t1 <- data.frame(m = c(LIB, ${rQ(L('Total', 'Total'))}), a = c(paste0(fr(rowSums(tab)), " (", fr(100 * rowSums(tab) / n, 1), ")"), fr(n)), b = c(paste0(fr(colSums(tab)), " (", fr(100 * colSums(tab) / n, 1), ")"), fr(n)))`);
     if (F) out.push(`g <- rbind(data.frame(t = ${rQ(rTxt(p.ta))}, m = LIB, p = 100 * rowSums(tab) / n), data.frame(t = ${rQ(rTxt(p.tb))}, m = LIB, p = 100 * colSums(tab) / n))`,
-      `fig <- ggplot(g, aes(p, factor(t, levels = rev(unique(t))), fill = factor(m, levels = rev(LIB)))) + geom_col(width = 0.6) + scale_fill_brewer(palette = "Blues", direction = -1) + labs(x = "%", y = NULL, fill = NULL) + theme_rapport`, rcFigStore('fig', F).trim()); }
+      `fig <- ggplot(g, aes(p, factor(t, levels = rev(unique(t))), fill = factor(m, levels = rev(LIB)))) + ${rcGray() ? rcGrayBars('length(LIB)', 0.6, 'factor(m, levels = rev(LIB))', ', inverse = TRUE') : 'geom_col(width = 0.6) + scale_fill_brewer(palette = "Blues", direction = -1)'} + labs(x = "%", y = NULL, fill = NULL) + theme_rapport`, rcFigStore('fig', F).trim()); }
   else if (p.type === 'evol') { const dk = r.dk, row = (lab, v) => `c(${rQ(lab)}, fr(length(${v})), paste0(fr_signe(mean(${v}), ${dk}), " \\u00b1 ", fr_signe(sd(${v}), ${dk})), cen(${v}, TRUE, ${dk}))`;
     out.push(`d <- b - a; sk <- asym(d); np <- isTRUE(abs(sk) > 1) || (length(d) < 15 && length(d) >= 3 && diff(range(d)) > 1e-10 && shapiro.test(d)$p.value < 0.05)  # ${L('règle appliquée aux différences', 'rule applied to the differences')}`,
       `print(if (!np) t.test(b, a, paired = TRUE) else suppressWarnings(wilcox.test(round(b - a, 9), exact = FALSE, correct = TRUE)))  # ${L('différences arrondies à 9 décimales : vrais ex aequo reconnus malgré la virgule flottante', 'differences rounded to 9 decimals: true ties recognised despite floating point')}`,
@@ -460,7 +478,8 @@ function rcPair(r, T, F) { const p = r.p, out = [rcPairData(p)], sc = aSemi();
   return out.join('\n') + '\n'; }
 
 // Code d'un point, avec ses numéros de tableau et de figure dans le rapport
-function rcPoint(pt, T, F) { const r = pt.r; if (!r) return '';
+function rcPoint(pt, T, F) { const c = rcPoint0(pt, T, F); return c && rcGray() ? rcGrayHex(c) : c; }
+function rcPoint0(pt, T, F) { const r = pt.r; if (!r) return '';
   try { if (r.k === 'qual') return rcQual(r, T, F); if (r.k === 'multi') return rcMulti(r, T, F); if (r.k === 'quant') return rcQuant(r, T, F, !pt.table);
     if (r.k === 'quantSynth') return rcQuantSynth(r, T); if (r.k === 'scale') return rcScale(r, T, F);
     if (r.k === 'bivSynth') return rcBivSynth(r, T); if (r.k === 'biv') return rcBiv(r, T, F); if (r.k === 'model') return rcModel(r, T, F); if (r.k === 'ord') return rcOrd(r, T, F); if (r.k === 'mh') return rcMH(r, T); if (r.k === 'pair') return rcPair(r, T, F); } catch (e) { console.warn(e); }

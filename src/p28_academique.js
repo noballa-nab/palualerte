@@ -17,7 +17,7 @@ Object.assign(REFKEY, { shapiro: 'Shapiro SS', royston: 'Royston P', freedman: '
 
 /* ===== Réglages (mémorisés dans le navigateur) ===== */
 const ACAD_KEY = 'palu_acad';
-const ACAD = (() => { let s = {}; try { s = JSON.parse(localStorage.getItem(ACAD_KEY) || '{}'); } catch (e) { } const A = Object.assign({ mode: 'article', chap: '', t0: 1, f0: 1, font: 'tnr12', toc: '1', real: '', sig: '', rcode: 'auto' }, s); delete A.src; if (!A.srcBy || typeof A.srcBy !== 'object') A.srcBy = {};
+const ACAD = (() => { let s = {}; try { s = JSON.parse(localStorage.getItem(ACAD_KEY) || '{}'); } catch (e) { } const A = Object.assign({ mode: 'article', chap: '', t0: 1, f0: 1, font: 'tnr12', figFont: 'word', figCol: 'couleur', figLeg: 'bottom', toc: '1', real: '', sig: '', rcode: 'auto' }, s); delete A.src; if (!A.srcBy || typeof A.srcBy !== 'object') A.srcBy = {};
   ['pt', 'lab', 'ord', 'multi', 'titles', 'vlab', 'xls'].forEach(k => { if (!A[k] || typeof A[k] !== 'object') A[k] = {}; }); return A; })();
 const acadSave = () => { try { localStorage.setItem(ACAD_KEY, JSON.stringify(ACAD)); } catch (e) { } };
 let ACAD_GEN = 0; const ACAD_OPEN = new Set();
@@ -509,6 +509,9 @@ function acadBarHTML(rep) { const TH = acadIsThesis(rep), sel =(k, opts) => `<se
   return `<div class="noprint acBar"><div class="row" style="gap:10px;flex-wrap:wrap"><b>${L('Format académique', 'Academic format')}</b>
    <label>${L('Tableaux et figures', 'Tables and figures')} ${sel('mode', [['article', L('mode article : jamais les mêmes chiffres deux fois', 'article mode: never the same figures twice')], ['memoire', L('mode mémoire : tableau et figure', 'thesis mode: table and figure')]])}</label>
    <label>${L('Document Word', 'Word document')} ${sel('font', [['tnr12', L('Times New Roman 12, interligne 1,5', 'Times New Roman 12, 1.5 spacing')], ['arial11', L('Arial 11, interligne 1,5', 'Arial 11, 1.5 spacing')], ['calibri11', L('Calibri 11, interligne simple', 'Calibri 11, single spacing')]])} ${sel('toc', [['1', L('avec table des matières et listes', 'with contents and lists')], ['0', L('sans table des matières', 'without contents')]])}</label>
+   <label>${L('Figures : police', 'Figures: font')} ${sel('figFont', [['word', L('celle du texte Word', 'that of the Word text')], ['sans', L('sans empattement (Arial)', 'sans serif (Arial)')]])}</label>
+   <label>${L('couleurs', 'colours')} ${sel('figCol', [['couleur', L('couleur', 'colour')], ['gris', L('niveaux de gris (impression noir et blanc)', 'greyscale (black-and-white printing)')]])}</label>
+   <label>${L('légende', 'legend')} ${sel('figLeg', [['bottom', L('en bas', 'bottom')], ['right', L('à droite', 'right')], ['top', L('en haut', 'top')]])}</label>
    <label>${L('Numéro du chapitre', 'Chapter number')} <input class="acSet" data-k="chap" type="number" min="1" max="30" style="width:64px" value="${esc(ACAD.chap || '')}" placeholder="–"></label>
    ${TH ? `<span class="cap" style="margin:0">${L('Format thèse : tableaux et figures numérotés par chapitre (Tableau 3.2) et par annexe (Tableau A.1)', 'Doctoral thesis format: tables and figures numbered by chapter (Table 3.2) and by appendix (Table A.1)')}</span>`
     : `<label>${L('Premier tableau', 'First table')} <input class="acSet" data-k="t0" type="number" min="1" style="width:64px" value="${esc(ACAD.t0 || 1)}"></label>

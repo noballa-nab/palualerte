@@ -103,7 +103,9 @@ function copyText(text, el) { const ok = () => { el.className = 'status'; el.tex
 const charts = {};
 const FIG = {}; // registre des figures exportables (PNG 300 dpi, Word)
 function deepClone(o) { if (Array.isArray(o)) return o.map(deepClone); if (o && typeof o === 'object' && !(o instanceof Date) && !(o instanceof HTMLElement)) { const r = {}; for (const k in o) r[k] = deepClone(o[k]); return r; } return o; }
-function mkChart(id, cfg, meta) { if (charts[id]) charts[id].destroy(); FIG[id] = Object.assign({ kind: 'chart', cfg: deepClone(cfg) }, meta || {}); const el = $(id); if (!el || !window.Chart) return; charts[id] = new Chart(el, cfg); }
+function mkChart(id, cfg, meta) { if (charts[id]) charts[id].destroy(); FIG[id] = Object.assign({ kind: 'chart', cfg: deepClone(cfg) }, meta || {}); const el = $(id); if (!el || !window.Chart) return;
+  if (typeof FIG_ACAD === 'object' && FIG_ACAD.has(id)) cfg = figThemeCfg(cfg, figTheme()); // thème des figures académiques (étape E2)
+  charts[id] = new Chart(el, cfg); }
 const baseOpts = (ytitle, xtitle) => ({ responsive: true, maintainAspectRatio: false, animation: false, interaction: { mode: 'index', intersect: false },
   plugins: { legend: { labels: { boxWidth: 14, font: { size: 11 } } } },
   scales: { x: { ticks: { maxTicksLimit: 12, maxRotation: 0, font: { size: 10 } }, title: { display: !!xtitle, text: xtitle } }, y: { beginAtZero: true, title: { display: !!ytitle, text: ytitle }, ticks: { font: { size: 10 } } } } });

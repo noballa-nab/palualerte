@@ -5,3 +5,4 @@ tests/resultats_js.json
 .dev.vars
 tests/sortie_docx/
 tests/sortie_code_R/
+tests/sortie_figures/
